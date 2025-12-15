@@ -159,7 +159,7 @@ enemy_pos_map = dict()
 
 
 def get_enemy_pos():
-    targets = detect.cv.detect_enemy_tag(warcraft.source)
+    targets = detect.image_cv.detect_enemy_tag(warcraft.source)
     sorted_targets = sorted(targets, key=lambda pos: math.dist(pos, (adb_helper.base_width / 2, base_defense_y)))
     for target in sorted_targets:
         enemy_pos_map[target] = enemy_pos_map.get(target, 0) + 1
@@ -170,7 +170,7 @@ def get_enemy_pos():
 
 
 def get_defensive_pos():
-    targets = detect.cv.detect_defensive_structure(warcraft.source)
+    targets = detect.image_cv.detect_defensive_structure(warcraft.source)
     targets = [target for target in targets if valid_play_pos(target)]
     targets.sort(key=lambda pos: pos[1])
     if len(targets) > 0:

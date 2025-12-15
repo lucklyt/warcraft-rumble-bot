@@ -116,9 +116,9 @@ def find_pic_touch(source: Image.Image, target: Image.Image, accuracy=conf.get_c
     return True
 
 
-ocr = CnOcr(rec_model_name="doc-densenet_lite_136-gru",
+ocr = CnOcr(rec_model_name="doc-densenet_lite_136-gru", det_model_name="ch_PP-OCRv3_det",
             rec_model_fp=os.path.join(conf.ocr_path, "doc-densenet_lite_136-v2.3.onnx"))
-number_ocr = CnOcr(rec_model_name="number-densenet_lite_136-gru",
+number_ocr = CnOcr(rec_model_name="number-densenet_lite_136-gru", det_model_name="ch_PP-OCRv3_det",
                    rec_model_fp=os.path.join(conf.ocr_path, "number-densenet_lite_136-v2.3.onnx"))
 
 

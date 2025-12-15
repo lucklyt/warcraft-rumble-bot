@@ -428,8 +428,7 @@ def refresh_task():
     return False
 
 
-img_arclight_start = [Image.open(os.path.join(conf.static_path, "arclight/task_start_tag.png")),
-                      Image.open(os.path.join(conf.static_path, "arclight/task_start_tag2.png"))]
+img_arclight_start = [Image.open(os.path.join(conf.static_path, "arclight/task_start_tag.png"))]
 
 
 def start_arclight_task():

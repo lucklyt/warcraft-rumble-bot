@@ -1253,9 +1253,9 @@ class Unit:
     def placement_state(self, img: Image.Image, ec: int):
         if self.anonymous:
             if adb_helper.ratio != 1:
-                targets = cv.detect_grey_blocks(img, 6000)
+                targets = image_cv.detect_grey_blocks(img, 6000)
             else:
-                targets = cv.detect_grey_blocks(img)
+                targets = image_cv.detect_grey_blocks(img)
             pos = (waiting_x[int(self.name) - 1] + adb_helper.base_width / 2, waiting_y)
             # log.debug("detect_grey_blocks {}, targets: {}".format(pos, targets))
             for t in targets:
