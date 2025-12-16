@@ -236,13 +236,13 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
                                                         ui.notify('最多配置7个单位', type='warning', position='top')
                                                         return
                                                     # 添加战队配置
-                                                    table.add_rows(
-                                                        {'name': fight_name.value, 'talent': fight_talent.value,
-                                                         'order': fight_order.value}
-                                                    )
+                                                    new_row = {'name': fight_name.value, 'talent': fight_talent.value,
+                                                               'order': fight_order.value}
+                                                    # 使用 add_rows 方法会自动添加到 fight_rows 并更新UI
+                                                    table.add_rows([new_row])
 
                                                     # 保存战队配置
-                                                    conf.set_line_up(fight_rows),
+                                                    conf.set_line_up(fight_rows)
                                                     # 更新单位选项
                                                     fight_name_options[:] = [name for name in fight_name_options if
                                                                              name != fight_name.value]
@@ -268,15 +268,16 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
 
                                 def delete_fight_row(e: events.GenericEventArguments) -> None:
                                     # 删除战队配置
-                                    fight_rows[:] = [row for row in fight_rows if row['name'] != e.args['name']]
+                                    fight_rows[:] = [row for row in fight_rows if isinstance(row, dict) and row.get('name') != e.args.get('name')]
                                     # 保存战队配置
                                     conf.set_line_up(fight_rows)
                                     # 更新单位选项
-                                    fight_name_options.append(e.args['name'])
+                                    if e.args.get('name'):
+                                        fight_name_options.append(e.args['name'])
                                     refresh_bond_option()
                                     fight_name.set_options(fight_name_options)
-                                    fight_name.value = e.args['name']
-                                    fight_talent.value = e.args['talent']
+                                    fight_name.value = e.args.get('name')
+                                    fight_talent.value = e.args.get('talent')
                                     table.update()
 
 
@@ -464,7 +465,13 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
                 def emit(self, record: logging.LogRecord) -> None:
                     try:
                         msg = self.format(record)
+                        # Check if the element and client still exist before pushing
+                        if hasattr(self.element, 'client') and self.element.client and not self.element.client.has_socket_connection:
+                            return
                         self.element.push(msg)
+                    except (AttributeError, RuntimeError):
+                        # Silently ignore errors when client is disconnected
+                        pass
                     except Exception:
                         self.handleError(record)
 

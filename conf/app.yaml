@@ -16,26 +16,14 @@ game_mode: pve
 kobold:
   skin: 无
 line_up:
-- name: 老瞎眼
-  talent: 鱼人马拉松
-  order: 1
-- name: 憎恶
-  talent: 有害污染
-  order: 1
-- name: 侏儒飞行员
-  talent: 侏儒隐形装置
-  order: 2
-- name: 野猪人
-  talent: 棘背
-  order: 2
 - name: 狮鹫骑士
   talent: 强力投掷
   order: 3
 - name: 霜狼萨满祭司
   talent: 大地之盾
   order: 2
-- name: 迪菲亚劫掠者
-  talent: 翻箱倒柜
+- name: 达基萨斯将军
+  talent: 多彩龙鳞
   order: 1
 log:
   auto_delete_cache: true

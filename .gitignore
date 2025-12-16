@@ -19,3 +19,5 @@ screen.png
 /魔兽自作战 0.0.0.dmg
 *.dmg
 /warcraft_rumble_bot.spec
+.venv
+.idea

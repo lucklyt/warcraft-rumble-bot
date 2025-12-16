@@ -225,6 +225,8 @@ def set_adb_port(port):
 
 
 def set_line_up(line_up):
+    # Filter out any non-dictionary items to prevent errors
+    line_up = [unit for unit in line_up if isinstance(unit, dict)]
     for unit in line_up:
         if not unit.get('order', None):
             unit.pop('order', None)
