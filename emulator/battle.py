@@ -214,6 +214,8 @@ def get_placement_pos(unit: Unit):
         log.debug("unit_target_pos get pos: {}".format(last_placement_pos))
         return last_placement_pos
     defensive_pos = defensive_pos[:3]
+    if conf.get_anonymous_team():
+        return defensive_pos[0]
     last_placement_pos = defensive_pos[cur_placement_index % len(defensive_pos)]
     last_pos_count += 1
     return last_placement_pos

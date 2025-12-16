@@ -200,13 +200,10 @@ def check_other():
             return
         if conf.get_auto_delete_cache():
             gamer.delete_expired_files()
-        if warcraft.total % 40 != 0:
-            slept = False
-        if not slept and warcraft.total != 0 and warcraft.total % 40 == 0:
+        if  warcraft.total != 0 and warcraft.total % 1000 == 0:
             log.info("休息半小时")
             warcraft.close_game()
             st = time.time()
-            slept = True
             while True:
                 if status == RunningStatus.Stopped:
                     return

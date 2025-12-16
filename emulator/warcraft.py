@@ -130,9 +130,6 @@ def get_task_index():
     return task_select_index
 
 
-image_take_exp_button = Image.open(os.path.join(conf.static_path, "task/take_exp_award.png"))
-
-
 def get_zh(s):
     return "".join(re.findall(r"[\u4e00-\u9fa5]+", s))
 
@@ -349,7 +346,7 @@ start = time.time()
 continues_failed = 0
 continues_victory = 0
 exp_0_cnt = 0
-
+arclight_task_max_try_count = 20
 
 def should_failed():
     return continues_victory >= 4
@@ -432,7 +429,7 @@ img_arclight_start = [Image.open(os.path.join(conf.static_path, "arclight/task_s
 
 
 def start_arclight_task():
-    if total > 20:
+    if total > arclight_task_max_try_count: # todo 禁止孤光任务
         return False
     if gamer.find_pic_either_touch(source, *img_arclight_start):
         log.info("开始孤光任务")
@@ -446,7 +443,7 @@ img_arclight_task_list = [Image.open(os.path.join(conf.static_path, "arclight/ta
 
 
 def select_arclight_task():
-    if total > 20:
+    if total > arclight_task_max_try_count:
         return False
     if gamer.find_pic_either_touch(source, *img_arclight_task_list, accuracy=0.85):
         log.info("选择孤光任务")
@@ -460,7 +457,7 @@ img_arclight_map = [Image.open(os.path.join(conf.static_path, "arclight/map_tag.
 
 
 def click_arclight_map():
-    if total > 20:
+    if total > arclight_task_max_try_count:
         return False
     if gamer.find_pic_either_touch(source, *img_arclight_map):
         log.info("点击孤光地图")
@@ -488,7 +485,7 @@ img_arclight_intros = [Image.open(os.path.join(conf.static_path, "arclight/intro
 
 
 def goto_arclight_map():
-    if total % 20 != 0 or total > 20:
+    if total > arclight_task_max_try_count:
         return False
     if gamer.find_pic_either_touch(source, *img_arclight_intros):
         log.info("点击孤光标记")
@@ -497,11 +494,12 @@ def goto_arclight_map():
     return False
 
 
-img_main_take_task_award = Image.open(os.path.join(conf.static_path, "task/main_take_task_award.png"))
+img_main_take_task_award = [Image.open(os.path.join(conf.static_path, "task/main_take_task_award.png")),
+                                Image.open(os.path.join(conf.static_path, "task/take_exp_award.png"))]
 
 
 def click_task_award():
-    if gamer.find_pic_touch(source, img_main_take_task_award):
+    if gamer.find_pic_either_touch(source, *img_main_take_task_award,accuracy=0.8):
         log.info("主界面点击任务奖励")
         gamer.delay(1)
         return True
@@ -513,7 +511,7 @@ img_arclight_take_award = [Image.open(os.path.join(conf.static_path, "arclight/t
 
 
 def arclight_take_award():
-    if total > 20:
+    if total > arclight_task_max_try_count:
         return False
     if gamer.find_pic_either_touch(source, *img_arclight_take_award, accuracy=0.85):
         log.info("领取孤光任务奖励")
