@@ -84,7 +84,8 @@ def is_fish_time(img: Image.Image):
 
 
 def is_main_title():
-    return gamer.find_text_either(source, "竞技", y_min=1513, y_max=1658)
+    # 竞技文本的实际位置大约在 y: 1756-1835，所以调整 y_max 到 1900 以确保能匹配到
+    return gamer.find_text_either(source, "竞技", y_min=1513, y_max=1900)
 
 
 task_select_index = 0
@@ -632,3 +633,30 @@ def init():
 
 def clean():
     adb_helper.clean()
+
+
+def switch_to_winter_task():
+    if gamer.find_text_all(source, "冬幕节", "每日挑战"):
+        if gamer.find_text_touch(source,"任务"):
+            log.info("切换到冬幕节任务标签页面")
+            gamer.delay(0.5)
+            return True
+        log.error("切换到冬幕节任务标签页面失败")
+    return False
+
+
+def select_winter_task():
+    if gamer.find_text_touch(source, "普通",index=0):
+        log.info("选择冬幕节任务")
+        gamer.delay(1)
+        return True
+    return False
+
+def start_winter_task():
+    if gamer.find_text_either(source,"火箭树"):
+        if gamer.find_pic_either_touch(source, *img_arclight_start):
+            log.info("开始冬幕节任务")
+            gamer.delay(3)
+            return True
+    return False
+

@@ -381,7 +381,7 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
                                 with ui.icon('help_outline'):
                                     ui.tooltip('自动先做任务，做完后打竞技场').classes(
                                         'bg-sky-900')
-                            ui.radio({'pve': '任务', 'pvp': '竞技', '': '自动'}, value=conf.game_mode(),
+                            ui.radio({'pve': '任务', 'pvp': '竞技','winter': '冬幕节', '': '自动'}, value=conf.game_mode(),
                                      on_change=lambda e: conf.set_game_mode(e.value)).props('inline')
                             ui.separator()
                             with ui.row().classes('w-full'):

@@ -137,11 +137,31 @@ def find_text_all(source: Image.Image, *targets):
 
 def find_text_either(source: Image.Image, *targets, y_min=None, y_max=None):
     result = ocr_with_cache(source)
+    log.debug("find_text_either searching for targets: {}, y_min={}, y_max={}".format(targets, y_min, y_max))
     for target in targets:
-        rs = [r for r in result if target in r.get("text", "") and (not y_min or y_min <= r.get("position")[0][1]) and
-              (not y_max or r.get("position")[2][1] <= y_max)]
+        # 先找出包含目标文本的所有结果
+        text_matches = [r for r in result if target in r.get("text", "")]
+        log.debug("find_text_either: target '{}' found in {} OCR results".format(target, len(text_matches)))
+
+        # 再应用 y 坐标过滤
+        rs = []
+        for r in text_matches:
+            pos = r.get("position")
+            y_top = pos[0][1]
+            y_bottom = pos[2][1]
+            y_min_ok = not y_min or y_min <= y_top
+            y_max_ok = not y_max or y_bottom <= y_max
+
+            log.debug("  text='{}', y_top={}, y_bottom={}, y_min_ok={}, y_max_ok={}".format(
+                r.get("text", ""), y_top, y_bottom, y_min_ok, y_max_ok))
+
+            if y_min_ok and y_max_ok:
+                rs.append(r)
+
         if len(rs) > 0:
+            log.debug("find_text_either: found '{}', returning True".format(target))
             return True
+    log.debug("find_text_either not found target: {}".format(targets))
     return False
 
 
@@ -151,9 +171,11 @@ def find_text_touch(source: Image.Image, target, index=0, rand=True, y_min=None,
         random.shuffle(result)
     else:
         result.sort(key=lambda r: r.get("position")[0][0])
+    log.debug("find_text_touch result: {}".format(result))
     rs = [r for r in result if target in r.get("text", "") and (not y_min or y_min <= r.get("position")[0][1]) and
           (not y_max or r.get("position")[2][1] <= y_max)]
     if len(rs) == 0:
+        log.debug("find_text_touch: no result for target {}".format(target))
         return False
     r = rs[index % len(rs)]
     pos = r.get('position')

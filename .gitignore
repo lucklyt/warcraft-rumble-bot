@@ -20,4 +20,5 @@ screen.png
 *.dmg
 /warcraft_rumble_bot.spec
 .venv
-.idea
+.idea/*
+

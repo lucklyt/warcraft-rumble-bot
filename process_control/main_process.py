@@ -43,6 +43,13 @@ def prepare():
                 restart_game()
             if not warcraft.capture():
                 break
+            if conf.game_mode() == "winter":
+                if warcraft.start_winter_task():
+                    continue
+                if warcraft.select_winter_task():
+                    continue
+                if warcraft.switch_to_winter_task():
+                    continue
             if warcraft.is_main_title():
                 log.debug("在主界面")
                 if warcraft.check_network():

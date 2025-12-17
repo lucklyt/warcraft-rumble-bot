@@ -12,7 +12,7 @@ emulator:
   - 500
   - 600
   touch_delay: 30
-game_mode: pve
+game_mode: winter
 kobold:
   skin: 无
 line_up:
@@ -28,7 +28,7 @@ line_up:
 log:
   auto_delete_cache: true
   capture_file_name: '%H_%M_%S'
-  level: DEBUG
+  level: INFO
 model:
   cv_threshold: 0.9
 notify:
@@ -51,7 +51,7 @@ placement_rounds:
 pve:
   default:
     placement_targets: null
-  refresh_task: false
+  refresh_task: true
 pvp:
   Alterac:
     init_op:
