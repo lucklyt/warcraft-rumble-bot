@@ -350,7 +350,7 @@ exp_0_cnt = 0
 arclight_task_max_try_count = 20
 
 def should_failed():
-    return continues_victory >= 4
+    return continues_victory >= 4 and conf.game_mode() == "pve"
 
 
 def battle_statistical():
@@ -636,7 +636,7 @@ def clean():
 
 
 def switch_to_winter_task():
-    if gamer.find_text_all(source, "冬幕节", "每日挑战"):
+    if gamer.find_text_all(source, "幕节", "每日挑战"):
         if gamer.find_text_touch(source,"任务"):
             log.info("切换到冬幕节任务标签页面")
             gamer.delay(0.5)
@@ -646,7 +646,7 @@ def switch_to_winter_task():
 
 
 def select_winter_task():
-    if gamer.find_text_touch(source, "普通",index=0):
+    if gamer.find_text_touch(source, "普通难度合作"):
         log.info("选择冬幕节任务")
         gamer.delay(1)
         return True
@@ -657,6 +657,14 @@ def start_winter_task():
         if gamer.find_pic_either_touch(source, *img_arclight_start):
             log.info("开始冬幕节任务")
             gamer.delay(3)
+            return True
+    return False
+
+def match_task():
+    if gamer.find_text_either(source, "加入队列"):
+        if gamer.find_text_touch(source, "队列",y_min=1000):
+            log.info("开始匹配")
+            gamer.delay(15)
             return True
     return False
 

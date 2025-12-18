@@ -44,6 +44,8 @@ def prepare():
             if not warcraft.capture():
                 break
             if conf.game_mode() == "winter":
+                if warcraft.match_task():
+                    continue
                 if warcraft.start_winter_task():
                     continue
                 if warcraft.select_winter_task():
