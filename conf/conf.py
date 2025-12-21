@@ -8,6 +8,15 @@ from logging import handlers
 from adb_shell.auth.keygen import keygen
 import yaml
 
+# 加载 .env 文件中的环境变量（如果安装了 python-dotenv）
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    load_dotenv = None
+
+if load_dotenv:
+    load_dotenv()
+
 application_path = ""
 if getattr(sys, 'frozen', False):
     application_path = os.path.dirname(sys.executable)
@@ -155,17 +164,19 @@ def get_touch_delay():
 
 
 def get_mail_receiver():
-    return notify.get("mail", {}).get("receiver", "")
+    # 优先从环境变量读取，如果没有则从配置文件读取（向后兼容）
+    return os.environ.get("MAIL_RECEIVER") or notify.get("mail", {}).get("receiver", "")
 
 
 def get_mail_code():
-    return notify.get("mail", {}).get("code", "")
+    # 优先从环境变量读取，如果没有则从配置文件读取（向后兼容）
+    return os.environ.get("MAIL_CODE") or notify.get("mail", {}).get("code", "")
 
 
 def set_mail_code(code):
-    notify["mail"]["code"] = code
-    save_file()
-    log.debug("set mail code %s", code)
+    # 写入环境变量而不是配置文件
+    os.environ["MAIL_CODE"] = code
+    log.debug("set mail code to environment variable")
 
 
 def get_emulator_path():
@@ -207,9 +218,9 @@ def set_user_name(username):
 
 
 def set_mail_receiver(mail_receiver):
-    notify["mail"]["receiver"] = mail_receiver
-    save_file()
-    log.debug("set mail receiver %s", mail_receiver)
+    # 写入环境变量而不是配置文件
+    os.environ["MAIL_RECEIVER"] = mail_receiver
+    log.debug("set mail receiver to environment variable")
 
 
 def set_user_password(password):

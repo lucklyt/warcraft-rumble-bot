@@ -382,6 +382,10 @@ def battle_statistical():
         log.error("结算页面无法识别结果 %s", save_err_source())
     img = source.crop((adb_helper.base_width / 2 - 240, 1525, adb_helper.base_width / 2 + 240, 1628))
     exp = gamer.recognize_number(img)
+    if exp >= 0:
+        exp_str = str(exp)
+        if exp_str.startswith("4"):
+            exp = int(exp_str[1:]) if len(exp_str) > 1 else 0
     if exp < 0 or exp > 1000:
         exp = 0
     if exp == 0:

@@ -12,7 +12,7 @@ emulator:
   - 500
   - 600
   touch_delay: 30
-game_mode: winter
+game_mode: pve
 kobold:
   skin: 无
 line_up:
@@ -28,13 +28,13 @@ line_up:
 log:
   auto_delete_cache: true
   capture_file_name: '%H_%M_%S'
-  level: DEBUG
+  level: INFO
 model:
   cv_threshold: 0.9
 notify:
   mail:
-    receiver: null
-    code: null
+    receiver: liuyangfunny@icloud.com
+    code: wcqa-yoia-hbvw-dprc
 placement_rounds:
 - default: true
   seq: 3
@@ -90,5 +90,5 @@ bond:
 anonymous_team: true
 scheduled:
   enabled: false
-  start_time: '22:30'
-  end_time: 08:00
+  start_time: 03:00
+  end_time: '14:00'

@@ -21,4 +21,6 @@ screen.png
 /warcraft_rumble_bot.spec
 .venv
 .idea/*
+.env
+.env.local
 

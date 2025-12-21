@@ -2,7 +2,7 @@
 
 from conf.conf import log
 from email.mime.text import MIMEText
-from smtplib import SMTP_SSL
+from smtplib import SMTP
 
 
 def send_email(subject, message, reviver,code):
@@ -14,7 +14,10 @@ def send_email(subject, message, reviver,code):
         # 邮件主题描述
         msg["Subject"] = subject
         msg['from'] = "{} <{}>".format("arclight", user)
-        with SMTP_SSL(host="smtp.qq.com", port=465) as smtp:
+        with SMTP(host="smtp.mail.me.com", port=587) as smtp:
+            smtp.ehlo()  # 识别服务器
+            smtp.starttls()  # 启动 TLS 加密
+            smtp.ehlo()  # 再次识别
             # 登录发邮件服务器
             smtp.login(user=user, password=password)
             # 实际发送、接收邮件配置
