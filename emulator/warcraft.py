@@ -659,10 +659,10 @@ def switch_to_winter_task():
 
 def select_winter_task():
     if gamer.find_text_either(source,"普通难度合作"):
-        gamer.slide(((adb_helper.base_width / 2, 1300), (adb_helper.base_width / 2, 900)))
-        gamer.delay(0.8)
+        gamer.slide(((adb_helper.base_width / 2, 1500), (adb_helper.base_width / 2, 900)))
+        gamer.delay(1)
+        capture()
         if gamer.find_text_touch(source, "英雄难度合作"):
-            gamer.slide(((adb_helper.base_width / 2, 1300), (adb_helper.base_width / 2, 900)))
             log.info("选择冬幕节任务")
             gamer.delay(0.5)
             return True

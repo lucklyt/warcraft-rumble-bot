@@ -152,7 +152,7 @@ def touch(pos):
 
 # 模拟滑动屏幕，posStart为起始坐标(x, y)，posStop为终点坐标(x, y)，time为滑动时间
 def slide(start_pos, end_pos, duration):
-    device.shell("input draganddrop {0} {1} {2} {3} {4}".
+    device.shell("input swipe {0} {1} {2} {3} {4}".
                  format(base_pos(start_pos[0]), base_pos(start_pos[1]),
                         base_pos(end_pos[0]), base_pos(end_pos[1]), duration), decode=True, timeout_s=10)
 
