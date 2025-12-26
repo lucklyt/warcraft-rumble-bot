@@ -141,9 +141,13 @@ def do_take_exp_award():
     if not gamer.find_text_touch(source, "领取", y_min=1435, y_max=1545):
         return False
 
-    img = source.crop((adb_helper.base_width / 2 + 28, 563, adb_helper.base_width / 2 + 250, 624))
+    img = source.crop((adb_helper.base_width / 2 , 550, adb_helper.base_width / 2 + 250, 624))
     exp = gamer.recognize_number(img)
-    if exp < 0 or exp > 1000:
+    if exp >= 0:
+        exp_str = str(exp)
+        if exp_str.startswith("4"):
+            exp = int(exp_str[1:]) if len(exp_str) > 1 else 0
+    if exp < 0:
         exp = 0
     if exp == 0:
         exp_0_cnt += 1
@@ -157,6 +161,10 @@ def do_take_exp_award():
         "领取奖励,已获取经验值 {}({}+{})exp, 经验获取速率 {:.2f}exp/s".format(got_exp, name, exp, got_exp / (
                 time.time() - start)))
     log.info("各单位领取经验分布为 {}".format(unit_got_exp))
+    receiver = conf.get_mail_receiver()
+    code = conf.get_mail_code()
+    if receiver and code:
+        mail.send_email("经验获取", "已获取经验值 {}({}+{})exp, 各单位领取经验分布为 {}".format(got_exp, name, exp, unit_got_exp), receiver, code)
     gamer.delay(3)
     return True
 
@@ -650,17 +658,21 @@ def switch_to_winter_task():
 
 
 def select_winter_task():
-    if gamer.find_text_touch(source, "普通难度合作"):
-        log.info("选择冬幕节任务")
-        gamer.delay(1)
-        return True
+    if gamer.find_text_either(source,"普通难度合作"):
+        gamer.slide(((adb_helper.base_width / 2, 1300), (adb_helper.base_width / 2, 900)))
+        gamer.delay(0.8)
+        if gamer.find_text_touch(source, "英雄难度合作"):
+            gamer.slide(((adb_helper.base_width / 2, 1300), (adb_helper.base_width / 2, 900)))
+            log.info("选择冬幕节任务")
+            gamer.delay(0.5)
+            return True
     return False
 
 def start_winter_task():
     if gamer.find_text_either(source,"火箭树"):
         if gamer.find_pic_either_touch(source, *img_arclight_start):
             log.info("开始冬幕节任务")
-            gamer.delay(3)
+            gamer.delay(0.5)
             return True
     return False
 

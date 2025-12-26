@@ -9,10 +9,10 @@ emulator:
   path: ''
   pos_deviation: 8
   slide_duration:
-  - 500
-  - 600
+  - 300
+  - 400
   touch_delay: 30
-game_mode: pve
+game_mode: winter
 kobold:
   skin: 无
 line_up:
@@ -29,6 +29,7 @@ log:
   auto_delete_cache: true
   capture_file_name: '%H_%M_%S'
   level: INFO
+  save_capture: false
 model:
   cv_threshold: 0.9
 notify:
@@ -90,5 +91,5 @@ bond:
 anonymous_team: true
 scheduled:
   enabled: false
-  start_time: 03:00
+  start_time: 02:00
   end_time: '14:00'

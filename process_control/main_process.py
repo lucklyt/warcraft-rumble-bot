@@ -202,7 +202,7 @@ def settlement():
 def check_other():
     try:
         global last_battle_time, slept
-        log.info("检查其他")
+        log.debug("检查其他")
         if status == RunningStatus.Stopped:
             return
         if warcraft.do_take_exp_award():
