@@ -8,7 +8,7 @@ import os
 from conf import conf
 import numpy as np
 
-from emulator import adb_helper
+from process_control.context import ctx
 
 nds = []
 
@@ -51,7 +51,7 @@ def similar(a, b):
 
 def recognize(source):
     st = time.time()
-    nd = get_nd(crop_ec(source, adb_helper.base_width))
+    nd = get_nd(crop_ec(source, ctx.adaptor.base_width))
     max_simi = 0
     max_x = 0
     for x in range(len(nds)):
@@ -60,7 +60,7 @@ def recognize(source):
             max_simi = simi
             max_x = x
         threshold = 0.99
-        if adb_helper.ratio != 1.0:
+        if ctx.adaptor.ratio != 1.0:
             threshold = 0.8
         if simi >= threshold:
             log.debug("energy recognize {} latency {}".format(x, time.time() - st))

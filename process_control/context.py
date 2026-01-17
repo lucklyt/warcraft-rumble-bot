@@ -2,10 +2,12 @@
 import time
 from PIL import Image
 from process_control.statistics_manager import StatisticsManager
-from emulator import script_helper as gamer, units
-from emulator.units import Unit
+from utils import script_helper as gamer
+from model import units
+from model.units import Unit
 from conf import conf
 from conf.conf import log
+from adaptor.android_adaptor import AndroidAdaptor
 
 class BotContext:
     def __init__(self):
@@ -13,6 +15,7 @@ class BotContext:
         self.source = None  # type: Image.Image
         self.screen_time = 0
         self.line_up_units = []
+        self.adaptor = AndroidAdaptor() # 目前硬编码为 Android，未来可配置
         
     def reset(self):
         self.stats.reset()
@@ -22,9 +25,9 @@ class BotContext:
 
     def update_screen(self):
         self.screen_time = time.time()
-        self.source = gamer.screen_picture()
+        self.source = self.adaptor.screen_capture()
         if self.source is None:
-            log.error("ADB读取屏幕失败")
+            log.error("读取屏幕失败")
             return False
         gamer.clear_ocr_cache()
         return True

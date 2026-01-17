@@ -1,8 +1,5 @@
 # cython: language_level=3
 import os
-import random
-import time
-from datetime import datetime
 from functools import lru_cache
 from typing import Tuple, List, Optional, Union
 
@@ -13,52 +10,7 @@ from PIL import Image
 from cnocr import CnOcr
 
 from conf import conf
-from emulator import adb_helper
 from conf.conf import log
-
-
-def delay(t: float):
-    log.debug("【主动延时】延时 {0} 秒".format(t))
-    time.sleep(t)
-
-
-pos_deviation = conf.get_pos_deviation()
-
-
-def random_pos(pos: Tuple[int, int]) -> Tuple[int, int]:
-    x, y = pos
-    if random.randint(0, 1):
-        x = x + random.randint(0, pos_deviation)
-    else:
-        x = x - random.randint(0, pos_deviation)
-    return x, y
-
-
-# 智能模拟点击某个点，将会随机点击以这个点为中心一定范围内的某个点，并随机按下时长
-_touch_delay = conf.get_touch_delay()
-
-
-def touch(pos: Tuple[int, int]):
-    rand_time = random.randint(0, _touch_delay)
-    _pos = random_pos(pos)
-    log.debug("touch ({},{}), delay {}".format(_pos[0], _pos[1], rand_time))
-    if rand_time < 10:
-        adb_helper.touch(_pos)
-    else:
-        adb_helper.long_touch(_pos, rand_time)
-
-
-slide_duration = conf.get_slide_duration()
-
-
-# 智能模拟滑屏，给定起始点和终点的二元组，模拟一次随机智能滑屏
-def slide(vector: Tuple[Tuple[int, int], Tuple[int, int]]):
-    start_pos, stop_pos = vector
-    _startPos = random_pos(start_pos)
-    _stopPos = random_pos(stop_pos)
-    rand_time = random.randint(slide_duration[0], slide_duration[1])
-    adb_helper.slide(_startPos, _stopPos, rand_time)
-
 
 # 截屏，识图，返回坐标
 def find_pic_max_pos(source: Image.Image, target: Image.Image, return_center: bool = False, accuracy: float = conf.get_cv_threshold()) -> Optional[Tuple[int, int]]:
@@ -99,6 +51,7 @@ def find_pic_either_touch(source: Image.Image, *targets: Image.Image, accuracy: 
 # 寻找目标区块并在其范围内随机点击
 def find_pic_touch(source: Image.Image, target: Image.Image, accuracy: float = conf.get_cv_threshold(),
                    max_t: bool = True, random_t: bool = False, ranged_t: int = -1) -> bool:
+    from process_control.context import ctx
     pos = None
     if random_t or ranged_t >= 0:
         all_pos = find_pic_all_pos(source, target, return_center=True, accuracy=accuracy)
@@ -112,7 +65,7 @@ def find_pic_touch(source: Image.Image, target: Image.Image, accuracy: float = c
         pos = find_pic_max_pos(source, target, return_center=True, accuracy=accuracy)
     if pos is None:
         return False
-    touch(pos)
+    ctx.adaptor.touch(pos)
     return True
 
 
@@ -146,6 +99,8 @@ def find_text_either(source: Image.Image, *targets: str, y_min: Optional[int] = 
 
 
 def find_text_touch(source: Image.Image, target: str, index: int = 0, rand: bool = True, y_min: Optional[int] = None, y_max: Optional[int] = None) -> bool:
+    from process_control.context import ctx
+    import random
     result = ocr_with_cache(source)
     if rand:
         random.shuffle(result)
@@ -161,7 +116,7 @@ def find_text_touch(source: Image.Image, target: str, index: int = 0, rand: bool
     pos = r.get('position')
     center = (pos[0][0] + pos[2][0]) / 2, (pos[0][1] + pos[2][1]) / 2
     # print(center)
-    touch(center)
+    ctx.adaptor.touch(center)
     return True
 
 
@@ -183,8 +138,8 @@ def recognize_number(source: Image.Image) -> int:
 
 
 def screen_picture() -> Optional[Image.Image]:
-    # 优化：直接使用 adb_helper.screen_capture 的内存流模式，不再需要生成文件名和删除文件
-    return adb_helper.screen_capture()
+    from process_control.context import ctx
+    return ctx.adaptor.screen_capture()
 
 
 # 从source图片中查找wanted图片所在的位置，当置信度大于accuracy时返回找到的最大置信度位置的左上角坐标

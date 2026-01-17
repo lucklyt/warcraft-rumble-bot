@@ -6,7 +6,7 @@ from enum import Enum
 
 from conf import conf
 from conf.conf import log
-from emulator import script_helper as gamer
+from utils import script_helper as gamer
 from process_control import battle_processor as battle
 from process_control.context import ctx
 from process_control.game_processor import processor

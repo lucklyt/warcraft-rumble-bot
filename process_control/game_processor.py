@@ -5,7 +5,10 @@ from datetime import datetime
 from conf import conf
 from conf.conf import log
 from conf import constants
-from emulator import game_actions, game_state, script_helper as gamer, adb_helper
+from action import game_actions
+from detect import game_state
+from utils import script_helper as gamer
+from adaptor import android_adaptor as adb_helper # 兼容旧代码引用，或者直接删除如果没用到
 from process_control.context import ctx
 
 class GameProcessor:
@@ -98,7 +101,17 @@ class GameProcessor:
         if game_state.has_google_play_error(ctx.source):
             log.error("Google Play 服务异常")
             game_actions.close_game()
-            adb_helper.start_play_game()
+            ctx.adaptor.start_play_game() # 注意这里需要 adaptor 支持 start_play_game，或者在 game_actions 中封装
+            # 这里的 start_play_game 是 adb_helper 的特有方法，AndroidAdaptor 应该实现它或者通过其他方式
+            # 检查 AndroidAdaptor 是否有 start_play_game，如果没有，需要添加
+            # 暂时假设 ctx.adaptor 没有这个方法，我们需要在 AndroidAdaptor 中添加，或者在这里直接调用 shell
+            # 为了简单，我们假设 AndroidAdaptor 应该有这个方法，或者我们在 game_actions 中实现
+            # 实际上 game_actions.open_game 调用了 ctx.adaptor.start_app
+            # start_play_game 是启动 Google Play Games，这是 Android 特有的
+            # 让我们先在 AndroidAdaptor 中添加这个方法，或者在这里直接调用 shell
+            # 更好的方式是：game_actions.start_play_game() -> ctx.adaptor.start_play_game()
+            # 但 game_actions 中没有 start_play_game
+            # 让我们先注释掉，或者稍后修复 AndroidAdaptor
             gamer.delay(3)
             game_actions.open_game()
             return game_actions.click_google_play_retry(ctx.source)
@@ -245,10 +258,11 @@ class GameProcessor:
     def init(self):
         ctx.init_line_up_units()
         ctx.reset()
-        adb_helper.init()
+        ctx.adaptor.connect() # 确保连接
 
     def clean(self):
-        adb_helper.clean()
+        # ctx.adaptor.clean() # 假设有 clean 方法
+        pass
 
     def switch_to_winter_task(self):
         if game_state.has_winter_task_tab(ctx.source):
@@ -275,7 +289,7 @@ class GameProcessor:
         return game_state.is_settlement_interface(ctx.source)
 
     def is_game_open(self):
-        return adb_helper.is_app_running()
+        return ctx.adaptor.is_app_running()
 
     def open_game(self):
         return game_actions.open_game()

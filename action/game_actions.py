@@ -4,8 +4,11 @@ import re
 from PIL import Image
 from conf import conf, constants
 from conf.conf import log
-from emulator import script_helper as gamer, adb_helper, game_state, units
-from emulator.units import Unit
+from utils import script_helper as gamer
+from detect import game_state
+from model import units
+from model.units import Unit
+from process_control.context import ctx
 
 # -----------------------------------------------------------------------------
 # 基础操作
@@ -13,17 +16,18 @@ from emulator.units import Unit
 
 def open_game():
     log.info("打开游戏")
-    adb_helper.start_app()
+    ctx.adaptor.start_app()
     gamer.delay(20)
-    if not adb_helper.is_app_running():
+    if not ctx.adaptor.is_app_running():
         log.error("启动游戏失败,关闭模拟器")
-        adb_helper.stop_emulator()
+        if hasattr(ctx.adaptor, 'stop_emulator'):
+            ctx.adaptor.stop_emulator()
         return False
     return True
 
 def close_game():
     log.info("关闭游戏")
-    adb_helper.stop_app()
+    ctx.adaptor.stop_app()
     gamer.delay(1)
 
 def restart_game():
@@ -87,12 +91,12 @@ def click_take_lost_thing(source: Image.Image):
 
 def click_unit_award_select():
     log.info("选择单位奖励")
-    gamer.touch(constants.UNIT_REWARD_SELECT_POS)
+    ctx.adaptor.touch(constants.UNIT_REWARD_SELECT_POS)
     return True
 
 def click_exp_choose_left():
     log.info("领取左边单位的经验值")
-    gamer.touch(constants.EXP_CHOOSE_LEFT_POS)
+    ctx.adaptor.touch(constants.EXP_CHOOSE_LEFT_POS)
     gamer.delay(2)
 
 def click_skip_loading(source: Image.Image):
@@ -183,7 +187,7 @@ def click_winter_task_tab(source: Image.Image):
     return False
 
 def slide_winter_task():
-    gamer.slide(constants.WINTER_TASK_SLIDE)
+    ctx.adaptor.slide(constants.WINTER_TASK_SLIDE[0], constants.WINTER_TASK_SLIDE[1])
     gamer.delay(0.3)
 
 def click_winter_task_heroic(source: Image.Image):
@@ -259,7 +263,7 @@ def get_zh(s):
 
 def recognize_exp_reward(source: Image.Image):
     area = constants.EXP_NUMBER_AREA
-    img = source.crop((adb_helper.base_width / 2 + area[0], area[1], adb_helper.base_width / 2 + area[2], area[3]))
+    img = source.crop((ctx.adaptor.base_width / 2 + area[0], area[1], ctx.adaptor.base_width / 2 + area[2], area[3]))
     exp = gamer.recognize_number(img)
     if exp >= 0:
         exp_str = str(exp)
@@ -271,12 +275,12 @@ def recognize_exp_reward(source: Image.Image):
 
 def recognize_exp_unit_name(source: Image.Image):
     area = constants.EXP_UNIT_NAME_AREA
-    img = source.crop((adb_helper.base_width / 2 + area[0], area[1], adb_helper.base_width / 2 + area[2], area[3]))
+    img = source.crop((ctx.adaptor.base_width / 2 + area[0], area[1], ctx.adaptor.base_width / 2 + area[2], area[3]))
     return get_zh(gamer.get_texts(img, merge=True))
 
 def recognize_settlement_exp(source: Image.Image):
     area = constants.SETTLEMENT_EXP_AREA
-    img = source.crop((adb_helper.base_width / 2 + area[0], area[1], adb_helper.base_width / 2 + area[2], area[3]))
+    img = source.crop((ctx.adaptor.base_width / 2 + area[0], area[1], ctx.adaptor.base_width / 2 + area[2], area[3]))
     exp = gamer.recognize_number(img)
     if exp >= 0:
         exp_str = str(exp)
@@ -289,7 +293,6 @@ def recognize_settlement_exp(source: Image.Image):
 def get_task_options(source: Image.Image):
     tasks = []
     for area in constants.TASK_NAME_AREAS:
-        img = source.crop((area[0] + adb_helper.base_width / 2, area[1], area[2] + adb_helper.base_width / 2, area[3]))
+        img = source.crop((area[0] + ctx.adaptor.base_width / 2, area[1], area[2] + ctx.adaptor.base_width / 2, area[3]))
         tasks.append(gamer.get_texts(img, merge=True))
     return tasks
-

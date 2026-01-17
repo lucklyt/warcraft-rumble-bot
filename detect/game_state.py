@@ -2,7 +2,7 @@
 import os
 from PIL import Image
 from conf import conf, constants
-from emulator import script_helper as gamer
+from emulator import script_helper as gamer # 暂时保留，稍后移动
 
 # 预加载图片资源
 image_loading = Image.open(os.path.join(conf.static_path, "img/loading.png"))

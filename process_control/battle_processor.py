@@ -15,8 +15,10 @@ import parse
 
 import detect.image_cv
 from conf import conf
-from emulator import script_helper, energy, adb_helper, units, game_state
-from emulator.units import Unit, PlacementState, Trait
+from utils import script_helper
+from detect import energy, game_state
+from model import units
+from model.units import Unit, PlacementState, Trait
 from process_control.context import ctx
 from process_control.game_processor import processor
 
@@ -31,9 +33,9 @@ base_defense_y = 1200
 def init_placement_pos(mode="pve"):
     global placement_pos_list, unit_target_pos
     # 默认部署位置为基地左右
-    placement_pos_list = [(adb_helper.base_width / 2 - 240, base_defense_y),
-                          (adb_helper.base_width / 2, base_defense_y - 250),
-                          (adb_helper.base_width / 2 + 240, base_defense_y)]
+    placement_pos_list = [(ctx.adaptor.base_width / 2 - 240, base_defense_y),
+                          (ctx.adaptor.base_width / 2, base_defense_y - 250),
+                          (ctx.adaptor.base_width / 2 + 240, base_defense_y)]
     unit_target_pos = dict()
     for target in conf.get_placement_pos(mode):
         if target.get('name'):
@@ -150,7 +152,7 @@ def move_unit_to_head(orders, unit):
 
 
 def valid_play_pos(pos):
-    if adb_helper.base_width / 2 - 520 < pos[0] < adb_helper.base_width / 2 + 520 and pos[1] < 188:
+    if ctx.adaptor.base_width / 2 - 520 < pos[0] < ctx.adaptor.base_width / 2 + 520 and pos[1] < 188:
         return False
     if pos[1] > 1555:
         return False
@@ -162,11 +164,11 @@ enemy_pos_map = dict()
 
 def get_enemy_pos():
     targets = detect.image_cv.detect_enemy_tag(ctx.source)
-    sorted_targets = sorted(targets, key=lambda pos: math.dist(pos, (adb_helper.base_width / 2, base_defense_y)))
+    sorted_targets = sorted(targets, key=lambda pos: math.dist(pos, (ctx.adaptor.base_width / 2, base_defense_y)))
     for target in sorted_targets:
         enemy_pos_map[target] = enemy_pos_map.get(target, 0) + 1
         if valid_play_pos(target) and enemy_pos_map[target] < 8:
-            log.info("发现em可能位置 {}".format(adb_helper.base_target(target)))
+            log.info("发现em可能位置 {}".format(ctx.adaptor.base_target(target)))
             return target
     return None
 
@@ -176,12 +178,12 @@ def get_defensive_pos():
     targets = [target for target in targets if valid_play_pos(target)]
     targets.sort(key=lambda pos: pos[1])
     if len(targets) > 0:
-        log.info("检测ds位置 {}".format([adb_helper.base_target(target) for target in targets]))
+        log.info("检测ds位置 {}".format([ctx.adaptor.base_target(target) for target in targets]))
     result = []
     for target in targets:
         if target[0] - 150 > 0:
             result.append((target[0] - 150, target[1]))
-        if target[0] + 150 < adb_helper.base_width:
+        if target[0] + 150 < ctx.adaptor.base_width:
             result.append((target[0] + 150, target[1]))
     return result
 
@@ -300,11 +302,11 @@ def placement_unit():
             state, pos = u.placement_state(ctx.source, ec)
             if state == PlacementState.Ready:
                 target_pos = get_placement_pos(u)
-                log.info("单位 %s 能量已满，部署位置：%s->%s", u.name, adb_helper.base_target(pos),
-                         adb_helper.base_target(target_pos))
+                log.info("单位 %s 能量已满，部署位置：%s->%s", u.name, ctx.adaptor.base_target(pos),
+                         ctx.adaptor.base_target(target_pos))
                 cur_placement_index = cur_placement_index + 1
                 last_placement_unit = u
-                script_helper.slide((pos, target_pos))
+                ctx.adaptor.slide(pos, target_pos)
                 break
             elif state == PlacementState.NotReady:
                 waiting_unit.append(u.name)
@@ -320,7 +322,7 @@ def placement_unit():
         if kobold_state == PlacementState.Ready:
             target_pos = get_kobold_placement_pos()
             log.info("部署狗头人矿工，%s->%s", pos, target_pos)
-            script_helper.slide((pos, target_pos))
+            ctx.adaptor.slide(pos, target_pos)
     if state == PlacementState.NotWaiting and len(waiting_unit) == 0:
         if ec > 3:
             log.error("当前能量值[{}],错误没有找到任何单位！！".format(ec))
@@ -369,7 +371,7 @@ def fish_time():
         if next_unit and ec >= next_unit.placement_cost:
             target_pos = get_placement_pos(next_unit)
             log.info("单位 %s 能量已满，去上场,位置：%s->%s", next_unit.name, next_pos, target_pos)
-            script_helper.slide((next_pos, target_pos))
+            ctx.adaptor.slide(next_pos, target_pos)
             # ec = ec - (next_unit.placement_cost + k)
             k = k + 1
             if next_unit.name != "迅猛龙" or k >= 3:
@@ -378,13 +380,13 @@ def fish_time():
 
 
 def random_placement():
-    cards_pos = [(adb_helper.base_width / 2 + units.waiting_x[0], 1678),
-                 (adb_helper.base_width / 2 + units.waiting_x[1], 1678),
-                 (adb_helper.base_width / 2 + units.waiting_x[2], 1678),
-                 (adb_helper.base_width / 2 + units.waiting_x[3], 1678)]
+    cards_pos = [(ctx.adaptor.base_width / 2 + units.waiting_x[0], 1678),
+                 (ctx.adaptor.base_width / 2 + units.waiting_x[1], 1678),
+                 (ctx.adaptor.base_width / 2 + units.waiting_x[2], 1678),
+                 (ctx.adaptor.base_width / 2 + units.waiting_x[3], 1678)]
     random.shuffle(cards_pos)
     for card in cards_pos:
-        script_helper.slide((card, placement_pos_list[random.randrange(0, len(placement_pos_list))]))
+        ctx.adaptor.slide(card, placement_pos_list[random.randrange(0, len(placement_pos_list))])
 
 
 def map_init(mode):

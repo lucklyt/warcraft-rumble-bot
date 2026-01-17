@@ -9,7 +9,8 @@ from PIL import Image
 
 from conf import conf
 from detect import image_cv
-from emulator import script_helper, adb_helper
+from emulator import script_helper # 暂时保留，稍后移动 script_helper 后再改
+from process_control.context import ctx
 
 unis_json = """
 
@@ -1252,11 +1253,11 @@ class Unit:
 
     def placement_state(self, img: Image.Image, ec: int):
         if self.anonymous:
-            if adb_helper.ratio != 1:
+            if ctx.adaptor.ratio != 1:
                 targets = image_cv.detect_grey_blocks(img, 6000)
             else:
                 targets = image_cv.detect_grey_blocks(img)
-            pos = (waiting_x[int(self.name) - 1] + adb_helper.base_width / 2, waiting_y)
+            pos = (waiting_x[int(self.name) - 1] + ctx.adaptor.base_width / 2, waiting_y)
             # log.debug("detect_grey_blocks {}, targets: {}".format(pos, targets))
             for t in targets:
                 if math.dist(t, pos) < 100:
