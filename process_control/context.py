@@ -2,7 +2,7 @@
 import time
 from PIL import Image
 from process_control.statistics_manager import StatisticsManager
-from utils import script_helper as gamer
+from utils import cv_utils as gamer
 from model import units
 from model.units import Unit
 from conf import conf

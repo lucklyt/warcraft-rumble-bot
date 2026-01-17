@@ -1,5 +1,7 @@
 # cython: language_level=3
 import os
+import random
+import time
 from functools import lru_cache
 from typing import Tuple, List, Optional, Union
 
@@ -11,6 +13,20 @@ from cnocr import CnOcr
 
 from conf import conf
 from conf.conf import log
+
+def delay(t: float):
+    log.debug("【主动延时】延时 {0} 秒".format(t))
+    time.sleep(t)
+
+pos_deviation = conf.get_pos_deviation()
+
+def random_pos(pos: Tuple[int, int]) -> Tuple[int, int]:
+    x, y = pos
+    if random.randint(0, 1):
+        x = x + random.randint(0, pos_deviation)
+    else:
+        x = x - random.randint(0, pos_deviation)
+    return x, y
 
 # 截屏，识图，返回坐标
 def find_pic_max_pos(source: Image.Image, target: Image.Image, return_center: bool = False, accuracy: float = conf.get_cv_threshold()) -> Optional[Tuple[int, int]]:

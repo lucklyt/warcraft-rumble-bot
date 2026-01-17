@@ -15,8 +15,9 @@ import parse
 
 import detect.image_cv
 from conf import conf
-from utils import script_helper
+from utils import cv_utils as script_helper
 from detect import energy, game_state
+from adaptor import android_adaptor as adb_helper # 兼容旧代码引用
 from model import units
 from model.units import Unit, PlacementState, Trait
 from process_control.context import ctx
@@ -396,21 +397,3 @@ def map_init(mode):
         ctx.line_up_units = units.anonymous_units
     elif not conf.get_anonymous_team() and ctx.line_up_units == units.anonymous_units:
         ctx.init_line_up_units()
-    # cmds = conf.get_map_init_op(mode)
-    # for cmd in cmds:
-    #     if cmd.startswith("slide"):
-    #         r = parse.parse("slide ({},{}) ({},{})", cmd)
-    #         if not r or len(r.fixed) != 4:
-    #             log.error("slide cmd error {}".format(cmd))
-    #             continue
-    #         log.info("地图初始化 slide (%d,%d) -> (%d,%d)", int(r[0]), int(r[1]), int(r[2]), int(r[3]))
-    #         script_helper.slide(((int(r[0]), int(r[1])), (int(r[2]), int(r[3]))))
-    #     elif cmd.startswith("touch"):
-    #         r = parse.parse("touch ({},{})", cmd)
-    #         if not r or len(r.fixed) != 2:
-    #             log.error("touch cmd error {}".format(cmd))
-    #             continue
-    #         log.info("地图初始化 touch (%d,%d)", int(r[0]), int(r[1]))
-    #         script_helper.touch((int(r[0]), int(r[1])))
-    #     else:
-    #         log.error("not support cmd {}".format(cmd))

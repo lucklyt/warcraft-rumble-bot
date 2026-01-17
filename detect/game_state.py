@@ -2,7 +2,8 @@
 import os
 from PIL import Image
 from conf import conf, constants
-from emulator import script_helper as gamer # 暂时保留，稍后移动
+from utils import cv_utils as gamer
+from action import action_utils
 
 # 预加载图片资源
 image_loading = Image.open(os.path.join(conf.static_path, "img/loading.png"))
@@ -188,30 +189,30 @@ def has_match_queue(source: Image.Image):
 
 # Arclight related checks
 def has_arclight_start(source: Image.Image):
-    return gamer.find_pic_either_touch(source, *img_arclight_start) # Note: this function in script_helper does touch, we might want to separate check and action later
+    return action_utils.find_pic_either_touch(source, *img_arclight_start) # Note: this function in script_helper does touch, we might want to separate check and action later
 
 
 def has_arclight_task_list(source: Image.Image):
-    return gamer.find_pic_either_touch(source, *img_arclight_task_list, accuracy=0.85)
+    return action_utils.find_pic_either_touch(source, *img_arclight_task_list, accuracy=0.85)
 
 
 def has_arclight_map(source: Image.Image):
-    return gamer.find_pic_either_touch(source, *img_arclight_map)
+    return action_utils.find_pic_either_touch(source, *img_arclight_map)
 
 
 def has_arclight_intros(source: Image.Image):
-    return gamer.find_pic_either_touch(source, *img_arclight_intros)
+    return action_utils.find_pic_either_touch(source, *img_arclight_intros)
 
 
 def has_main_task_award(source: Image.Image):
-    return gamer.find_pic_either_touch(source, *img_main_take_task_award, accuracy=0.8)
+    return action_utils.find_pic_either_touch(source, *img_main_take_task_award, accuracy=0.8)
 
 
 def has_arclight_take_award(source: Image.Image):
-    return gamer.find_pic_either_touch(source, *img_arclight_take_award, accuracy=0.85)
+    return action_utils.find_pic_either_touch(source, *img_arclight_take_award, accuracy=0.85)
 
 
 def has_arclight_back(source: Image.Image):
     if gamer.find_text_either(source, "竞技", "乱斗"):
         return False
-    return gamer.find_pic_touch(source, img_arclight_back)
+    return action_utils.find_pic_touch(source, img_arclight_back)

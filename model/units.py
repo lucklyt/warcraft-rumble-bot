@@ -9,7 +9,7 @@ from PIL import Image
 
 from conf import conf
 from detect import image_cv
-from emulator import script_helper # 暂时保留，稍后移动 script_helper 后再改
+from utils import cv_utils as script_helper
 from process_control.context import ctx
 
 unis_json = """
