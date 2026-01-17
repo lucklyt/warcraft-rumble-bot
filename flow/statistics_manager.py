@@ -1,7 +1,9 @@
 # cython: language_level=3
-import time
 import datetime as dt
+import time
+
 from conf.conf import log
+
 
 class StatisticsManager:
     def __init__(self):

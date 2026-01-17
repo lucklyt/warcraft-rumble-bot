@@ -1,27 +1,22 @@
 # cython: language_level=3
 import copy
-import logging
-import os
-
-from PIL import Image
-
-from conf.conf import log
 import math
+import os
 import random
 import time
 from operator import attrgetter
 
-import parse
+from PIL import Image
 
 import detect.image_cv
 from conf import conf
-from utils import cv_utils as script_helper
+from conf.conf import log
 from detect import energy, game_state
-from adaptor import android_adaptor as adb_helper # 兼容旧代码引用
+from flow.context import ctx
+from flow.game_processor import processor
 from model import units
 from model.units import Unit, PlacementState, Trait
-from process_control.context import ctx
-from process_control.game_processor import processor
+from utils import cv_utils
 
 kobold = Unit.get_by_name("狗头人矿工")
 
@@ -230,7 +225,7 @@ img_gold_full = Image.open(os.path.join(conf.static_path, "img/gold_full.png"))
 
 
 def get_kobold_placement_pos():
-    gold_pos = script_helper.find_pic_max_pos(ctx.source, img_gold_full)
+    gold_pos = cv_utils.find_pic_max_pos(ctx.source, img_gold_full)
     if not gold_pos:
         return placement_pos_list[cur_placement_index % len(placement_pos_list)]
     defensive_pos = get_defensive_pos() + placement_pos_list
@@ -332,13 +327,13 @@ def placement_unit():
                 random_placement()
     log.debug("当前能量值[{}],部署单位处理完成，耗时 {:.2f}s".format(ec, time.time() - start_time))
     if conf.get_anonymous_team():
-        script_helper.delay(0.5)
+        cv_utils.delay(0.5)
     return int(state == PlacementState.Ready) + len(waiting_unit)
 
 
 def fish_time():
     log.info("鱼人时间开始！！！")
-    script_helper.delay(1.5)
+    cv_utils.delay(1.5)
     st = time.time()
     order = []
     for unit in ctx.line_up_units:

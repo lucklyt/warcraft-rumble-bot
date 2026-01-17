@@ -1,13 +1,16 @@
 # cython: language_level=3
 import time
+
 from PIL import Image
-from process_control.statistics_manager import StatisticsManager
-from utils import cv_utils as gamer
-from model import units
-from model.units import Unit
+
+from adaptor.android_adaptor import AndroidAdaptor
 from conf import conf
 from conf.conf import log
-from adaptor.android_adaptor import AndroidAdaptor
+from flow.statistics_manager import StatisticsManager
+from model import units
+from model.units import Unit
+from utils import cv_utils as gamer
+
 
 class BotContext:
     def __init__(self):

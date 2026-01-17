@@ -1,10 +1,12 @@
+import random
 from abc import ABC, abstractmethod
 from typing import Tuple, Optional
+
 from PIL import Image
-import random
-import time
+
 from conf import conf
 from conf.conf import log
+
 
 class DeviceAdaptor(ABC):
     def __init__(self):

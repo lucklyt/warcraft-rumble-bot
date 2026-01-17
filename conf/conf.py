@@ -5,8 +5,9 @@ import sys
 import time
 from datetime import datetime, timedelta
 from logging import handlers
-from adb_shell.auth.keygen import keygen
+
 import yaml
+from adb_shell.auth.keygen import keygen
 
 # 加载 .env 文件中的环境变量（如果安装了 python-dotenv）
 try:

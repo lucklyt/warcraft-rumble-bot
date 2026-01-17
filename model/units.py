@@ -1,6 +1,5 @@
 # cython: language_level=3
 import json
-from conf.conf import log
 import math
 import os.path
 from enum import Enum
@@ -8,9 +7,9 @@ from enum import Enum
 from PIL import Image
 
 from conf import conf
+from conf.conf import log
 from detect import image_cv
-from utils import cv_utils as script_helper
-from process_control.context import ctx
+from utils import cv_utils
 
 unis_json = """
 
@@ -1239,7 +1238,7 @@ class Unit:
                 (self.name, self.placement_cost, self.purchase_cost, self.faction, self.unit_type, self.traits))
 
     def valid(self):
-        return ((self.anonymous and self.priority > 0 and self.waiting_pos) or
+        return ((self.anonymous and self.priority > 0) or
                 (self.name and self.placement_cost and self.traits and self.equipped_talent))
 
     def equip_talent(self, talent):
@@ -1252,11 +1251,9 @@ class Unit:
                       fp)
 
     def placement_state(self, img: Image.Image, ec: int):
+        from flow.context import ctx
         if self.anonymous:
-            if ctx.adaptor.ratio != 1:
-                targets = image_cv.detect_grey_blocks(img, 6000)
-            else:
-                targets = image_cv.detect_grey_blocks(img)
+            targets = image_cv.detect_grey_blocks(img)
             pos = (waiting_x[int(self.name) - 1] + ctx.adaptor.base_width / 2, waiting_y)
             # log.debug("detect_grey_blocks {}, targets: {}".format(pos, targets))
             for t in targets:
@@ -1266,7 +1263,7 @@ class Unit:
         if not self.placement_img:
             log.error("{} 判断部署状态找不到图片".format(self.name))
             return PlacementState.NotWaiting, None
-        pos = script_helper.find_pic_max_pos(img, self.placement_img, return_center=True, accuracy=0.6)
+        pos = cv_utils.find_pic_max_pos(img, self.placement_img, return_center=True, accuracy=0.6)
         if pos:
             log.debug("{} 判断部署pos为{}".format(self.name, pos))
         if not pos:

@@ -1,9 +1,11 @@
 # cython: language_level=3
 import os
+
 from PIL import Image
-from conf import conf, constants
-from utils import cv_utils as gamer
+
 from action import action_utils
+from conf import conf, constants
+from utils import cv_utils
 
 # 预加载图片资源
 image_loading = Image.open(os.path.join(conf.static_path, "img/loading.png"))
@@ -46,7 +48,7 @@ img_arclight_back = Image.open(os.path.join(conf.static_path, "arclight/back.png
 
 def is_fish_time(source: Image.Image):
     area = constants.FISH_TIME_CHECK_AREA
-    img = gamer.crop_image(source, (area[0], area[1]), (area[2], area[3]))
+    img = cv_utils.crop_image(source, (area[0], area[1]), (area[2], area[3]))
     count = 0
     for pixel in img.getdata():
         if pixel[0] < 100 and pixel[1] > 200 and pixel[2] < 50:
@@ -56,140 +58,140 @@ def is_fish_time(source: Image.Image):
 
 def is_main_title(source: Image.Image):
     y_min, y_max = constants.MAIN_TITLE_Y_RANGE
-    return gamer.find_text_either(source, "竞技", y_min=y_min, y_max=y_max)
+    return cv_utils.find_text_either(source, "竞技", y_min=y_min, y_max=y_max)
 
 
 def is_loading(source: Image.Image):
-    if gamer.find_pic_max_pos(source, image_loading):
+    if cv_utils.find_pic_max_pos(source, image_loading):
         return True
-    if gamer.find_text_either(source, "点击跳"):
+    if cv_utils.find_text_either(source, "点击跳"):
         return True
-    return gamer.find_text_either(source, "加载中")
+    return cv_utils.find_text_either(source, "加载中")
 
 
 def is_cut_scenes(source: Image.Image):
-    if gamer.find_text_either(source, "点击跳过"):
+    if cv_utils.find_text_either(source, "点击跳过"):
         return True
-    return gamer.find_pic_max_pos(source, image_pvp_vs)
+    return cv_utils.find_pic_max_pos(source, image_pvp_vs)
 
 
 def is_battle_pause(source: Image.Image):
-    return gamer.find_text_either(source, "重来", "设置", "投降")
+    return cv_utils.find_text_either(source, "重来", "设置", "投降")
 
 
 def is_battle_paused_by_system(source: Image.Image):
-    return gamer.find_pic_max_pos(source, battle_continue_img)
+    return cv_utils.find_pic_max_pos(source, battle_continue_img)
 
 
 def is_battle_over(source: Image.Image):
-    return not gamer.find_pics(source, image_pvp_emoji, image_pve_pause)
+    return not cv_utils.find_pics(source, image_pvp_emoji, image_pve_pause)
 
 
 def is_settlement_interface(source: Image.Image):
-    return gamer.find_text_either(source, "继续", "世界地图")
+    return cv_utils.find_text_either(source, "继续", "世界地图")
 
 
 def has_lost_thing(source: Image.Image):
-    return gamer.find_text_either(source, "未领取的物品")
+    return cv_utils.find_text_either(source, "未领取的物品")
 
 
 def has_unit_award(source: Image.Image):
-    return gamer.find_text_either(source, "士兵选择", "主将选择")
+    return cv_utils.find_text_either(source, "士兵选择", "主将选择")
 
 
 def has_rank_up(source: Image.Image):
-    return gamer.find_text_either(source, "名提升")
+    return cv_utils.find_text_either(source, "名提升")
 
 
 def has_exp_choose(source: Image.Image):
-    return gamer.find_pic_max_pos(source, img_exp_choose)
+    return cv_utils.find_pic_max_pos(source, img_exp_choose)
 
 
 def has_level_up(source: Image.Image):
-    if gamer.find_text_either(source, "等级提升"):
+    if cv_utils.find_text_either(source, "等级提升"):
         return True
-    if gamer.find_pic_max_pos(source, img_level_up):
+    if cv_utils.find_pic_max_pos(source, img_level_up):
         return True
     return False
 
 
 def has_user_level_up(source: Image.Image):
-    return gamer.find_text_either(source, "收藏等级提升", "经验值奖励提高")
+    return cv_utils.find_text_either(source, "收藏等级提升", "经验值奖励提高")
 
 
 def has_error_confirm(source: Image.Image):
-    return gamer.find_text_all(source, "错", "确定")
+    return cv_utils.find_text_all(source, "错", "确定")
 
 
 def has_network_error(source: Image.Image):
-    return gamer.find_text_all(source, "连接错误", "重试")
+    return cv_utils.find_text_all(source, "连接错误", "重试")
 
 
 def has_google_play_error(source: Image.Image):
-    return gamer.find_text_all(source, "Something went wrong")
+    return cv_utils.find_text_all(source, "Something went wrong")
 
 
 def has_session_error(source: Image.Image):
-    return gamer.find_text_all(source, "会话错误")
+    return cv_utils.find_text_all(source, "会话错误")
 
 
 def has_server_wait(source: Image.Image):
-    return gamer.find_text_either(source, "等待服务器")
+    return cv_utils.find_text_either(source, "等待服务器")
 
 
 def has_support_icon(source: Image.Image):
-    return gamer.find_pic_max_pos(source, img_support)
+    return cv_utils.find_pic_max_pos(source, img_support)
 
 
 def has_exit_game_dialog(source: Image.Image):
-    return gamer.find_text_all(source, "退出游戏", "取消")
+    return cv_utils.find_text_all(source, "退出游戏", "取消")
 
 
 def has_h5_close_button(source: Image.Image):
     area = constants.H5_CLOSE_CHECK_AREA
-    img = gamer.crop_image(source, (area[0], area[1]), (area[2], area[3]))
-    return gamer.find_text_either(img, "Done")
+    img = cv_utils.crop_image(source, (area[0], area[1]), (area[2], area[3]))
+    return cv_utils.find_text_either(img, "Done")
 
 
 def has_task_start(source: Image.Image):
-    return gamer.find_text_all(source, "任务", "开始")
+    return cv_utils.find_text_all(source, "任务", "开始")
 
 
 def has_task_claim(source: Image.Image):
     y_min, y_max = constants.TASK_CLAIM_Y_RANGE
-    return gamer.find_text_either(source, "领取", y_min=y_min, y_max=y_max)
+    return cv_utils.find_text_either(source, "领取", y_min=y_min, y_max=y_max)
 
 
 def has_pvp_interface(source: Image.Image):
     y_min, y_max = constants.PVP_BUTTON_Y_RANGE
-    return gamer.find_text_either(source, "竞技", y_min=y_min, y_max=y_max)
+    return cv_utils.find_text_either(source, "竞技", y_min=y_min, y_max=y_max)
 
 
 def has_pvp_match(source: Image.Image):
-    return gamer.find_text_either(source, "乱斗")
+    return cv_utils.find_text_either(source, "乱斗")
 
 
 def has_winter_task_tab(source: Image.Image):
-    return gamer.find_text_all(source, "幕节", "每日挑战")
+    return cv_utils.find_text_all(source, "幕节", "每日挑战")
 
 
 def has_winter_task_normal(source: Image.Image):
-    return gamer.find_text_either(source, "普通难度合作")
+    return cv_utils.find_text_either(source, "普通难度合作")
 
 
 def has_winter_task_start(source: Image.Image):
-    return gamer.find_text_either(source, "火箭树")
+    return cv_utils.find_text_either(source, "火箭树")
 
 
 def has_match_queue(source: Image.Image):
-    if gamer.find_text_either(source, "加入队列"):
-        return gamer.find_text_either(source, "队列", y_min=constants.MATCH_QUEUE_Y_MIN)
+    if cv_utils.find_text_either(source, "加入队列"):
+        return cv_utils.find_text_either(source, "队列", y_min=constants.MATCH_QUEUE_Y_MIN)
     return False
 
 
 # Arclight related checks
 def has_arclight_start(source: Image.Image):
-    return action_utils.find_pic_either_touch(source, *img_arclight_start) # Note: this function in script_helper does touch, we might want to separate check and action later
+    return action_utils.find_pic_either_touch(source, *img_arclight_start) # Note: this function in action_utils does touch, we might want to separate check and action later
 
 
 def has_arclight_task_list(source: Image.Image):
@@ -213,6 +215,6 @@ def has_arclight_take_award(source: Image.Image):
 
 
 def has_arclight_back(source: Image.Image):
-    if gamer.find_text_either(source, "竞技", "乱斗"):
+    if cv_utils.find_text_either(source, "竞技", "乱斗"):
         return False
     return action_utils.find_pic_touch(source, img_arclight_back)

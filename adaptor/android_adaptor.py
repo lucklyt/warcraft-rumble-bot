@@ -1,18 +1,20 @@
 # cython: language_level=3
+import io
 import os
+import platform
 import subprocess
 import time
-import platform
-import io
 from typing import Tuple, Optional
+
 from PIL import Image
+from adb_shell import exceptions
 from adb_shell.adb_device import AdbDeviceTcp
 from adb_shell.auth.sign_pythonrsa import PythonRSASigner
-from adb_shell import exceptions
 
+from adaptor.base_adaptor import DeviceAdaptor
 from conf import conf
 from conf.conf import log
-from adaptor.base_adaptor import DeviceAdaptor
+
 
 class AndroidAdaptor(DeviceAdaptor):
     def __init__(self):

@@ -14,6 +14,7 @@ from cnocr import CnOcr
 from conf import conf
 from conf.conf import log
 
+
 def delay(t: float):
     log.debug("【主动延时】延时 {0} 秒".format(t))
     time.sleep(t)

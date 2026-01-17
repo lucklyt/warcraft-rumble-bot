@@ -4,7 +4,7 @@ import traceback
 from multiprocessing import freeze_support
 
 from conf.conf import log
-from process_control import main_process
+from flow import main_process
 
 if __name__ == "__main__":
     freeze_support()

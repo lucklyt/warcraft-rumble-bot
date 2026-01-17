@@ -1,6 +1,6 @@
-from PIL import Image
-import numpy as np
 import cv2
+import numpy as np
+from PIL import Image
 
 
 def detect_grey_blocks(img: Image.Image, min_area=10000):

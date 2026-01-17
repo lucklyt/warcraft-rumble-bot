@@ -6,10 +6,10 @@ from enum import Enum
 
 from conf import conf
 from conf.conf import log
-from utils import script_helper as gamer
-from process_control import battle_processor as battle
-from process_control.context import ctx
-from process_control.game_processor import processor
+from flow import battle_processor
+from flow.context import ctx
+from flow.game_processor import processor
+from utils import cv_utils
 
 last_battle_time = time.time()
 enter_battle = False
@@ -112,8 +112,8 @@ def battle_flow():
     try:
         log.debug("战斗阶段判断")
         st = time.time()
-        battle.map_init(mode)
-        battle.reset_placement_order(mode)
+        battle_processor.map_init(mode)
+        battle_processor.reset_placement_order(mode)
         while True:
             if status == RunningStatus.Stopped:
                 return
@@ -132,7 +132,7 @@ def battle_flow():
                 if processor.session_error():
                     break
                 if processor.continue_battle():
-                    gamer.delay(0.2)
+                    cv_utils.delay(0.2)
                     continue
                 if processor.is_battle_over():
                     if enter_battle and time.time() - st < 30:
@@ -143,18 +143,18 @@ def battle_flow():
             if not started:
                 if processor.is_loading():
                     log.debug("加载中")
-                    gamer.delay(0.1)
+                    cv_utils.delay(0.1)
                     continue
                 if processor.is_cut_scenes():
                     log.debug("战斗动画播放中")
-                    gamer.delay(0.1)
+                    cv_utils.delay(0.1)
                     continue
             if not started or time.time() - last_battle_time > 5:
                 log.debug("not started and > 5s  since last battle")
                 if processor.start_battle():
                     ctx.update_screen()
                     start_count = start_count + 1
-            if battle.placement_unit() >= 0:
+            if battle_processor.placement_unit() >= 0:
                 log.debug("placement return >= 0")
                 started = True
                 last_battle_time = time.time()
@@ -207,7 +207,7 @@ def check_other():
         if processor.do_take_exp_award():
             return
         if conf.get_auto_delete_cache():
-            gamer.delete_expired_files()
+            cv_utils.delete_expired_files()
         if  ctx.stats.total != 0 and ctx.stats.total % 1000 == 0:
             log.info("休息半小时")
             processor.close_game()
@@ -224,11 +224,10 @@ def check_other():
         if time.time() - last_battle_time > expired_time:
             log.error("异常！长时间没进入战斗界面")
             restart_game()
+            return
         if not ctx.update_screen():
             return
         if processor.check_network():
-            return
-        if processor.do_take_exp_award():
             return
         if processor.take_unit_award():
             return
@@ -240,6 +239,7 @@ def check_other():
             return
         elif not processor.is_game_open():
             processor.open_game()
+            return
         elif processor.take_lost_thing():
             log.info("未领取的物品!")
         elif processor.choose_exp():
@@ -252,7 +252,7 @@ def check_other():
             return
         elif processor.cancel_exit_game():
             return
-
+        return
     except KeyboardInterrupt:
         sys.exit()
     except Exception as e:

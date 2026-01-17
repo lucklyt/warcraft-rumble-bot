@@ -34,7 +34,7 @@ def run_game():
         if not is_running:
             return
         run_button.text = '停止'
-        from process_control import main_process
+        from flow import main_process
         main_process.run()
     except Exception as e:
         log.error("run game error:  " + traceback.format_exc())
@@ -47,7 +47,7 @@ def run_game():
 def stop_game():
     global is_running
     run_button.text = "停止中..."
-    from process_control import main_process
+    from flow import main_process
     main_process.stop()
     is_running = False
 
