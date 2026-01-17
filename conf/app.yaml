@@ -82,6 +82,6 @@ bond:
   relation: 单向
 anonymous_team: true
 scheduled:
-  enabled: true
+  enabled: false
   start_time: 02:00
   end_time: '15:00'

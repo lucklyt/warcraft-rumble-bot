@@ -1,10 +1,5 @@
 # cython: language_level=3
 import datetime as dt
-import re
-
-from conf.conf import log
-import os.path
-import random
 import time
 from datetime import datetime
 
@@ -12,13 +7,31 @@ import pytz
 from PIL import Image
 
 import conf.conf as conf
-from emulator import adb_helper, units
+from conf.conf import log
+from conf import constants
+from emulator import adb_helper, units, game_state, game_actions
 from emulator import script_helper as gamer
 from emulator.units import Unit
 
 source = Image.Image()
 screen_time = time.time()
 
+# 统计数据
+victory = 0
+failed = 0
+draw = 0
+total = 0
+got_exp = 0
+start = time.time()
+continues_failed = 0
+continues_victory = 0
+exp_0_cnt = 0
+last_battle_result = ""
+unit_got_exp = dict()
+
+# 状态变量
+line_up_units = []
+task_select_index = 0
 
 def capture():
     global source, screen_time
@@ -31,7 +44,6 @@ def capture():
     gamer.clear_ocr_cache()
     return True
 
-
 def save_err_source():
     try:
         if source is not None and source.width != 0 and source.height != 0:
@@ -41,10 +53,6 @@ def save_err_source():
         return "no_source"
     except Exception as e:
         pass
-
-
-line_up_units = []
-
 
 def init_line_up_units():
     global line_up_units
@@ -72,47 +80,15 @@ def init_line_up_units():
         log.info("line up unit: %s", name)
     Unit.get_by_name("狗头人矿工").equip_talent(conf.get_kobold_skin())
 
-
-def is_fish_time(img: Image.Image):
-    img = gamer.crop_image(img, (320, 1848), (1037, 1892))
-    count = 0
-    for pixel in img.getdata():
-        if pixel[0] < 100 and pixel[1] > 200 and pixel[2] < 50:
-            count += 1
-    return count > 100
-
-
-def is_main_title():
-    # 竞技文本的实际位置大约在 y: 1756-1835，所以调整 y_max 到 1900 以确保能匹配到
-    return gamer.find_text_either(source, "竞技", y_min=1513, y_max=1900)
-
-
-task_select_index = 0
-last_battle_result = ""
-task_name_areas = [(-540, 1258, -180, 1437), (-180, 1258, 180, 1437), (180, 1258, 540, 1437)]
-unit_got_exp = dict()
-
-
-def do_select_task():
-    if not gamer.find_text_all(source, "任务", "开始"):
-        return False
-    if gamer.find_text_touch(source, "开始", index=get_task_index(), rand=False):
-        log.info("开始任务")
-        gamer.delay(3)
-        return True
-    return False
-
-
 def get_task_index():
     global task_select_index
     if conf.get_anonymous_team():
         task_select_index += 1
         return task_select_index
-    tasks = []
-    for area in task_name_areas:
-        img = source.crop((area[0] + adb_helper.base_width / 2, area[1], area[2] + adb_helper.base_width / 2, area[3]))
-        tasks.append(gamer.get_texts(img, merge=True))
+    
+    tasks = game_actions.get_task_options(source)
     log.info("任务列表候选单位为 {}".format(tasks))
+    
     if last_battle_result == "victory" or last_battle_result == "":
         for i in range(len(tasks)):
             for j in line_up_units:
@@ -122,6 +98,7 @@ def get_task_index():
                     log.info("上场战斗胜利，优先选择战队成员任务:{}(序号{})".format(j.name, task_select_index))
                     return task_select_index
         log.error("任务选择检测战队成员任务失败，确认出场配置正确")
+    
     task_select_index += 1
     if len(tasks) == 0:
         tasks = ["任务列表识别错误"]
@@ -129,232 +106,103 @@ def get_task_index():
         tasks[task_select_index % len(tasks)], task_select_index))
     return task_select_index
 
-
-def get_zh(s):
-    return "".join(re.findall(r"[\u4e00-\u9fa5]+", s))
-
+def do_select_task():
+    if not game_state.has_task_start(source):
+        return False
+    return game_actions.click_task_start(source, get_task_index())
 
 def do_take_exp_award():
     global got_exp, unit_got_exp, exp_0_cnt
-    log.debug("领取奖励判断")
-    if not gamer.find_text_touch(source, "领取", y_min=1435, y_max=1545):
+    if not game_state.has_task_claim(source):
+        return False
+    
+    if not game_actions.click_task_claim(source):
         return False
 
-    img = source.crop((adb_helper.base_width / 2 , 550, adb_helper.base_width / 2 + 250, 624))
-    exp = gamer.recognize_number(img)
-    if exp >= 0:
-        exp_str = str(exp)
-        if exp_str.startswith("4"):
-            exp = int(exp_str[1:]) if len(exp_str) > 1 else 0
-    if exp < 0:
-        exp = 0
+    exp = game_actions.recognize_exp_reward(source)
     if exp == 0:
         exp_0_cnt += 1
     else:
         exp_0_cnt = 0
     got_exp = got_exp + exp
-    img = source.crop((adb_helper.base_width / 2 - 150, 1269, adb_helper.base_width / 2 + 150, 1439))
-    name = get_zh(gamer.get_texts(img, merge=True))
+    
+    name = game_actions.recognize_exp_unit_name(source)
     unit_got_exp[name] = unit_got_exp.get(name, 0) + exp
+    
     log.info(
         "领取奖励,已获取经验值 {}({}+{})exp, 经验获取速率 {:.2f}exp/s".format(got_exp, name, exp, got_exp / (
                 time.time() - start)))
     log.info("各单位领取经验分布为 {}".format(unit_got_exp))
-    gamer.delay(3)
-    return True
 
+    return True
 
 def do_error_conform():
-    if gamer.find_text_all(source, "错", "确定"):
+    if game_state.has_error_confirm(source):
         log.error("监测到错误弹框")
-        gamer.find_text_touch(source, "确定")
-        gamer.delay(30)
-
-
-img_level_up = Image.open(os.path.join(conf.static_path, "level/level_up.png"))
-
+        return game_actions.click_error_confirm(source)
+    return False
 
 def unit_level_up():
-    if gamer.find_text_touch(source, "等级提升"):
-        log.info("单位等级提升")
-        gamer.delay(6)
-        return True
-    if gamer.find_pic_touch(source, img_level_up):
+    if game_state.has_level_up(source):
         log.info("单位等级提升")
         gamer.delay(6)
         return True
     return False
-
-
-def open_game():
-    log.info("打开游戏")
-    adb_helper.start_app()
-    gamer.delay(20)
-    if not adb_helper.is_app_running():
-        log.error("启动游戏失败,关闭模拟器")
-        adb_helper.stop_emulator()
-        return False
-    return True
-
-
-def is_game_open():
-    return adb_helper.is_app_running()
-
-
-def close_game():
-    log.info("关闭游戏")
-    adb_helper.stop_app()
-    gamer.delay(1)
-
 
 def do_user_level_up():
-    if gamer.find_text_either(source, "收藏等级提升", "经验值奖励提高"):
+    if game_state.has_user_level_up(source):
         log.info("收藏等级提升，领取奖励")
-        if gamer.find_text_touch(source, "领取奖励"):
-            log.info("领取奖励成功")
-            gamer.delay(5)
-            return True
+        return game_actions.click_user_level_up_claim(source)
     return False
-
 
 def open_task_interface():
-    if gamer.find_text_touch(source, "任务"):
-        log.info("打开任务面板")
-        gamer.delay(0.5)
-        return True
-    return False
-
+    return game_actions.click_task_tab(source)
 
 def open_pvp_interface():
-    if gamer.find_text_touch(source, "竞技", y_min=1513, y_max=1658):
-        log.debug("打开竞技")
-        gamer.delay(0.5)
-        return True
-    return False
-
+    return game_actions.click_pvp_button(source)
 
 def start_pvp_match():
-    if gamer.find_text_touch(source, "乱斗"):
-        log.debug("开始匹配对手")
-        gamer.delay(15)
-        return True
-    return False
-
-
-image_loading = Image.open(os.path.join(conf.static_path, "img/loading.png"))
-
+    return game_actions.click_pvp_match(source)
 
 def is_loading():
     log.debug("is_loading")
-    if gamer.find_pic_max_pos(source, image_loading):
+    if game_actions.click_skip_loading(source):
         return True
-    if gamer.find_text_touch(source, "点击跳"):
-        log.info("点击跳过")
-        return True
-    return gamer.find_text_either(source, "加载中")
-
-
-image_pvp_vs = Image.open(os.path.join(conf.static_path, "img/pvp_vs.png"))
-
+    return game_state.is_loading(source)
 
 def is_cut_scenes():
     log.debug("is_cut_scenes")
-    if gamer.find_text_touch(source, "点击跳过"):
-        log.info("点击跳过")
+    if game_actions.click_skip_cutscene(source):
         return True
-    return gamer.find_pic_max_pos(source, image_pvp_vs)
-
-
-def is_battle_pause():
-    return gamer.find_text_either(source, "重来", "设置", "投降")
-
-
-battle_continue_img = Image.open(os.path.join(conf.static_path, "img/battle_continue.png"))
-
+    return game_state.is_cut_scenes(source)
 
 def continue_battle():
     log.debug("continue_battle judge")
-    if gamer.find_pic_touch(source, battle_continue_img):
-        log.info("游戏暂停了，继续")
-        return True
-    return False
-
-
-image_pvp_emoji = Image.open(os.path.join(conf.static_path, "img/pvp_emotion.png"))
-image_pve_pause = Image.open(os.path.join(conf.static_path, "img/battle_pause.png"))
-
-
-def is_battle_over():
-    log.debug("battle_over")
-    return not gamer.find_pics(source, image_pvp_emoji, image_pve_pause)
-
+    return game_actions.click_continue_battle(source)
 
 def start_battle():
-    if gamer.find_text_touch(source, "开始"):
-        log.debug("进入战斗画面：点击开始")
-        gamer.delay(0.5)
-        return True
-    return False
-
-
-def is_settlement_interface():
-    return gamer.find_text_either(source, "继续", "世界地图")
-
+    return game_actions.click_battle_start(source)
 
 def return_main_interface():
-    if gamer.find_text_touch(source, "继续"):
-        log.debug("点击继续")
-        gamer.delay(4)
-        return True
-    if gamer.find_text_touch(source, "世界地图"):
-        log.debug("点击世界地图")
-        gamer.delay(4)
-        return True
-    return False
-
-
-image_take_lost_button = Image.open(os.path.join(conf.static_path, "img/take_lost_button.png"))
-
+    return game_actions.click_return_main(source)
 
 def take_lost_thing():
-    if gamer.find_text_either(source, "未领取的物品"):
+    if game_state.has_lost_thing(source):
         log.info("发现未领取的物品")
-        if gamer.find_pic_touch(source, image_take_lost_button):
-            log.info("点击领取")
-            gamer.delay(1)
-        return True
+        return game_actions.click_take_lost_thing(source)
     log.debug("没有未领取的物品")
     return False
 
-
 def take_unit_award():
-    if gamer.find_text_either(source, "士兵选择", "主将选择"):
-        log.info("选择单位奖励")
-        gamer.touch((adb_helper.base_width / 2, 1555))
-        return True
+    if game_state.has_unit_award(source):
+        return game_actions.click_unit_award_select()
     return False
-
 
 def rank_up():
-    if gamer.find_text_touch(source, "名提升"):
-        return True
-    return False
-
-
-victory = 0
-failed = 0
-draw = 0
-total = 0
-got_exp = 0
-start = time.time()
-continues_failed = 0
-continues_victory = 0
-exp_0_cnt = 0
-arclight_task_max_try_count = 20
+    return game_state.has_rank_up(source)
 
 def should_failed():
-    return continues_victory >= 4 and conf.game_mode() == "pve"
-
+    return continues_victory >= constants.CONTINUES_VICTORY_THRESHOLD and conf.game_mode() == "pve"
 
 def battle_statistical():
     global victory, failed, draw, total, got_exp, last_battle_result, continues_failed, continues_victory, exp_0_cnt
@@ -362,6 +210,8 @@ def battle_statistical():
         continues_victory = 0
         return
     total = total + 1
+    
+    # 判断胜负
     if gamer.find_text_either(source, "胜", "利"):
         victory += 1
         last_battle_result = "victory"
@@ -383,212 +233,95 @@ def battle_statistical():
         last_battle_result = "unknown"
         continues_victory = 0
         log.error("结算页面无法识别结果 %s", save_err_source())
-    img = source.crop((adb_helper.base_width / 2 - 240, 1525, adb_helper.base_width / 2 + 240, 1628))
-    exp = gamer.recognize_number(img)
-    if exp >= 0:
-        exp_str = str(exp)
-        if exp_str.startswith("4"):
-            exp = int(exp_str[1:]) if len(exp_str) > 1 else 0
-    if exp < 0 or exp > 1000:
-        exp = 0
+    
+    exp = game_actions.recognize_settlement_exp(source)
     if exp == 0:
         exp_0_cnt += 1
     else:
         exp_0_cnt = 0
     got_exp = got_exp + exp
+    
     detail_info = "结算，已运行时间 %s, 总场次 %d,总获取经验值 %d(+%d), 胜利 %d(连胜%d), 失败 %d, 平局 %d, 胜率 %.2f, 单局平均时长 %d秒" % (
         dt.timedelta(seconds=time.time() - start - int((total - 1) / 40) * 1800), total, got_exp, exp, victory,
         continues_victory,
         failed, draw, victory / total, (time.time() - start - int((total - 1) / 40) * 1800) / total)
     log.info(detail_info)
 
-img_arclight_start = [Image.open(os.path.join(conf.static_path, "arclight/task_start_tag.png"))]
-
-
 def start_arclight_task():
-    if total > arclight_task_max_try_count: # todo 禁止孤光任务
+    if total > constants.ARCLIGHT_TASK_MAX_TRY_COUNT:
         return False
-    if gamer.find_pic_either_touch(source, *img_arclight_start):
-        log.info("开始孤光任务")
-        gamer.delay(3)
-        return True
-    return False
-
-
-img_arclight_task_list = [Image.open(os.path.join(conf.static_path, "arclight/task_list_tag.png")),
-                          Image.open(os.path.join(conf.static_path, "arclight/task_list_tag2.png"))]
-
+    return game_actions.click_arclight_start(source)
 
 def select_arclight_task():
-    if total > arclight_task_max_try_count:
+    if total > constants.ARCLIGHT_TASK_MAX_TRY_COUNT:
         return False
-    if gamer.find_pic_either_touch(source, *img_arclight_task_list, accuracy=0.85):
-        log.info("选择孤光任务")
-        gamer.delay(0.5)
-        return True
-    return False
-
-
-img_arclight_map = [Image.open(os.path.join(conf.static_path, "arclight/map_tag.png")),
-                    Image.open(os.path.join(conf.static_path, "arclight/map_tag2.png"))]
-
+    return game_actions.click_arclight_task_list(source)
 
 def click_arclight_map():
-    if total > arclight_task_max_try_count:
+    if total > constants.ARCLIGHT_TASK_MAX_TRY_COUNT:
         return False
-    if gamer.find_pic_either_touch(source, *img_arclight_map):
-        log.info("点击孤光地图")
-        gamer.delay(0.3)
-        return True
-    return False
-
-
-img_arclight_intros = [Image.open(os.path.join(conf.static_path, "arclight/intro.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro2.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro3.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro5.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro6.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro7.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro8.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro9.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro10.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro11.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro12.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro13.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro14.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro15.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro16.png")),
-                       Image.open(os.path.join(conf.static_path, "arclight/intro4.png"))]
-
+    return game_actions.click_arclight_map(source)
 
 def goto_arclight_map():
-    if total > arclight_task_max_try_count:
+    if total > constants.ARCLIGHT_TASK_MAX_TRY_COUNT:
         return False
-    if gamer.find_pic_either_touch(source, *img_arclight_intros):
-        log.info("点击孤光标记")
-        gamer.delay(0.3)
-        return True
-    return False
-
-
-img_main_take_task_award = [Image.open(os.path.join(conf.static_path, "task/main_take_task_award.png")),
-                                Image.open(os.path.join(conf.static_path, "task/take_exp_award.png"))]
-
+    return game_actions.click_arclight_intros(source)
 
 def click_task_award():
-    if gamer.find_pic_either_touch(source, *img_main_take_task_award,accuracy=0.8):
-        log.info("主界面点击任务奖励")
-        gamer.delay(0.5)
-        return True
-    return False
-
-
-img_arclight_take_award = [Image.open(os.path.join(conf.static_path, "arclight/take_award.png")),
-                           Image.open(os.path.join(conf.static_path, "arclight/take_award2.png"))]
-
+    return game_actions.click_main_task_award(source)
 
 def arclight_take_award():
-    if total > arclight_task_max_try_count:
+    if total > constants.ARCLIGHT_TASK_MAX_TRY_COUNT:
         return False
-    if gamer.find_pic_either_touch(source, *img_arclight_take_award, accuracy=0.85):
-        log.info("领取孤光任务奖励")
-        gamer.delay(0.5)
-        return True
-    return False
-
-
-img_arclight_back = Image.open(os.path.join(conf.static_path, "arclight/back.png"))
-
+    return game_actions.click_arclight_take_award(source)
 
 def arclight_back():
-    if gamer.find_text_either(source, "竞技", "乱斗"):
-        return False
-    if gamer.find_pic_touch(source, img_arclight_back):
-        log.info("孤光任务地图已做完返回")
-        gamer.delay(0.5)
-        return True
-    return False
-
-
-img_support = Image.open(os.path.join(conf.static_path, "img/support.png"))
-
+    return game_actions.click_arclight_back(source)
 
 def remove_support_icon():
-    if gamer.find_pic_touch(source, img_support):
-        log.info("点击支持图标")
-        gamer.delay(3)
-        capture()
-        leave_h5()
-        gamer.delay(3)
-        return True
-    return False
-
+    return game_actions.click_support_icon(source)
 
 def cancel_exit_game():
-    if gamer.find_text_all(source, "退出游戏", "取消"):
-        log.info("返回游戏")
-        gamer.find_text_touch(source, "取消")
-        return True
+    if game_state.has_exit_game_dialog(source):
+        return game_actions.click_cancel_exit(source)
     return False
-
 
 def check_network():
-    if gamer.find_text_all(source, "连接错误", "重试"):
+    if game_state.has_network_error(source):
         log.error("网络异常提示")
-        if gamer.find_text_touch(source, "重试"):
-            log.info("点击重试")
-            gamer.delay(2)
-        return True
+        return game_actions.click_network_retry(source)
     return False
-
 
 def something_wrong():
-    if gamer.find_text_all(source, "Something went wrong"):
+    if game_state.has_google_play_error(source):
         log.error("Google Play 服务异常")
-        close_game()
+        game_actions.close_game()
         adb_helper.start_play_game()
         gamer.delay(3)
-        open_game()
-        if gamer.find_text_touch(source, "重试"):
-            log.info("点击重试")
-            gamer.delay(2)
-        return True
+        game_actions.open_game()
+        return game_actions.click_google_play_retry(source)
     return False
-
 
 def leave_h5():
-    img = gamer.crop_image(source, (0, 0), (adb_helper.base_width, 156))
-    if gamer.find_text_touch(img, "Done"):
-        log.info("关闭H5页面")
-        return True
-    return False
-
+    return game_actions.click_h5_done(source)
 
 def session_error():
-    if gamer.find_text_all(source, "会话错误"):
+    if game_state.has_session_error(source):
         log.error("会话错误")
-        if gamer.find_text_touch(source, "确定"):
-            log.info("点击确定")
-            gamer.delay(10)
-            return True
+        return game_actions.click_session_error_confirm(source)
     return False
 
-
-img_exp_choose = Image.open(os.path.join(conf.static_path, "level/choose_exp.png"))
-
-
 def choose_exp():
-    if gamer.find_pic_max_pos(source, img_exp_choose):
-        log.info("领取左边单位的经验值")
-        gamer.touch((adb_helper.base_width / 2 - 250, 770))
-        gamer.delay(2)
-
+    if game_state.has_exp_choose(source):
+        return game_actions.click_exp_choose_left()
+    return False
 
 def wait_server():
-    if gamer.find_text_touch(source, "等待服务器"):
+    if game_state.has_server_wait(source):
         log.error("等待服务器报错，点击重载游戏")
         gamer.delay(2)
-
+        return True
+    return False
 
 def init():
     init_line_up_units()
@@ -606,45 +339,49 @@ def init():
     unit_got_exp = dict()
     adb_helper.init()
 
-
 def clean():
     adb_helper.clean()
 
-
 def switch_to_winter_task():
-    if gamer.find_text_all(source, "幕节", "每日挑战"):
-        if gamer.find_text_touch(source,"任务"):
-            log.info("切换到冬幕节任务标签页面")
-            gamer.delay(0.5)
-            return True
-        log.error("切换到冬幕节任务标签页面失败")
+    if game_state.has_winter_task_tab(source):
+        return game_actions.click_winter_task_tab(source)
     return False
 
-
 def select_winter_task():
-    if gamer.find_text_either(source,"普通难度合作"):
-        gamer.slide(((adb_helper.base_width / 2, 1500), (adb_helper.base_width / 2, 900)))
-        gamer.delay(0.3)
+    if game_state.has_winter_task_normal(source):
+        game_actions.slide_winter_task()
         capture()
-        if gamer.find_text_touch(source, "英雄难度合作"):
-            log.info("选择冬幕节任务")
-            gamer.delay(0.5)
-            return True
+        return game_actions.click_winter_task_heroic(source)
     return False
 
 def start_winter_task():
-    if gamer.find_text_either(source,"火箭树"):
-        if gamer.find_pic_either_touch(source, *img_arclight_start):
-            log.info("开始冬幕节任务")
-            gamer.delay(0.5)
-            return True
+    if game_state.has_winter_task_start(source):
+        return game_actions.click_arclight_start(source)
     return False
 
 def match_task():
-    if gamer.find_text_either(source, "加入队列"):
-        if gamer.find_text_touch(source, "队列",y_min=1000):
-            log.info("开始匹配")
-            gamer.delay(15)
-            return True
+    if game_state.has_match_queue(source):
+        return game_actions.click_match_queue(source)
     return False
 
+# 代理 game_state 的函数，保持接口兼容
+def is_main_title():
+    return game_state.is_main_title(source)
+
+def is_fish_time(img):
+    return game_state.is_fish_time(img)
+
+def is_battle_over():
+    return game_state.is_battle_over(source)
+
+def is_settlement_interface():
+    return game_state.is_settlement_interface(source)
+
+def is_game_open():
+    return adb_helper.is_app_running()
+
+def open_game():
+    return game_actions.open_game()
+
+def close_game():
+    return game_actions.close_game()

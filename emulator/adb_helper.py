@@ -4,6 +4,7 @@ import os
 import subprocess
 import time
 import platform
+import io
 
 from PIL import Image
 from dateutil import parser
@@ -122,25 +123,34 @@ def stop_emulator():
 
 
 # 设备屏幕截图，需给定did和本机截图保存路径
-def screen_capture(cap_path):
+def screen_capture(cap_path=None):
     try:
-        device.shell("screencap  sdcard/adb_screenCap.png", decode=True, timeout_s=10)
-        device.pull("sdcard/adb_screenCap.png", cap_path)
-        if os.path.exists(cap_path):
-            img = Image.open(cap_path)
-            if ratio != 1.0:
-                img = img.resize((base_width, base_height))
-            return img
-        else:
-            log.error(
-                "图片保存失败，请确定路径 {} 存在，并尝试将文件夹放到硬盘根目录，去掉文件夹路经中的数字空格等符号".format(
-                    cap_path))
+        # 使用 exec_out 直接获取二进制数据，避免文件 I/O
+        result = device.shell("screencap -p", decode=False, timeout_s=10)
+        if not result:
+            log.error("截图失败：未获取到数据")
             return None
+            
+        img = Image.open(io.BytesIO(result))
+        if ratio != 1.0:
+            img = img.resize((base_width, base_height))
+            
+        # 如果提供了路径，则保存文件（主要用于调试或记录）
+        if cap_path:
+            try:
+                img.save(cap_path)
+            except Exception as e:
+                log.warning(f"保存截图文件失败: {e}")
+                
+        return img
     except (exceptions.AdbConnectionError, exceptions.AdbTimeoutError, exceptions.AdbCommandFailureException,
             exceptions.TcpTimeoutException, ConnectionAbortedError, ConnectionRefusedError, ConnectionResetError,
             BrokenPipeError):
         log.error("adb device not found or timeout,sleep 3s then try reconnect")
         reconnect()
+        return None
+    except Exception as e:
+        log.error(f"截图发生未知错误: {e}")
         return None
 
 

@@ -1,0 +1,295 @@
+# cython: language_level=3
+import time
+import re
+from PIL import Image
+from conf import conf, constants
+from conf.conf import log
+from emulator import script_helper as gamer, adb_helper, game_state, units
+from emulator.units import Unit
+
+# -----------------------------------------------------------------------------
+# 基础操作
+# -----------------------------------------------------------------------------
+
+def open_game():
+    log.info("打开游戏")
+    adb_helper.start_app()
+    gamer.delay(20)
+    if not adb_helper.is_app_running():
+        log.error("启动游戏失败,关闭模拟器")
+        adb_helper.stop_emulator()
+        return False
+    return True
+
+def close_game():
+    log.info("关闭游戏")
+    adb_helper.stop_app()
+    gamer.delay(1)
+
+def restart_game():
+    close_game()
+    open_game()
+
+# -----------------------------------------------------------------------------
+# 界面导航与交互
+# -----------------------------------------------------------------------------
+
+def click_task_start(source: Image.Image, index: int = 0):
+    if gamer.find_text_touch(source, "开始", index=index, rand=False):
+        log.info("开始任务")
+        gamer.delay(3)
+        return True
+    return False
+
+def click_task_claim(source: Image.Image):
+    y_min, y_max = constants.TASK_CLAIM_Y_RANGE
+    return gamer.find_text_touch(source, "领取", y_min=y_min, y_max=y_max)
+
+def click_pvp_button(source: Image.Image):
+    y_min, y_max = constants.PVP_BUTTON_Y_RANGE
+    if gamer.find_text_touch(source, "竞技", y_min=y_min, y_max=y_max):
+        log.debug("打开竞技")
+        gamer.delay(0.5)
+        return True
+    return False
+
+def click_pvp_match(source: Image.Image):
+    if gamer.find_text_touch(source, "乱斗"):
+        log.debug("开始匹配对手")
+        gamer.delay(15)
+        return True
+    return False
+
+def click_battle_start(source: Image.Image):
+    if gamer.find_text_touch(source, "开始"):
+        log.debug("进入战斗画面：点击开始")
+        gamer.delay(0.5)
+        return True
+    return False
+
+def click_return_main(source: Image.Image):
+    if gamer.find_text_touch(source, "继续"):
+        log.debug("点击继续")
+        gamer.delay(4)
+        return True
+    if gamer.find_text_touch(source, "世界地图"):
+        log.debug("点击世界地图")
+        gamer.delay(4)
+        return True
+    return False
+
+def click_take_lost_thing(source: Image.Image):
+    if gamer.find_pic_touch(source, game_state.image_take_lost_button):
+        log.info("点击领取")
+        gamer.delay(1)
+        return True
+    return False
+
+def click_unit_award_select():
+    log.info("选择单位奖励")
+    gamer.touch(constants.UNIT_REWARD_SELECT_POS)
+    return True
+
+def click_exp_choose_left():
+    log.info("领取左边单位的经验值")
+    gamer.touch(constants.EXP_CHOOSE_LEFT_POS)
+    gamer.delay(2)
+
+def click_skip_loading(source: Image.Image):
+    if gamer.find_text_touch(source, "点击跳"):
+        log.info("点击跳过")
+        return True
+    return False
+
+def click_skip_cutscene(source: Image.Image):
+    if gamer.find_text_touch(source, "点击跳过"):
+        log.info("点击跳过")
+        return True
+    return False
+
+def click_continue_battle(source: Image.Image):
+    if gamer.find_pic_touch(source, game_state.battle_continue_img):
+        log.info("游戏暂停了，继续")
+        return True
+    return False
+
+def click_error_confirm(source: Image.Image):
+    if gamer.find_text_touch(source, "确定"):
+        gamer.delay(30)
+        return True
+    return False
+
+def click_network_retry(source: Image.Image):
+    if gamer.find_text_touch(source, "重试"):
+        log.info("点击重试")
+        gamer.delay(2)
+        return True
+    return False
+
+def click_google_play_retry(source: Image.Image):
+    if gamer.find_text_touch(source, "重试"):
+        log.info("点击重试")
+        gamer.delay(2)
+        return True
+    return False
+
+def click_session_error_confirm(source: Image.Image):
+    if gamer.find_text_touch(source, "确定"):
+        log.info("点击确定")
+        gamer.delay(10)
+        return True
+    return False
+
+def click_user_level_up_claim(source: Image.Image):
+    if gamer.find_text_touch(source, "领取奖励"):
+        log.info("领取奖励成功")
+        gamer.delay(5)
+        return True
+    return False
+
+def click_support_icon(source: Image.Image):
+    if gamer.find_pic_touch(source, game_state.img_support):
+        log.info("点击支持图标")
+        gamer.delay(3)
+        return True
+    return False
+
+def click_cancel_exit(source: Image.Image):
+    if gamer.find_text_touch(source, "取消"):
+        log.info("返回游戏")
+        return True
+    return False
+
+def click_h5_done(source: Image.Image):
+    area = constants.H5_CLOSE_CHECK_AREA
+    img = gamer.crop_image(source, (area[0], area[1]), (area[2], area[3]))
+    if gamer.find_text_touch(img, "Done"):
+        log.info("关闭H5页面")
+        return True
+    return False
+
+def click_task_tab(source: Image.Image):
+    if gamer.find_text_touch(source, "任务"):
+        log.info("打开任务面板")
+        gamer.delay(0.5)
+        return True
+    return False
+
+def click_winter_task_tab(source: Image.Image):
+    if gamer.find_text_touch(source, "任务"):
+        log.info("切换到冬幕节任务标签页面")
+        gamer.delay(0.5)
+        return True
+    return False
+
+def slide_winter_task():
+    gamer.slide(constants.WINTER_TASK_SLIDE)
+    gamer.delay(0.3)
+
+def click_winter_task_heroic(source: Image.Image):
+    if gamer.find_text_touch(source, "英雄难度合作"):
+        log.info("选择冬幕节任务")
+        gamer.delay(0.5)
+        return True
+    return False
+
+def click_match_queue(source: Image.Image):
+    if gamer.find_text_touch(source, "队列", y_min=constants.MATCH_QUEUE_Y_MIN):
+        log.info("开始匹配")
+        gamer.delay(15)
+        return True
+    return False
+
+# Arclight actions
+def click_arclight_start(source: Image.Image):
+    if gamer.find_pic_either_touch(source, *game_state.img_arclight_start):
+        log.info("开始孤光任务")
+        gamer.delay(3)
+        return True
+    return False
+
+def click_arclight_task_list(source: Image.Image):
+    if gamer.find_pic_either_touch(source, *game_state.img_arclight_task_list, accuracy=0.85):
+        log.info("选择孤光任务")
+        gamer.delay(0.5)
+        return True
+    return False
+
+def click_arclight_map(source: Image.Image):
+    if gamer.find_pic_either_touch(source, *game_state.img_arclight_map):
+        log.info("点击孤光地图")
+        gamer.delay(0.3)
+        return True
+    return False
+
+def click_arclight_intros(source: Image.Image):
+    if gamer.find_pic_either_touch(source, *game_state.img_arclight_intros):
+        log.info("点击孤光标记")
+        gamer.delay(0.3)
+        return True
+    return False
+
+def click_main_task_award(source: Image.Image):
+    if gamer.find_pic_either_touch(source, *game_state.img_main_take_task_award, accuracy=0.8):
+        log.info("主界面点击任务奖励")
+        gamer.delay(0.5)
+        return True
+    return False
+
+def click_arclight_take_award(source: Image.Image):
+    if gamer.find_pic_either_touch(source, *game_state.img_arclight_take_award, accuracy=0.85):
+        log.info("领取孤光任务奖励")
+        gamer.delay(0.5)
+        return True
+    return False
+
+def click_arclight_back(source: Image.Image):
+    if gamer.find_pic_touch(source, game_state.img_arclight_back):
+        log.info("孤光任务地图已做完返回")
+        gamer.delay(0.5)
+        return True
+    return False
+
+# -----------------------------------------------------------------------------
+# 复杂逻辑与数据处理
+# -----------------------------------------------------------------------------
+
+def get_zh(s):
+    return "".join(re.findall(r"[\u4e00-\u9fa5]+", s))
+
+def recognize_exp_reward(source: Image.Image):
+    area = constants.EXP_NUMBER_AREA
+    img = source.crop((adb_helper.base_width / 2 + area[0], area[1], adb_helper.base_width / 2 + area[2], area[3]))
+    exp = gamer.recognize_number(img)
+    if exp >= 0:
+        exp_str = str(exp)
+        if exp_str.startswith("4"):
+            exp = int(exp_str[1:]) if len(exp_str) > 1 else 0
+    if exp < 0:
+        exp = 0
+    return exp
+
+def recognize_exp_unit_name(source: Image.Image):
+    area = constants.EXP_UNIT_NAME_AREA
+    img = source.crop((adb_helper.base_width / 2 + area[0], area[1], adb_helper.base_width / 2 + area[2], area[3]))
+    return get_zh(gamer.get_texts(img, merge=True))
+
+def recognize_settlement_exp(source: Image.Image):
+    area = constants.SETTLEMENT_EXP_AREA
+    img = source.crop((adb_helper.base_width / 2 + area[0], area[1], adb_helper.base_width / 2 + area[2], area[3]))
+    exp = gamer.recognize_number(img)
+    if exp >= 0:
+        exp_str = str(exp)
+        if exp_str.startswith("4"):
+            exp = int(exp_str[1:]) if len(exp_str) > 1 else 0
+    if exp < 0 or exp > 1000:
+        exp = 0
+    return exp
+
+def get_task_options(source: Image.Image):
+    tasks = []
+    for area in constants.TASK_NAME_AREAS:
+        img = source.crop((area[0] + adb_helper.base_width / 2, area[1], area[2] + adb_helper.base_width / 2, area[3]))
+        tasks.append(gamer.get_texts(img, merge=True))
+    return tasks
+
