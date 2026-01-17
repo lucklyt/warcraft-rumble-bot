@@ -183,9 +183,6 @@ def settlement():
                 if not got:
                     warcraft.battle_statistical()
                     got = True
-                if warcraft.refresh_task():
-                    restart_game()
-                    return
                 if warcraft.return_main_interface():
                     if not warcraft.capture():
                         break

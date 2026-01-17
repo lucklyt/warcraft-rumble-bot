@@ -2,9 +2,6 @@ adb:
   app_activity: com.blizzard.arc/com.blizzard.gryphon.unity.player.GryphonUnityPlayerActivity
   app_package: com.blizzard.arc
   port: 5555
-auth:
-  password: 6187737ceb025e4a219e32b7c6964fea
-  username: test
 emulator:
   path: ''
   pos_deviation: 8
@@ -12,7 +9,7 @@ emulator:
   - 300
   - 400
   touch_delay: 30
-game_mode: winter
+game_mode: pve
 kobold:
   skin: 无
 line_up:
@@ -32,10 +29,6 @@ log:
   save_capture: false
 model:
   cv_threshold: 0.9
-notify:
-  mail:
-    receiver: liuyangfunny@icloud.com
-    code: wcqa-yoia-hbvw-dprc
 placement_rounds:
 - default: true
   seq: 3
@@ -52,7 +45,6 @@ placement_rounds:
 pve:
   default:
     placement_targets: null
-  refresh_task: false
 pvp:
   Alterac:
     init_op:
@@ -90,6 +82,6 @@ bond:
   relation: 单向
 anonymous_team: true
 scheduled:
-  enabled: false
+  enabled: true
   start_time: 02:00
-  end_time: '14:00'
+  end_time: '15:00'

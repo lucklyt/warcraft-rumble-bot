@@ -53,15 +53,12 @@ import conf.conf as conf
 from emulator import adb_helper
 from emulator import script_helper as gamer
 from emulator.units import Unit, PlacementState
-from mail import mail
 import argparse
 from hashlib import md5
 
 import machineid
 
 import logging
-from email.mime.text import MIMEText
-from smtplib import SMTP_SSL
 import logging
 import os
 import random

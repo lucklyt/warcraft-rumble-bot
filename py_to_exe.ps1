@@ -24,14 +24,14 @@ Copy-Item -Path $staticPath -Destination $exePath -Recurse
 New-Item -Path $exePath -Name "conf" -ItemType "directory"
 Copy-Item  (Join-Path $rootPath "conf/app.yaml") -Destination $distConfDir
 $fileContent = Get-Content -Encoding UTF8 -Path $distConfFile
-$fileContent = $fileContent -replace "receiver: .*", "receiver: "
+
 $fileContent = $fileContent -replace "level: .*", "level: INFO"
 $fileContent = $fileContent -replace "path: .*", "path: "
 $fileContent = $fileContent -replace "code: .*", "code: "
 $fileContent = $fileContent -replace "capture_file_name: .*", "capture_file_name: screen"
-$fileContent = $fileContent -replace "refresh_task: .*", "refresh_task: false"
+
 $fileContent | Set-Content -Encoding UTF8 -Path $distConfFile
-Remove-Item -Path (Join-Path $rootPath "conf"), (Join-Path $rootPath "emulator"), (Join-Path $rootPath "mail"), `
+Remove-Item -Path (Join-Path $rootPath "conf"), (Join-Path $rootPath "emulator"), `
  (Join-Path $rootPath "process_control"), (Join-Path $rootPath "detect") `
 -Include *.c, *.pyd, *.so -Recurse
 if ($IsMacOS) {

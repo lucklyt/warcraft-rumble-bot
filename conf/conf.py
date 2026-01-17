@@ -55,7 +55,6 @@ except Exception as e:
     sys.exit(0)
 pvp_data = data.get("pvp", {})
 pve_data = data.get("pve", {})
-notify = data.get("notify", {})
 
 
 def adb_port():
@@ -126,16 +125,6 @@ def set_log_level(level):
     log.setLevel(logging.getLevelName(level))
 
 
-def is_refresh_task():
-    return data.get("pve", {}).get("refresh_task", False)
-
-
-def set_refresh_task(value):
-    data["pve"]["refresh_task"] = value
-    save_file()
-    log.debug("set refresh task %s", value)
-
-
 def get_map_init_op(mode="pvp", map="default"):
     if mode != "pve" and map == "default":
         map = pvp_data.get("map", "default")
@@ -144,12 +133,6 @@ def get_map_init_op(mode="pvp", map="default"):
     else:
         info = pve_data
     return info.get(map, {}).get("init_op", [])
-
-
-def get_user():
-    user = data.get("auth", {})
-    return user.get("username", ""), user.get("password", "")
-
 
 def get_placement_rounds():
     return data.get("placement_rounds", [])
@@ -161,22 +144,6 @@ def get_cv_threshold():
 
 def get_touch_delay():
     return data.get("emulator", {}).get("touch_delay", 40)
-
-
-def get_mail_receiver():
-    # 优先从环境变量读取，如果没有则从配置文件读取（向后兼容）
-    return os.environ.get("MAIL_RECEIVER") or notify.get("mail", {}).get("receiver", "")
-
-
-def get_mail_code():
-    # 优先从环境变量读取，如果没有则从配置文件读取（向后兼容）
-    return os.environ.get("MAIL_CODE") or notify.get("mail", {}).get("code", "")
-
-
-def set_mail_code(code):
-    # 写入环境变量而不是配置文件
-    os.environ["MAIL_CODE"] = code
-    log.debug("set mail code to environment variable")
 
 
 def get_emulator_path():
@@ -208,25 +175,6 @@ def get_app_package():
 
 def get_app_activity():
     return data.get("adb", {}).get("app_activity", "")
-
-
-# 写入配置
-def set_user_name(username):
-    data["auth"]["username"] = username
-    save_file()
-    log.debug("set username %s", username)
-
-
-def set_mail_receiver(mail_receiver):
-    # 写入环境变量而不是配置文件
-    os.environ["MAIL_RECEIVER"] = mail_receiver
-    log.debug("set mail receiver to environment variable")
-
-
-def set_user_password(password):
-    data["auth"]["password"] = password
-    save_file()
-    log.debug("set password %s", password)
 
 
 def set_adb_port(port):

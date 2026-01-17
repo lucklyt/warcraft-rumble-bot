@@ -15,7 +15,6 @@ import conf.conf as conf
 from emulator import adb_helper, units
 from emulator import script_helper as gamer
 from emulator.units import Unit
-from mail import mail
 
 source = Image.Image()
 screen_time = time.time()
@@ -161,10 +160,6 @@ def do_take_exp_award():
         "领取奖励,已获取经验值 {}({}+{})exp, 经验获取速率 {:.2f}exp/s".format(got_exp, name, exp, got_exp / (
                 time.time() - start)))
     log.info("各单位领取经验分布为 {}".format(unit_got_exp))
-    receiver = conf.get_mail_receiver()
-    code = conf.get_mail_code()
-    if receiver and code:
-        mail.send_email("经验获取", "已获取经验值 {}({}+{})exp, 各单位领取经验分布为 {}".format(got_exp, name, exp, unit_got_exp), receiver, code)
     gamer.delay(3)
     return True
 
@@ -225,7 +220,7 @@ def do_user_level_up():
 def open_task_interface():
     if gamer.find_text_touch(source, "任务"):
         log.info("打开任务面板")
-        gamer.delay(1)
+        gamer.delay(0.5)
         return True
     return False
 
@@ -233,7 +228,7 @@ def open_task_interface():
 def open_pvp_interface():
     if gamer.find_text_touch(source, "竞技", y_min=1513, y_max=1658):
         log.debug("打开竞技")
-        gamer.delay(1)
+        gamer.delay(0.5)
         return True
     return False
 
@@ -406,37 +401,6 @@ def battle_statistical():
         continues_victory,
         failed, draw, victory / total, (time.time() - start - int((total - 1) / 40) * 1800) / total)
     log.info(detail_info)
-    receiver = conf.get_mail_receiver()
-    code = conf.get_mail_code()
-    if receiver and code:
-        mail.send_email("战后结算", detail_info, receiver, code)
-
-
-def refresh_task():
-    global exp_0_cnt
-    if not conf.is_refresh_task():
-        return
-    now = adb_helper.get_datetime()
-    if exp_0_cnt < 2 and (not now or now.minute < 50 or now.hour == 23):
-        return
-    log.info("模拟器当前时间 {}, 获取经验为0次数 {}".format(now, exp_0_cnt))
-    timezones = pytz.all_timezones
-    for zone in timezones:
-        if zone == "America/Godthab" or zone == "Antarctica/Casey" or zone.startswith("Africa"):
-            continue
-        tz = pytz.timezone(zone)
-        c = now.astimezone(tz)
-        if (exp_0_cnt >= 2 and c.hour == 0) or (exp_0_cnt < 2 and c.hour == 23):
-            log.info("设置模拟器时区为 {}".format(zone))
-            adb_helper.set_timezone(zone)
-            new_dt = adb_helper.get_datetime()
-            if new_dt:
-                log.info("设置后模拟器当前时间 {}".format(new_dt))
-            if exp_0_cnt >= 2:
-                exp_0_cnt = 0
-            return True
-    return False
-
 
 img_arclight_start = [Image.open(os.path.join(conf.static_path, "arclight/task_start_tag.png"))]
 
@@ -460,7 +424,7 @@ def select_arclight_task():
         return False
     if gamer.find_pic_either_touch(source, *img_arclight_task_list, accuracy=0.85):
         log.info("选择孤光任务")
-        gamer.delay(1)
+        gamer.delay(0.5)
         return True
     return False
 
@@ -474,7 +438,7 @@ def click_arclight_map():
         return False
     if gamer.find_pic_either_touch(source, *img_arclight_map):
         log.info("点击孤光地图")
-        gamer.delay(1)
+        gamer.delay(0.3)
         return True
     return False
 
@@ -502,7 +466,7 @@ def goto_arclight_map():
         return False
     if gamer.find_pic_either_touch(source, *img_arclight_intros):
         log.info("点击孤光标记")
-        gamer.delay(1)
+        gamer.delay(0.3)
         return True
     return False
 
@@ -514,7 +478,7 @@ img_main_take_task_award = [Image.open(os.path.join(conf.static_path, "task/main
 def click_task_award():
     if gamer.find_pic_either_touch(source, *img_main_take_task_award,accuracy=0.8):
         log.info("主界面点击任务奖励")
-        gamer.delay(1)
+        gamer.delay(0.5)
         return True
     return False
 
@@ -528,7 +492,7 @@ def arclight_take_award():
         return False
     if gamer.find_pic_either_touch(source, *img_arclight_take_award, accuracy=0.85):
         log.info("领取孤光任务奖励")
-        gamer.delay(1)
+        gamer.delay(0.5)
         return True
     return False
 
@@ -541,7 +505,7 @@ def arclight_back():
         return False
     if gamer.find_pic_touch(source, img_arclight_back):
         log.info("孤光任务地图已做完返回")
-        gamer.delay(1)
+        gamer.delay(0.5)
         return True
     return False
 
@@ -660,7 +624,7 @@ def switch_to_winter_task():
 def select_winter_task():
     if gamer.find_text_either(source,"普通难度合作"):
         gamer.slide(((adb_helper.base_width / 2, 1500), (adb_helper.base_width / 2, 900)))
-        gamer.delay(1)
+        gamer.delay(0.3)
         capture()
         if gamer.find_text_touch(source, "英雄难度合作"):
             log.info("选择冬幕节任务")

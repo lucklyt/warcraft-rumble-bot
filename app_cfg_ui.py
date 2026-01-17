@@ -110,8 +110,6 @@ ui.add_head_html('''
         }
     </style>
 ''')
-# 账号信息
-user = conf.get_user()
 init_fight_info()
 init_bond_info()
 with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
@@ -132,22 +130,7 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
                 with splitter.after:
                     with ui.tab_panels(cfg_tabs, value=user_cfg).props('vertical').classes(
                             'w-full h-full bg-transparent'):
-                        # 账号配置
                         with ui.tab_panel(user_cfg):
-                            with ui.row():
-                                ui.label("通知设置").style('color: #6E93D6; font-size: 150%; font-weight: 300')
-                                with ui.icon('help_outline'):
-                                    ui.tooltip('支持将战斗结算信息发送到qq邮箱')
-                            with ui.row():
-                                ui.input(label='qq邮箱', value=conf.get_mail_receiver(),
-                                         on_change=lambda e: conf.set_mail_receiver(e.value)).props('clearable')
-                                ui.input(label='授权码', password=True, value=conf.get_mail_code(),
-                                         on_change=lambda e: conf.set_mail_code(e.value)).props('clearable')
-                                ui.button('获取',
-                                          on_click=lambda: ui.open('https://wx.mail.qq.com/list/readtemplate?'
-                                                                   'name=app_intro.html#/agreement/authorizationCode',
-                                                                   new_tab=True)).style("margin-top: 20px")
-                            ui.separator()
                             with ui.row():
                                 ui.label("调试").style('color: #6E93D6; font-size: 150%; font-weight: 300')
                             ui.label('日志级别')
@@ -384,26 +367,6 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
                             ui.radio({'pve': '任务', 'pvp': '竞技','winter': '冬幕节', '': '自动'}, value=conf.game_mode(),
                                      on_change=lambda e: conf.set_game_mode(e.value)).props('inline')
                             ui.separator()
-                            with ui.row().classes('w-full'):
-                                ui.label('无限任务')
-                                with ui.icon('help_outline'):
-                                    ui.tooltip('通过定时修改时区，实现任务无限刷新，可能提高封禁概率').classes(
-                                        'bg-sky-900')
-                            refresh_switch = ui.switch('', value=conf.is_refresh_task(),
-                                                       on_change=lambda e: set_refresh_task(e.value))
-
-
-                            def set_refresh_task(value):
-                                # if value:
-                                #     user, passwd = conf.get_user()
-                                #     if not user or not passwd or not account.verify(user, passwd):
-                                #         refresh_switch.set_value(False)
-                                #         ui.notify('当前账号不支持', type='warning', position='top')
-                                #         return
-                                conf.set_refresh_task(value)
-
-
-                            ui.separator()
 
                             with ui.row().classes('w-full'):
                                 ui.label('定时运行')
@@ -488,9 +451,6 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
             stop_game()
             # ui.notify('程序已停止', type='positive', position='top')
         else:
-            # user, passwd = conf.get_user()
-            # if not user or not passwd or not account.verify(user, passwd):
-            #     ui.notify('验证账号密码失败，试用10分钟', type='warning', position='top')
             start_game()
 
 
