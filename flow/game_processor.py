@@ -7,7 +7,7 @@ from conf import constants
 from conf.conf import log
 from detect import game_state
 from flow.context import ctx
-from utils import cv_utils as gamer
+from utils import cv_utils
 
 
 class GameProcessor:
@@ -18,7 +18,7 @@ class GameProcessor:
         try:
             if ctx.source is not None and ctx.source.width != 0 and ctx.source.height != 0:
                 file_name = "err_" + datetime.now().strftime(conf.get_capture_file_name())
-                gamer.save_image(ctx.source, file_name)
+                cv_utils.save_image(ctx.source, file_name)
                 return file_name
             return "no_source"
         except Exception as e:
@@ -69,6 +69,7 @@ class GameProcessor:
         log.info(
             "领取奖励,已获取经验值 {}({}+{})exp, 经验获取速率 {:.2f}exp/s".format(ctx.stats.got_exp, name, exp, ctx.stats.get_exp_rate()))
         log.info("各单位领取经验分布为 {}".format(ctx.stats.unit_got_exp))
+        cv_utils.delay(2)
 
         return True
 
@@ -81,11 +82,11 @@ class GameProcessor:
             return
         
         # 判断胜负
-        if gamer.find_text_either(ctx.source, "胜", "利"):
+        if cv_utils.find_text_either(ctx.source, "胜", "利"):
             ctx.stats.add_victory()
-        elif gamer.find_text_either(ctx.source, "失", "败"):
+        elif cv_utils.find_text_either(ctx.source, "失", "败"):
             ctx.stats.add_failed()
-        elif gamer.find_text_either(ctx.source, "平", "局"):
+        elif cv_utils.find_text_either(ctx.source, "平", "局"):
             ctx.stats.add_draw()
         else:
             self.save_err_source()
@@ -111,7 +112,7 @@ class GameProcessor:
             # 更好的方式是：game_actions.start_play_game() -> ctx.adaptor.start_play_game()
             # 但 game_actions 中没有 start_play_game
             # 让我们先注释掉，或者稍后修复 AndroidAdaptor
-            gamer.delay(3)
+            cv_utils.delay(3)
             game_actions.open_game()
             return game_actions.click_google_play_retry(ctx.source)
         return False
@@ -132,7 +133,7 @@ class GameProcessor:
     def unit_level_up(self):
         if game_state.has_level_up(ctx.source):
             log.info("单位等级提升")
-            gamer.delay(6)
+            cv_utils.delay(6)
             return True
         return False
 
@@ -250,7 +251,7 @@ class GameProcessor:
     def wait_server(self):
         if game_state.has_server_wait(ctx.source):
             log.error("等待服务器报错，点击重载游戏")
-            gamer.delay(2)
+            cv_utils.delay(2)
             return True
         return False
 

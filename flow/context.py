@@ -9,7 +9,7 @@ from conf.conf import log
 from flow.statistics_manager import StatisticsManager
 from model import units
 from model.units import Unit
-from utils import cv_utils as gamer
+from utils import cv_utils
 
 
 class BotContext:
@@ -32,7 +32,7 @@ class BotContext:
         if self.source is None:
             log.error("读取屏幕失败")
             return False
-        gamer.clear_ocr_cache()
+        cv_utils.clear_ocr_cache()
         return True
 
     def init_line_up_units(self):

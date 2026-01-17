@@ -114,14 +114,14 @@ def reset_placement_order(mode="pve"):
         used[unit] = True
     placement_order = [x for x in placement_order if len(x) > 0]
     init_placement_pos(mode)
-    log.info("初始化通用部署顺序: %s", placement_order_str(placement_order))
-    log.info("初始化特殊部署顺序: %s, %s",
+    log.debug("初始化通用部署顺序: %s", placement_order_str(placement_order))
+    log.debug("初始化特殊部署顺序: %s, %s",
              ",".join(["[{}--羁绊-->{}]".format(x.name, y.name) for x, y in fetters.items()]),
              ",".join(["[{}--追随-->{}]".format([s.name for s in y], x.name) for x, y in follows.items()]))
     if len(unit_target_pos) > 0:
-        log.info("初始化特定单位部署位置: %s",
+        log.debug("初始化特定单位部署位置: %s",
                  ",".join(["[{}-->{}]".format(x.name, y) for x, y in unit_target_pos.items()]))
-    log.info("初始化兜底部署位置: %s", placement_pos_list)
+    log.debug("初始化兜底部署位置: %s", placement_pos_list)
 
 
 def placement_order_str(orders):
@@ -279,7 +279,7 @@ def placement_unit():
     ec = energy.recognize(ctx.source)
     if ec <= 0:
         return -1
-    log.info("当前能量值 {}, 延迟 {:.1f}s".format(ec, time.time() - ctx.screen_time))
+    log.debug("当前能量值 {}, 延迟 {:.1f}s".format(ec, time.time() - ctx.screen_time))
     if processor.should_failed():
         log.info("连胜次数已满，不再放置单位")
         return 1
@@ -289,7 +289,7 @@ def placement_unit():
         cur_placement_order[k] = (cur_placement_order[k][cur_placement_index % len(cur_placement_order[k]):] +
                                   cur_placement_order[k][:cur_placement_index % len(cur_placement_order[k])])
     cur_placement_order = special_relations(cur_placement_order)
-    log.info(
+    log.debug(
         "当前放置顺序 {}，延迟 {:.1f}s".format(placement_order_str(cur_placement_order),
                                               time.time() - ctx.screen_time))
 
