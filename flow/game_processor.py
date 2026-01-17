@@ -133,7 +133,8 @@ class GameProcessor:
     def unit_level_up(self):
         if game_state.has_level_up(ctx.source):
             log.info("单位等级提升")
-            cv_utils.delay(6)
+            game_actions.click_unit_award_select()
+            cv_utils.delay(3)
             return True
         return False
 

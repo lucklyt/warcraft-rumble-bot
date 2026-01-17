@@ -22,7 +22,6 @@ class AndroidAdaptor(DeviceAdaptor):
         self.device = None
         self.base_width = 1080
         self.base_height = 1920
-        self.ratio = 1.0
         self.adb_path = os.path.join(conf.application_path, "platform-tools")
         os.environ["PATH"] += os.pathsep + self.adb_path
 
@@ -35,7 +34,7 @@ class AndroidAdaptor(DeviceAdaptor):
                 public_key = f.read()
             signer = PythonRSASigner(public_key, private_key)
             if self.device.connect(rsa_keys=[signer], auth_timeout_s=3):
-                self._update_screen_size()
+                pass
             else:
                 log.error("connect failed")
         except ConnectionRefusedError:
@@ -43,21 +42,6 @@ class AndroidAdaptor(DeviceAdaptor):
         finally:
             if not self.device.available:
                 log.error("connect failed")
-
-    def _update_screen_size(self):
-        r = self.device.shell("wm size", timeout_s=10, decode=True)
-        ss = r.split()
-        if len(ss) == 0:
-            log.error("获取模拟器分辨率失败！{}".format(r))
-            return
-        ss = ss[len(ss) - 1].split("x")
-        if len(ss) != 2:
-            log.error("获取模拟器分辨率失败！{}".format(ss))
-            return
-        target_size = (int(ss[0]), int(ss[1]))
-        self.ratio = target_size[1] / self.base_height
-        self.base_width = int(target_size[0] / self.ratio)
-        log.info("模拟器分辨率为{}，转换比例为{:.2f},转换后为{}".format(target_size, self.ratio, (self.base_width, self.base_height)))
 
     def is_app_running(self, package_name: str = None) -> bool:
         if package_name is None:
@@ -90,8 +74,6 @@ class AndroidAdaptor(DeviceAdaptor):
                 log.error("截图失败：未获取到数据")
                 return None
             img = Image.open(io.BytesIO(result))
-            if self.ratio != 1.0:
-                img = img.resize((self.base_width, self.base_height))
             return img
         except (exceptions.AdbConnectionError, exceptions.AdbTimeoutError, ConnectionAbortedError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError):
             log.error("adb device not found or timeout, reconnecting...")
@@ -103,23 +85,20 @@ class AndroidAdaptor(DeviceAdaptor):
 
     def _touch_impl(self, pos: Tuple[int, int]):
         self.device.shell("input touchscreen tap {0} {1}".format(
-            self._base_pos(pos[0]), self._base_pos(pos[1])), decode=True, timeout_s=10)
+            pos[0], pos[1]), decode=True, timeout_s=10)
 
     def _long_touch_impl(self, pos: Tuple[int, int], duration: int):
         self.device.shell("input swipe {0} {1} {2} {3} {4}".format(
-            self._base_pos(pos[0]), self._base_pos(pos[1]),
-            self._base_pos(pos[0]), self._base_pos(pos[1]), duration), decode=True, timeout_s=10)
+            pos[0], pos[1],
+            pos[0], pos[1], duration), decode=True, timeout_s=10)
 
     def _slide_impl(self, start_pos: Tuple[int, int], end_pos: Tuple[int, int], duration: int):
         self.device.shell("input swipe {0} {1} {2} {3} {4}".
-                     format(self._base_pos(start_pos[0]), self._base_pos(start_pos[1]),
-                            self._base_pos(end_pos[0]), self._base_pos(end_pos[1]), duration), decode=True, timeout_s=10)
-
-    def _base_pos(self, pos):
-        return int(pos * self.ratio)
+                     format(start_pos[0], start_pos[1],
+                            end_pos[0], end_pos[1], duration), decode=True, timeout_s=10)
 
     def base_target(self, pos):
-        return self._base_pos(pos[0]), self._base_pos(pos[1])
+        return pos[0], pos[1]
 
     def reconnect(self):
         self.stop_emulator()
