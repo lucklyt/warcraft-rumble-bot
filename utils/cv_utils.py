@@ -154,14 +154,6 @@ def save_image(img: Image.Image, filename: str):
     img.save(path)
 
 
-def delete_expired_files():
-    for f in os.listdir(conf.cache_dir):
-        file_path = os.path.join(conf.cache_dir, f)
-        if os.stat(file_path).st_mtime < time.time() - 3600:
-            if os.path.isfile(file_path):
-                os.remove(file_path)
-
-
 def crop_image(img: Image.Image, left_top_pos: Tuple[int, int], right_bottom_pos: Tuple[int, int]) -> Image.Image:
     tlx, tly = left_top_pos
     rbx, rby = right_bottom_pos

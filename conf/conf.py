@@ -54,7 +54,6 @@ except Exception as e:
     log.error("解析配置文件失败，请检查配置格式是否正确，错误信息：%s", e)
     input("按回车退出")
     sys.exit(0)
-pvp_data = data.get("pvp", {})
 pve_data = data.get("pve", {})
 
 
@@ -94,26 +93,8 @@ def get_slide_duration():
     return data.get("emulator", {}).get("slide_duration", [500, 1000])
 
 
-def get_placement_pos(mode="pvp", battle_map="default"):
-    if mode != "pve" and battle_map == "default":
-        battle_map = pvp_data.get("map", "default")
-    if mode != "pve":
-        info = pvp_data
-    else:
-        info = pve_data
-    r = info.get(battle_map, {}).get("placement_targets", [])
-    if not r:
-        r = []
-    return r
-
-
 def get_pos_deviation():
     return data.get("emulator", {}).get("pos_deviation", 10)
-
-
-def get_auto_delete_cache():
-    return data.get("log", {}).get("auto_delete_cache", False)
-
 
 def get_log_level():
     return data.get("log", {}).get("level", "INFO")
@@ -125,15 +106,6 @@ def set_log_level(level):
     log.debug("set log level %s", level)
     log.setLevel(logging.getLevelName(level))
 
-
-def get_map_init_op(mode="pvp", map="default"):
-    if mode != "pve" and map == "default":
-        map = pvp_data.get("map", "default")
-    if mode != "pve":
-        info = pvp_data
-    else:
-        info = pve_data
-    return info.get(map, {}).get("init_op", [])
 
 def get_placement_rounds():
     return data.get("placement_rounds", [])
@@ -159,15 +131,6 @@ def set_emulator_path(emulator_path):
 
 def get_capture_file_name():
     return data.get("log").get("capture_file_name", "screen")
-
-
-def get_capture_log_switch():
-    return data.get("log").get("save_capture", False)
-
-
-def save_capture_log_switch(value):
-    data["log"]["save_capture"] = value
-    save_file()
 
 
 def get_app_package():

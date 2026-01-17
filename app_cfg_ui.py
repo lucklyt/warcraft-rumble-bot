@@ -124,9 +124,7 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
                 with splitter.before:
                     with ui.tabs().props('vertical').classes('w-full h-full') as cfg_tabs:
                         user_cfg = ui.tab('通用', icon='key')
-                        simulator_cfg = ui.tab('模拟器', icon='phone_iphone')
                         fight_cfg = ui.tab('战队', icon='groups')
-                        game_cfg = ui.tab('游戏', icon='sports_esports')
                 with splitter.after:
                     with ui.tab_panels(cfg_tabs, value=user_cfg).props('vertical').classes(
                             'w-full h-full bg-transparent'):
@@ -137,12 +135,9 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
                             ui.radio(["DEBUG", "INFO"], value=conf.get_log_level(),
                                      on_change=lambda e: conf.set_log_level(e.value)).props('inline')
                             ui.separator()
-                            ui.label('保存截图')
-                            ui.switch(value=conf.get_capture_log_switch(),
-                                      on_change=lambda e: conf.save_capture_log_switch(e.value)).props("inline")
 
-                        # 模拟器配置
-                        with ui.tab_panel(simulator_cfg):
+                            with ui.row():
+                                ui.label("模拟器").style('color: #6E93D6; font-size: 150%; font-weight: 300')
                             with ui.row().classes('w-full'):
                                 ui.number(label='模拟器端口号', value=conf.adb_port(), min=0, precision=0,
                                           format='%.0f',
@@ -167,6 +162,62 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
 
                                 ui.button(on_click=pick_file, icon='folder')
                             ui.separator()
+
+                            with ui.row():
+                                ui.label("游戏").style('color: #6E93D6; font-size: 150%; font-weight: 300')
+                            with ui.row().classes('w-full'):
+                                ui.label('游戏模式')
+                                with ui.icon('help_outline'):
+                                    ui.tooltip('自动先做任务，做完后打竞技场').classes(
+                                        'bg-sky-900')
+                            ui.radio({'pve': '任务', 'pvp': '竞技','winter': '冬幕节', '': '自动'}, value=conf.game_mode(),
+                                     on_change=lambda e: conf.set_game_mode(e.value)).props('inline')
+                            ui.separator()
+
+                            with ui.row().classes('w-full'):
+                                ui.label('定时运行')
+                                with ui.icon('help_outline'):
+                                    ui.tooltip(
+                                        '在配置时间范围内运行游戏，在配置时间范围外关闭游戏，需要点击运行并保持脚本开启').classes(
+                                        'bg-sky-900')
+                            with ui.dialog() as start_dialog, ui.card():
+                                ui.label('选择开始时间')
+                                ui.time(value='08:00', on_change=lambda e: schedule_start_time_event(e.value))
+                                ui.button('确认', on_click=start_dialog.close)
+                            with ui.dialog() as end_dialog, ui.card():
+                                ui.label('选择结束时间')
+                                ui.time(value='00:00', on_change=lambda e: schedule_end_time_event(e.value))
+                                ui.button('确认', on_click=end_dialog.close)
+
+
+                            def schedule_switch_event(value):
+                                conf.set_schedule_switch(value)
+                                start_time.set_visibility(value)
+                                end_time.set_visibility(value)
+                                sep.set_visibility(value)
+
+
+                            def schedule_start_time_event(value):
+                                conf.set_schedule_start_time(value)
+                                start_time.set_text(value)
+                                start_time.update()
+
+
+                            def schedule_end_time_event(value):
+                                conf.set_schedule_end_time(value)
+                                end_time.set_text(value)
+                                start_time.update()
+
+
+                            with ui.row().classes('w-full'):
+                                ui.switch('', value=conf.get_schedule_switch(),
+                                          on_change=lambda e: schedule_switch_event(e.value))
+                                start_time = ui.button(conf.get_schedule_start_time(), on_click=start_dialog.open)
+                                sep = ui.label('至').style('margin-top:5px')
+                                end_time = ui.button(conf.get_schedule_end_time(), on_click=end_dialog.open)
+                                schedule_switch_event(conf.get_schedule_switch())
+                            ui.separator()
+
                         # 战队配置
                         with ui.tab_panel(fight_cfg):
                             with ui.row():
@@ -358,60 +409,6 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
                                     latter.set_options(bond_name_options)
                             team_card.set_visibility(not conf.get_anonymous_team())
 
-                        with ui.tab_panel(game_cfg):
-                            with ui.row().classes('w-full'):
-                                ui.label('游戏模式')
-                                with ui.icon('help_outline'):
-                                    ui.tooltip('自动先做任务，做完后打竞技场').classes(
-                                        'bg-sky-900')
-                            ui.radio({'pve': '任务', 'pvp': '竞技','winter': '冬幕节', '': '自动'}, value=conf.game_mode(),
-                                     on_change=lambda e: conf.set_game_mode(e.value)).props('inline')
-                            ui.separator()
-
-                            with ui.row().classes('w-full'):
-                                ui.label('定时运行')
-                                with ui.icon('help_outline'):
-                                    ui.tooltip(
-                                        '在配置时间范围内运行游戏，在配置时间范围外关闭游戏，需要点击运行并保持脚本开启').classes(
-                                        'bg-sky-900')
-                            with ui.dialog() as start_dialog, ui.card():
-                                ui.label('选择开始时间')
-                                ui.time(value='08:00', on_change=lambda e: schedule_start_time_event(e.value))
-                                ui.button('确认', on_click=start_dialog.close)
-                            with ui.dialog() as end_dialog, ui.card():
-                                ui.label('选择结束时间')
-                                ui.time(value='00:00', on_change=lambda e: schedule_end_time_event(e.value))
-                                ui.button('确认', on_click=end_dialog.close)
-
-
-                            def schedule_switch_event(value):
-                                conf.set_schedule_switch(value)
-                                start_time.set_visibility(value)
-                                end_time.set_visibility(value)
-                                sep.set_visibility(value)
-
-
-                            def schedule_start_time_event(value):
-                                conf.set_schedule_start_time(value)
-                                start_time.set_text(value)
-                                start_time.update()
-
-
-                            def schedule_end_time_event(value):
-                                conf.set_schedule_end_time(value)
-                                end_time.set_text(value)
-                                start_time.update()
-
-
-                            with ui.row().classes('w-full'):
-                                ui.switch('', value=conf.get_schedule_switch(),
-                                          on_change=lambda e: schedule_switch_event(e.value))
-                                start_time = ui.button(conf.get_schedule_start_time(), on_click=start_dialog.open)
-                                sep = ui.label('至').style('margin-top:5px')
-                                end_time = ui.button(conf.get_schedule_end_time(), on_click=end_dialog.open)
-                                schedule_switch_event(conf.get_schedule_switch())
-                            ui.separator()
-
                     ui.space()
 
         # 日志
@@ -439,7 +436,7 @@ with ui.card().tight().classes('w-full h-screen no-shadow p-0') as card:
                         self.handleError(record)
 
 
-            log_ui = ui.log(max_lines=10000).classes('w-full h-[300px]').style("color: #6E93D6;")
+            log_ui = ui.log(max_lines=10000).classes('w-full h-full').style("color: #6E93D6;")
             log.addHandler(LogElementHandler(log_ui))
             # ui.button('Log time', on_click=lambda: logger.warning(datetime.now().strftime('%X.%f')[:-5]))
 
@@ -462,4 +459,4 @@ app.on_shutdown(handle_shutdown)
 app.native.window_args['resizable'] = True
 app.native.window_args['title'] = '魔兽自作战'
 app.native.start_args['debug'] = False
-ui.run(native=True, window_size=(800, 900), reload=False, title="魔兽自作战")
+ui.run(native=True, window_size=(500, 600), reload=False, title="魔兽自作战")

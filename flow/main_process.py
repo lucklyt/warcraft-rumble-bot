@@ -206,8 +206,6 @@ def check_other():
             return
         if processor.do_take_exp_award():
             return
-        if conf.get_auto_delete_cache():
-            cv_utils.delete_expired_files()
         if  ctx.stats.total != 0 and ctx.stats.total % 1000 == 0:
             log.info("休息半小时")
             processor.close_game()

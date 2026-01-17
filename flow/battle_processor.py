@@ -33,15 +33,6 @@ def init_placement_pos(mode="pve"):
                           (ctx.adaptor.base_width / 2, base_defense_y - 250),
                           (ctx.adaptor.base_width / 2 + 240, base_defense_y)]
     unit_target_pos = dict()
-    for target in conf.get_placement_pos(mode):
-        if target.get('name'):
-            unit_target_pos[Unit.get_by_name(target.get('name'))] = target.get('pos')
-        elif target.get('trait'):
-            for unit in ctx.line_up_units:
-                if unit.has_trait(target.get('trait')):
-                    unit_target_pos[unit] = target.get('pos')
-        else:
-            placement_pos_list.append(target.get('pos'))
     if ctx.stats.continues_failed >= 3:
         for _ in range(int(ctx.stats.continues_failed / 3)):
             placement_pos_list = move_to_end(placement_pos_list, placement_pos_list[0])
