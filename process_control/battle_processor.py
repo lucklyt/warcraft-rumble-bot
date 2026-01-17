@@ -15,8 +15,10 @@ import parse
 
 import detect.image_cv
 from conf import conf
-from emulator import warcraft, script_helper, energy, adb_helper, units
+from emulator import script_helper, energy, adb_helper, units, game_state
 from emulator.units import Unit, PlacementState, Trait
+from process_control.context import ctx
+from process_control.game_processor import processor
 
 kobold = Unit.get_by_name("狗头人矿工")
 
@@ -37,13 +39,13 @@ def init_placement_pos(mode="pve"):
         if target.get('name'):
             unit_target_pos[Unit.get_by_name(target.get('name'))] = target.get('pos')
         elif target.get('trait'):
-            for unit in warcraft.line_up_units:
+            for unit in ctx.line_up_units:
                 if unit.has_trait(target.get('trait')):
                     unit_target_pos[unit] = target.get('pos')
         else:
             placement_pos_list.append(target.get('pos'))
-    if warcraft.continues_failed >= 3:
-        for _ in range(int(warcraft.continues_failed / 3)):
+    if ctx.stats.continues_failed >= 3:
+        for _ in range(int(ctx.stats.continues_failed / 3)):
             placement_pos_list = move_to_end(placement_pos_list, placement_pos_list[0])
 
 
@@ -75,7 +77,7 @@ def reset_placement_order(mode="pve"):
         former_unit = Unit.get_by_name(r.get('former'))
         latter_unit = Unit.get_by_name(r.get('latter'))
         relation = r.get('relation')
-        if former_unit not in warcraft.line_up_units or latter_unit not in warcraft.line_up_units:
+        if former_unit not in ctx.line_up_units or latter_unit not in ctx.line_up_units:
             continue
         if relation == "单向":
             if follows.get(former_unit) is None:
@@ -86,7 +88,7 @@ def reset_placement_order(mode="pve"):
             used[former_unit] = True
         used[latter_unit] = True
 
-    for unit in warcraft.line_up_units:
+    for unit in ctx.line_up_units:
         if used.get(unit):
             continue
         if unit.priority:
@@ -100,14 +102,14 @@ def reset_placement_order(mode="pve"):
             default_seq = seq
         traits = r.get('traits', [])
         for t in traits:
-            for line_unit in warcraft.line_up_units:
+            for line_unit in ctx.line_up_units:
                 if used.get(line_unit):
                     continue
                 if line_unit.has_trait(t):
                     placement_order[seq].append(line_unit)
                     used[line_unit] = True
 
-    for unit in warcraft.line_up_units:  # 剩下未处理的单位都放到默认轮次
+    for unit in ctx.line_up_units:  # 剩下未处理的单位都放到默认轮次
         if used.get(unit):
             continue
         placement_order[default_seq].append(unit)
@@ -159,7 +161,7 @@ enemy_pos_map = dict()
 
 
 def get_enemy_pos():
-    targets = detect.image_cv.detect_enemy_tag(warcraft.source)
+    targets = detect.image_cv.detect_enemy_tag(ctx.source)
     sorted_targets = sorted(targets, key=lambda pos: math.dist(pos, (adb_helper.base_width / 2, base_defense_y)))
     for target in sorted_targets:
         enemy_pos_map[target] = enemy_pos_map.get(target, 0) + 1
@@ -170,7 +172,7 @@ def get_enemy_pos():
 
 
 def get_defensive_pos():
-    targets = detect.image_cv.detect_defensive_structure(warcraft.source)
+    targets = detect.image_cv.detect_defensive_structure(ctx.source)
     targets = [target for target in targets if valid_play_pos(target)]
     targets.sort(key=lambda pos: pos[1])
     if len(targets) > 0:
@@ -225,7 +227,7 @@ img_gold_full = Image.open(os.path.join(conf.static_path, "img/gold_full.png"))
 
 
 def get_kobold_placement_pos():
-    gold_pos = script_helper.find_pic_max_pos(warcraft.source, img_gold_full)
+    gold_pos = script_helper.find_pic_max_pos(ctx.source, img_gold_full)
     if not gold_pos:
         return placement_pos_list[cur_placement_index % len(placement_pos_list)]
     defensive_pos = get_defensive_pos() + placement_pos_list
@@ -256,10 +258,10 @@ def special_relations(orders):
             "{}的追随单位{}已经上场".format([u.name for u in follow_units], last_placement_unit.name))
         return [follow_units] + orders
     for x, y in fetters.items():
-        state, _ = x.placement_state(warcraft.source, 10)
+        state, _ = x.placement_state(ctx.source, 10)
         if state == PlacementState.NotWaiting:
             continue
-        state, _ = y.placement_state(warcraft.source, 10)
+        state, _ = y.placement_state(ctx.source, 10)
         if state == PlacementState.NotWaiting:
             continue
         log.info("{}与其羁绊单位{}同时存在".format(x.name, y.name))
@@ -273,14 +275,14 @@ def special_relations(orders):
 def placement_unit():
     global placement_pos_list, little_fish_last_time, fetters, cur_placement_index, last_placement_unit
     start_time = time.time()
-    warcraft.capture()
+    ctx.update_screen()
     state = PlacementState.NotWaiting
     waiting_unit = []
-    ec = energy.recognize(warcraft.source)
+    ec = energy.recognize(ctx.source)
     if ec <= 0:
         return -1
-    log.info("当前能量值 {}, 延迟 {:.1f}s".format(ec, time.time() - warcraft.screen_time))
-    if warcraft.should_failed():
+    log.info("当前能量值 {}, 延迟 {:.1f}s".format(ec, time.time() - ctx.screen_time))
+    if processor.should_failed():
         log.info("连胜次数已满，不再放置单位")
         return 1
     cur_placement_order = (placement_order[cur_placement_index % len(placement_order):] +
@@ -291,11 +293,11 @@ def placement_unit():
     cur_placement_order = special_relations(cur_placement_order)
     log.info(
         "当前放置顺序 {}，延迟 {:.1f}s".format(placement_order_str(cur_placement_order),
-                                              time.time() - warcraft.screen_time))
+                                              time.time() - ctx.screen_time))
 
     for us in cur_placement_order:
         for u in us:
-            state, pos = u.placement_state(warcraft.source, ec)
+            state, pos = u.placement_state(ctx.source, ec)
             if state == PlacementState.Ready:
                 target_pos = get_placement_pos(u)
                 log.info("单位 %s 能量已满，部署位置：%s->%s", u.name, adb_helper.base_target(pos),
@@ -314,7 +316,7 @@ def placement_unit():
             break
 
     if not special_scene and state == PlacementState.Ready and kobold.valid():
-        kobold_state, pos = kobold.placement_state(warcraft.source, ec)
+        kobold_state, pos = kobold.placement_state(ctx.source, ec)
         if kobold_state == PlacementState.Ready:
             target_pos = get_kobold_placement_pos()
             log.info("部署狗头人矿工，%s->%s", pos, target_pos)
@@ -322,7 +324,7 @@ def placement_unit():
     if state == PlacementState.NotWaiting and len(waiting_unit) == 0:
         if ec > 3:
             log.error("当前能量值[{}],错误没有找到任何单位！！".format(ec))
-            warcraft.save_err_source()
+            processor.save_err_source()
             if ec >= 7:
                 random_placement()
     log.debug("当前能量值[{}],部署单位处理完成，耗时 {:.2f}s".format(ec, time.time() - start_time))
@@ -336,7 +338,7 @@ def fish_time():
     script_helper.delay(1.5)
     st = time.time()
     order = []
-    for unit in warcraft.line_up_units:
+    for unit in ctx.line_up_units:
         if unit.name != "老瞎眼":
             order.append(unit)
     order.sort(key=attrgetter('placement_cost'))
@@ -344,17 +346,17 @@ def fish_time():
     next_unit = None
     next_pos = None
     while True:
-        warcraft.capture()
+        ctx.update_screen()
         if time.time() - st > 10:
             break
-        if not warcraft.is_fish_time(warcraft.source):
+        if not game_state.is_fish_time(ctx.source):
             break
-        ec = energy.recognize(warcraft.source)
+        ec = energy.recognize(ctx.source)
         if not next_unit:
             for u in order:
                 if u.placement_cost > ec:
                     continue
-                state, pos = u.placement_state(warcraft.source, ec)
+                state, pos = u.placement_state(ctx.source, ec)
                 if state == PlacementState.Ready:
                     next_unit = u
                     next_pos = pos
@@ -389,9 +391,9 @@ def map_init(mode):
     if mode == "":
         mode = "pve"
     if mode == "arclight":
-        warcraft.line_up_units = units.anonymous_units
-    elif not conf.get_anonymous_team() and warcraft.line_up_units == units.anonymous_units:
-        warcraft.init_line_up_units()
+        ctx.line_up_units = units.anonymous_units
+    elif not conf.get_anonymous_team() and ctx.line_up_units == units.anonymous_units:
+        ctx.init_line_up_units()
     # cmds = conf.get_map_init_op(mode)
     # for cmd in cmds:
     #     if cmd.startswith("slide"):

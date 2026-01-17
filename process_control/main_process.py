@@ -6,8 +6,10 @@ from enum import Enum
 
 from conf import conf
 from conf.conf import log
-from emulator import script_helper as gamer, battle
-from emulator import warcraft
+from emulator import script_helper as gamer
+from process_control import battle_processor as battle
+from process_control.context import ctx
+from process_control.game_processor import processor
 
 last_battle_time = time.time()
 enter_battle = False
@@ -36,57 +38,57 @@ def prepare():
             if status == RunningStatus.Stopped:
                 return
             if time.time() - last_battle_time > 60:
-                if warcraft.something_wrong():
+                if processor.something_wrong():
                     return
             if time.time() - last_battle_time > expired_time:
                 log.error("异常！长时间没进入战斗界面")
                 restart_game()
-            if not warcraft.capture():
+            if not ctx.update_screen():
                 break
             if conf.game_mode() == "winter":
-                if warcraft.match_task():
+                if processor.match_task():
                     continue
-                if warcraft.start_winter_task():
+                if processor.start_winter_task():
                     continue
-                if warcraft.select_winter_task():
+                if processor.select_winter_task():
                     continue
-                if warcraft.switch_to_winter_task():
+                if processor.switch_to_winter_task():
                     continue
-            if warcraft.is_main_title():
+            if processor.is_main_title():
                 log.debug("在主界面")
-                if warcraft.check_network():
+                if processor.check_network():
                     continue
-                if warcraft.remove_support_icon():
+                if processor.remove_support_icon():
                     continue
                 if conf.game_mode() != "pvp":
-                    if warcraft.click_arclight_map():
+                    if processor.click_arclight_map():
                         continue
-                    if warcraft.goto_arclight_map():
+                    if processor.goto_arclight_map():
                         continue
-                    if warcraft.click_task_award():
+                    if processor.click_task_award():
                         continue
-                    if warcraft.open_task_interface():
+                    if processor.open_task_interface():
                         continue
                 if conf.game_mode() != "pve":
-                    if warcraft.open_pvp_interface():
+                    if processor.open_pvp_interface():
                         continue
-            elif warcraft.arclight_take_award():
+            elif processor.arclight_take_award():
                 continue
-            elif warcraft.start_arclight_task():
+            elif processor.start_arclight_task():
                 enter_battle = True
                 mode = "arclight"
                 break
-            elif warcraft.select_arclight_task():
+            elif processor.select_arclight_task():
                 continue
-            elif warcraft.arclight_back():
+            elif processor.arclight_back():
                 continue
-            elif warcraft.do_select_task():
+            elif processor.do_select_task():
                 enter_battle = True
                 mode = "pve"
                 break
-            elif warcraft.do_take_exp_award():
+            elif processor.do_take_exp_award():
                 continue
-            elif conf.game_mode() != "pve" and warcraft.start_pvp_match():
+            elif conf.game_mode() != "pve" and processor.start_pvp_match():
                 enter_battle = True
                 mode = "pvp"
                 break
@@ -97,7 +99,7 @@ def prepare():
     except KeyboardInterrupt:
         sys.exit()
     except Exception as e:
-        warcraft.save_err_source()
+        processor.save_err_source()
         log.error(traceback.format_exc())
 
 
@@ -123,34 +125,34 @@ def battle_flow():
                 log.error("点击开始10次仍无反应，估计卡死了重启游戏")
                 restart_game()
                 return
-            if not warcraft.capture():
+            if not ctx.update_screen():
                 log.error("获取图片失败")
                 break
             if not started or time.time() - last_battle_time > 3:
-                if warcraft.session_error():
+                if processor.session_error():
                     break
-                if warcraft.continue_battle():
+                if processor.continue_battle():
                     gamer.delay(0.2)
                     continue
-                if warcraft.is_battle_over():
+                if processor.is_battle_over():
                     if enter_battle and time.time() - st < 30:
                         log.debug("战斗中不识别画面，等待时间不够，继续等待")
                     else:
                         log.debug("战斗结束退出")
                         break
             if not started:
-                if warcraft.is_loading():
+                if processor.is_loading():
                     log.debug("加载中")
                     gamer.delay(0.1)
                     continue
-                if warcraft.is_cut_scenes():
+                if processor.is_cut_scenes():
                     log.debug("战斗动画播放中")
                     gamer.delay(0.1)
                     continue
             if not started or time.time() - last_battle_time > 5:
                 log.debug("not started and > 5s  since last battle")
-                if warcraft.start_battle():
-                    warcraft.capture()
+                if processor.start_battle():
+                    ctx.update_screen()
                     start_count = start_count + 1
             if battle.placement_unit() >= 0:
                 log.debug("placement return >= 0")
@@ -162,7 +164,7 @@ def battle_flow():
         sys.exit()
     except Exception as e:
         log.error(traceback.format_exc())
-        warcraft.save_err_source()
+        processor.save_err_source()
 
 
 def settlement():
@@ -172,21 +174,21 @@ def settlement():
         while True:
             if status == RunningStatus.Stopped:
                 return
-            if not warcraft.capture():
+            if not ctx.update_screen():
                 break
             if time.time() - last_battle_time > expired_time:
                 log.error("异常！长时间没进入战斗界面")
                 restart_game()
                 return
-            if warcraft.is_settlement_interface():
+            if processor.is_settlement_interface():
                 log.debug("在结算页面")
                 if not got:
-                    warcraft.battle_statistical()
+                    processor.battle_statistical()
                     got = True
-                if warcraft.return_main_interface():
-                    if not warcraft.capture():
+                if processor.return_main_interface():
+                    if not ctx.update_screen():
                         break
-                    if warcraft.do_take_exp_award():
+                    if processor.do_take_exp_award():
                         break
             else:
                 break
@@ -202,13 +204,13 @@ def check_other():
         log.debug("检查其他")
         if status == RunningStatus.Stopped:
             return
-        if warcraft.do_take_exp_award():
+        if processor.do_take_exp_award():
             return
         if conf.get_auto_delete_cache():
             gamer.delete_expired_files()
-        if  warcraft.total != 0 and warcraft.total % 1000 == 0:
+        if  ctx.stats.total != 0 and ctx.stats.total % 1000 == 0:
             log.info("休息半小时")
-            warcraft.close_game()
+            processor.close_game()
             st = time.time()
             while True:
                 if status == RunningStatus.Stopped:
@@ -222,46 +224,46 @@ def check_other():
         if time.time() - last_battle_time > expired_time:
             log.error("异常！长时间没进入战斗界面")
             restart_game()
-        if not warcraft.capture():
+        if not ctx.update_screen():
             return
-        if warcraft.check_network():
+        if processor.check_network():
             return
-        if warcraft.do_take_exp_award():
+        if processor.do_take_exp_award():
             return
-        if warcraft.take_unit_award():
+        if processor.take_unit_award():
             return
-        elif warcraft.do_error_conform():
+        elif processor.do_error_conform():
             return
-        elif warcraft.do_user_level_up():
+        elif processor.do_user_level_up():
             return
-        elif warcraft.unit_level_up():
+        elif processor.unit_level_up():
             return
-        elif not warcraft.is_game_open():
-            warcraft.open_game()
-        elif warcraft.take_lost_thing():
+        elif not processor.is_game_open():
+            processor.open_game()
+        elif processor.take_lost_thing():
             log.info("未领取的物品!")
-        elif warcraft.choose_exp():
+        elif processor.choose_exp():
             return
-        elif warcraft.wait_server():
+        elif processor.wait_server():
             return
-        elif warcraft.rank_up():
+        elif processor.rank_up():
             log.info("排名提升")
-        elif warcraft.leave_h5():
+        elif processor.leave_h5():
             return
-        elif warcraft.cancel_exit_game():
+        elif processor.cancel_exit_game():
             return
 
     except KeyboardInterrupt:
         sys.exit()
     except Exception as e:
-        warcraft.save_err_source()
+        processor.save_err_source()
         log.error(traceback.format_exc())
 
 
 def restart_game():
     global last_battle_time
-    warcraft.close_game()
-    warcraft.open_game()
+    processor.close_game()
+    processor.open_game()
     last_battle_time = time.time()
 
 
@@ -272,9 +274,9 @@ def init():
     mode = ""
     slept = False
     try:
-        warcraft.init()
-        if not warcraft.is_game_open():
-            warcraft.open_game()
+        processor.init()
+        if not processor.is_game_open():
+            processor.open_game()
     except Exception as e:
         log.error(traceback.format_exc())
 
@@ -294,7 +296,7 @@ def run():
         battle_flow()
         settlement()
         check_other()
-    warcraft.clean()
+    processor.clean()
 
 
 def stop():
