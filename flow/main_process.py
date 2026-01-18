@@ -2,45 +2,26 @@
 import sys
 import time
 import traceback
-from enum import Enum
 
 from conf import conf
 from conf.conf import log
 from flow import battle_processor
-from flow.context import ctx
+from flow.context import ctx, RunningStatus
 from flow.game_processor import processor
 from utils import cv_utils
-
-last_battle_time = time.time()
-enter_battle = False
-mode = ""
-start_time = time.time()
-slept = False
-expired_time = 180
-
-
-class RunningStatus(str, Enum):
-    Running = "running"
-    Stopped = "stopped"
-
-
-status = RunningStatus.Stopped
 
 
 def prepare():
     try:
-        global enter_battle
-        global last_battle_time
-        global mode
-        enter_battle = False
+        ctx.enter_battle = False
         while True:
             log.debug("准备阶段判断开始")
-            if status == RunningStatus.Stopped:
+            if ctx.status == RunningStatus.Stopped:
                 return
-            if time.time() - last_battle_time > 60:
+            if time.time() - ctx.last_battle_time > 60:
                 if processor.something_wrong():
                     return
-            if time.time() - last_battle_time > expired_time:
+            if time.time() - ctx.last_battle_time > ctx.expired_time:
                 log.error("异常！长时间没进入战斗界面")
                 restart_game()
             if not ctx.update_screen():
@@ -75,22 +56,22 @@ def prepare():
             elif processor.arclight_take_award():
                 continue
             elif processor.start_arclight_task():
-                enter_battle = True
-                mode = "arclight"
+                ctx.enter_battle = True
+                ctx.mode = "arclight"
                 break
             elif processor.select_arclight_task():
                 continue
             elif processor.arclight_back():
                 continue
             elif processor.do_select_task():
-                enter_battle = True
-                mode = "pve"
+                ctx.enter_battle = True
+                ctx.mode = "pve"
                 break
             elif processor.do_take_exp_award():
                 continue
             elif conf.game_mode() != "pve" and processor.start_pvp_match():
-                enter_battle = True
-                mode = "pvp"
+                ctx.enter_battle = True
+                ctx.mode = "pvp"
                 break
             else:
                 break
@@ -104,18 +85,15 @@ def prepare():
 
 
 def battle_flow():
-    global last_battle_time
-    global enter_battle
-    global mode
     started = False
     start_count = 0
     try:
         log.debug("战斗阶段判断")
         st = time.time()
-        battle_processor.map_init(mode)
-        battle_processor.reset_placement_order(mode)
+        battle_processor.map_init(ctx.mode)
+        battle_processor.reset_placement_order(ctx.mode)
         while True:
-            if status == RunningStatus.Stopped:
+            if ctx.status == RunningStatus.Stopped:
                 return
             if time.time() - st > 360:
                 log.error("异常!战斗中停留时间过长,重启游戏")
@@ -128,14 +106,14 @@ def battle_flow():
             if not ctx.update_screen():
                 log.error("获取图片失败")
                 break
-            if not started or time.time() - last_battle_time > 3:
+            if not started or time.time() - ctx.last_battle_time > 3:
                 if processor.session_error():
                     break
                 if processor.continue_battle():
                     cv_utils.delay(0.2)
                     continue
                 if processor.is_battle_over():
-                    if enter_battle and time.time() - st < 30:
+                    if ctx.enter_battle and time.time() - st < 30:
                         log.debug("战斗中不识别画面，等待时间不够，继续等待")
                     else:
                         log.debug("战斗结束退出")
@@ -149,7 +127,7 @@ def battle_flow():
                     log.debug("战斗动画播放中")
                     cv_utils.delay(0.1)
                     continue
-            if not started or time.time() - last_battle_time > 5:
+            if not started or time.time() - ctx.last_battle_time > 5:
                 log.debug("not started and > 5s  since last battle")
                 if processor.start_battle():
                     ctx.update_screen()
@@ -157,7 +135,7 @@ def battle_flow():
             if battle_processor.placement_unit() >= 0:
                 log.debug("placement return >= 0")
                 started = True
-                last_battle_time = time.time()
+                ctx.last_battle_time = time.time()
 
         log.debug("战斗阶段结束")
     except KeyboardInterrupt:
@@ -172,11 +150,11 @@ def settlement():
         got = False
         log.debug("结算阶段判断")
         while True:
-            if status == RunningStatus.Stopped:
+            if ctx.status == RunningStatus.Stopped:
                 return
             if not ctx.update_screen():
                 break
-            if time.time() - last_battle_time > expired_time:
+            if time.time() - ctx.last_battle_time > ctx.expired_time:
                 log.error("异常！长时间没进入战斗界面")
                 restart_game()
                 return
@@ -200,9 +178,8 @@ def settlement():
 
 def check_other():
     try:
-        global last_battle_time, slept
         log.debug("检查其他")
-        if status == RunningStatus.Stopped:
+        if ctx.status == RunningStatus.Stopped:
             return
         if processor.do_take_exp_award():
             return
@@ -211,15 +188,15 @@ def check_other():
             processor.close_game()
             st = time.time()
             while True:
-                if status == RunningStatus.Stopped:
+                if ctx.status == RunningStatus.Stopped:
                     return
                 if time.time() - st > 1800:
                     restart_game()
                     return
                 time.sleep(1)
-        if time.time() - last_battle_time < 30:
+        if time.time() - ctx.last_battle_time < 30:
             return
-        if time.time() - last_battle_time > expired_time:
+        if time.time() - ctx.last_battle_time > ctx.expired_time:
             log.error("异常！长时间没进入战斗界面")
             restart_game()
             return
@@ -259,18 +236,16 @@ def check_other():
 
 
 def restart_game():
-    global last_battle_time
     processor.close_game()
     processor.open_game()
-    last_battle_time = time.time()
+    ctx.last_battle_time = time.time()
 
 
 def init():
-    global last_battle_time, start_time, mode, slept
-    last_battle_time = time.time()
-    start_time = time.time()
-    mode = ""
-    slept = False
+    ctx.last_battle_time = time.time()
+    ctx.start_time = time.time()
+    ctx.mode = ""
+    ctx.slept = False
     try:
         processor.init()
         if not processor.is_game_open():
@@ -281,10 +256,9 @@ def init():
 
 def run():
     init()
-    global status
-    status = RunningStatus.Running
+    ctx.status = RunningStatus.Running
     while True:
-        if status == RunningStatus.Stopped:
+        if ctx.status == RunningStatus.Stopped:
             log.debug("已停止退出")
             break
         if not conf.schedule_check():
@@ -298,8 +272,7 @@ def run():
 
 
 def stop():
-    global status
-    status = RunningStatus.Stopped
+    ctx.status = RunningStatus.Stopped
 
 
 if __name__ == "__main__":

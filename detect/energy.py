@@ -59,8 +59,6 @@ def recognize(source):
             max_simi = simi
             max_x = x
         threshold = 0.99
-        if ctx.adaptor.ratio != 1.0:
-            threshold = 0.8
         if simi >= threshold:
             log.debug("energy recognize {} latency {}".format(x, time.time() - st))
             return x

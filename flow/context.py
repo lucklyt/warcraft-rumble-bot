@@ -1,5 +1,6 @@
 # cython: language_level=3
 import time
+from enum import Enum
 
 from PIL import Image
 
@@ -12,6 +13,11 @@ from model.units import Unit
 from utils import cv_utils
 
 
+class RunningStatus(str, Enum):
+    Running = "running"
+    Stopped = "stopped"
+
+
 class BotContext:
     def __init__(self):
         self.stats = StatisticsManager()
@@ -19,7 +25,15 @@ class BotContext:
         self.screen_time = 0
         self.line_up_units = []
         self.adaptor = AndroidAdaptor() # 目前硬编码为 Android，未来可配置
-        
+
+        self.last_battle_time = time.time()
+        self.enter_battle = False
+        self.mode = ""
+        self.start_time = time.time()
+        self.slept = False
+        self.expired_time = 180
+        self.status = RunningStatus.Stopped
+
     def reset(self):
         self.stats.reset()
         self.source = None

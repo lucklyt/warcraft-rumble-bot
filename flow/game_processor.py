@@ -69,7 +69,7 @@ class GameProcessor:
         log.info(
             "领取奖励,已获取经验值 {}({}+{})exp, 经验获取速率 {:.2f}exp/s".format(ctx.stats.got_exp, name, exp, ctx.stats.get_exp_rate()))
         log.info("各单位领取经验分布为 {}".format(ctx.stats.unit_got_exp))
-        cv_utils.delay(2)
+        cv_utils.delay(6)
 
         return True
 
