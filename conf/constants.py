@@ -93,3 +93,27 @@ ARCLIGHT_TASK_MAX_TRY_COUNT = 20
 
 # 连胜失败阈值 (PVE)
 CONTINUES_VICTORY_THRESHOLD = 5
+
+# -----------------------------------------------------------------------------
+# 战斗部署相关 (Battle Placement)
+# -----------------------------------------------------------------------------
+
+# 基地防御点Y坐标
+BASE_DEFENSE_Y = 1200
+
+# 部署位置偏移 (相对于中心点)
+# (x_offset, y_offset)
+PLACEMENT_POS_OFFSETS = [
+    (-240, 0),    # 左侧防御点 (relative to BASE_DEFENSE_Y) ->  (CENTER_X - 240, BASE_DEFENSE_Y)
+    (0, -250),    # 中间防御点 (relative to BASE_DEFENSE_Y) ->  (CENTER_X, BASE_DEFENSE_Y - 250)
+    (240, 0)      # 右侧防御点 (relative to BASE_DEFENSE_Y) ->  (CENTER_X + 240, BASE_DEFENSE_Y)
+]
+
+# 有效放置位置检查阈值
+VALID_PLAY_X_OFFSET = 520  # 左右边界偏移
+VALID_PLAY_Y_TOP = 188     # 顶部边界
+VALID_PLAY_Y_BOTTOM = 1555 # 底部边界
+
+# 随机放置卡牌Y坐标
+RANDOM_PLACEMENT_CARD_Y = 1678
+

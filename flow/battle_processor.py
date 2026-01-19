@@ -9,7 +9,7 @@ from operator import attrgetter
 from PIL import Image
 
 import detect.image_cv
-from conf import conf
+from conf import conf, constants
 from conf.conf import log
 from detect import energy, game_state
 from flow.context import ctx
@@ -23,15 +23,15 @@ kobold = Unit.get_by_name("狗头人矿工")
 placement_pos_list = []
 unit_target_pos = dict()
 
-base_defense_y = 1200
+base_defense_y = constants.BASE_DEFENSE_Y
 
 
 def init_placement_pos(mode="pve"):
     global placement_pos_list, unit_target_pos
     # 默认部署位置为基地左右
-    placement_pos_list = [(ctx.adaptor.base_width / 2 - 240, base_defense_y),
-                          (ctx.adaptor.base_width / 2, base_defense_y - 250),
-                          (ctx.adaptor.base_width / 2 + 240, base_defense_y)]
+    placement_pos_list = []
+    for x_offset, y_offset in constants.PLACEMENT_POS_OFFSETS:
+        placement_pos_list.append((constants.CENTER_X + x_offset, base_defense_y + y_offset))
     unit_target_pos = dict()
     if ctx.stats.continues_failed >= 3:
         for _ in range(int(ctx.stats.continues_failed / 3)):
@@ -139,9 +139,9 @@ def move_unit_to_head(orders, unit):
 
 
 def valid_play_pos(pos):
-    if ctx.adaptor.base_width / 2 - 520 < pos[0] < ctx.adaptor.base_width / 2 + 520 and pos[1] < 188:
+    if ctx.adaptor.base_width / 2 - constants.VALID_PLAY_X_OFFSET < pos[0] < ctx.adaptor.base_width / 2 + constants.VALID_PLAY_X_OFFSET and pos[1] < constants.VALID_PLAY_Y_TOP:
         return False
-    if pos[1] > 1555:
+    if pos[1] > constants.VALID_PLAY_Y_BOTTOM:
         return False
     return True
 
@@ -367,10 +367,10 @@ def fish_time():
 
 
 def random_placement():
-    cards_pos = [(ctx.adaptor.base_width / 2 + units.waiting_x[0], 1678),
-                 (ctx.adaptor.base_width / 2 + units.waiting_x[1], 1678),
-                 (ctx.adaptor.base_width / 2 + units.waiting_x[2], 1678),
-                 (ctx.adaptor.base_width / 2 + units.waiting_x[3], 1678)]
+    cards_pos = [(ctx.adaptor.base_width / 2 + units.waiting_x[0], constants.RANDOM_PLACEMENT_CARD_Y),
+                 (ctx.adaptor.base_width / 2 + units.waiting_x[1], constants.RANDOM_PLACEMENT_CARD_Y),
+                 (ctx.adaptor.base_width / 2 + units.waiting_x[2], constants.RANDOM_PLACEMENT_CARD_Y),
+                 (ctx.adaptor.base_width / 2 + units.waiting_x[3], constants.RANDOM_PLACEMENT_CARD_Y)]
     random.shuffle(cards_pos)
     for card in cards_pos:
         ctx.adaptor.slide(card, placement_pos_list[random.randrange(0, len(placement_pos_list))])
