@@ -284,7 +284,10 @@ class GameProcessor:
         return game_state.is_main_title(ctx.source)
 
     def is_battle_over(self):
-        return game_state.is_battle_over(ctx.source)
+        return not game_state.is_in_battle(ctx.source)
+    
+    def is_in_battle(self):
+        return game_state.is_in_battle(ctx.source)
 
     def is_settlement_interface(self):
         return game_state.is_settlement_interface(ctx.source)

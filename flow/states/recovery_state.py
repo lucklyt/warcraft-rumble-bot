@@ -2,6 +2,7 @@
 """
 RecoveryState: Handles miscellaneous checks, errors, and recovery actions.
 """
+from flow.states.settlement_state import SettlementState
 import sys
 import time
 import traceback
@@ -47,6 +48,10 @@ class RecoveryState(State):
                         restart_game()
                         return PrepareState()
                     time.sleep(1)
+            if processor.is_in_battle():
+                return PrepareState()
+            if processor.is_settlement_interface():
+                return SettlementState()
             if time.time() - ctx.last_battle_time < 30:
                 return PrepareState()
             if time.time() - ctx.last_battle_time > ctx.expired_time:

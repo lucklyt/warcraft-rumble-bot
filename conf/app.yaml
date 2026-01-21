@@ -25,7 +25,7 @@ line_up:
 log:
   auto_delete_cache: true
   capture_file_name: '%H_%M_%S'
-  level: DEBUG
+  level: INFO
   save_capture: false
 model:
   cv_threshold: 0.9

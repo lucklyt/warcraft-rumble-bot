@@ -86,6 +86,7 @@ class BattleState(State):
                     ctx.last_battle_time = time.time()
 
             log.debug("战斗阶段结束")
+            cv_utils.delay(5)
             return SettlementState()
             
         except KeyboardInterrupt:

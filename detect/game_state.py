@@ -83,8 +83,8 @@ def is_battle_paused_by_system(source: Image.Image):
     return cv_utils.find_pic_max_pos(source, battle_continue_img)
 
 
-def is_battle_over(source: Image.Image):
-    return not cv_utils.find_pics(source, image_pvp_emoji, image_pve_pause)
+def is_in_battle(source: Image.Image):
+    return cv_utils.find_pics(source, image_pvp_emoji, image_pve_pause)
 
 
 def is_settlement_interface(source: Image.Image):
