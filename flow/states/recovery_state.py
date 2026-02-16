@@ -2,6 +2,7 @@
 """
 RecoveryState: Handles miscellaneous checks, errors, and recovery actions.
 """
+from flow.states.battle_state import BattleState
 from flow.states.settlement_state import SettlementState
 import sys
 import time
@@ -35,6 +36,8 @@ class RecoveryState(State):
             log.debug("检查其他")
             if ctx.status == RunningStatus.Stopped:
                 return None
+            if not ctx.update_screen():
+                return PrepareState()
             if processor.do_take_exp_award():
                 return PrepareState()
             if ctx.stats.total != 0 and ctx.stats.total % 1000 == 0:
@@ -49,16 +52,12 @@ class RecoveryState(State):
                         return PrepareState()
                     time.sleep(1)
             if processor.is_in_battle():
-                return PrepareState()
+                return BattleState()
             if processor.is_settlement_interface():
                 return SettlementState()
-            if time.time() - ctx.last_battle_time < 30:
-                return PrepareState()
             if time.time() - ctx.last_battle_time > ctx.expired_time:
                 log.error("异常！长时间没进入战斗界面")
                 restart_game()
-                return PrepareState()
-            if not ctx.update_screen():
                 return PrepareState()
             if processor.check_network():
                 return PrepareState()

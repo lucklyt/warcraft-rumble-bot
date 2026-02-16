@@ -155,7 +155,7 @@ def get_enemy_pos():
     for target in sorted_targets:
         enemy_pos_map[target] = enemy_pos_map.get(target, 0) + 1
         if valid_play_pos(target) and enemy_pos_map[target] < 8:
-            log.info("发现em可能位置 {}".format(ctx.adaptor.base_target(target)))
+            log.debug("发现em可能位置 {}".format(ctx.adaptor.base_target(target)))
             return target
     return None
 
@@ -165,7 +165,7 @@ def get_defensive_pos():
     targets = [target for target in targets if valid_play_pos(target)]
     targets.sort(key=lambda pos: pos[1])
     if len(targets) > 0:
-        log.info("检测ds位置 {}".format([ctx.adaptor.base_target(target) for target in targets]))
+        log.debug("检测ds位置 {}".format([ctx.adaptor.base_target(target) for target in targets]))
     result = []
     for target in targets:
         if target[0] - 150 > 0:
@@ -272,7 +272,7 @@ def placement_unit():
         return -1
     log.debug("当前能量值 {}, 延迟 {:.1f}s".format(ec, time.time() - ctx.screen_time))
     if processor.should_failed():
-        log.info("连胜次数已满，不再放置单位")
+        log.debug("连胜次数已满，不再放置单位")
         return 1
     cur_placement_order = (placement_order[cur_placement_index % len(placement_order):] +
                            placement_order[:cur_placement_index % len(placement_order)])
@@ -289,7 +289,7 @@ def placement_unit():
             state, pos = u.placement_state(ctx.source, ec)
             if state == PlacementState.Ready:
                 target_pos = get_placement_pos(u)
-                log.info("单位 %s 能量已满，部署位置：%s->%s", u.name, ctx.adaptor.base_target(pos),
+                log.debug("单位 %s 能量已满，部署位置：%s->%s", u.name, ctx.adaptor.base_target(pos),
                          ctx.adaptor.base_target(target_pos))
                 cur_placement_index = cur_placement_index + 1
                 last_placement_unit = u
@@ -308,7 +308,7 @@ def placement_unit():
         kobold_state, pos = kobold.placement_state(ctx.source, ec)
         if kobold_state == PlacementState.Ready:
             target_pos = get_kobold_placement_pos()
-            log.info("部署狗头人矿工，%s->%s", pos, target_pos)
+            log.debug("部署狗头人矿工，%s->%s", pos, target_pos)
             ctx.adaptor.slide(pos, target_pos)
     if state == PlacementState.NotWaiting and len(waiting_unit) == 0:
         if ec > 3:

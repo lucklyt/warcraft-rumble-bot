@@ -48,7 +48,7 @@ def run():
             break
         
         # Execute current state and get next state
-        log.info(f"当前状态: {current_state.name}")
+        log.debug(f"当前状态: {current_state.name}")
         current_state.on_enter(ctx)
         next_state = current_state.execute(ctx)
         current_state.on_exit(ctx)

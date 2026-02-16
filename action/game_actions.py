@@ -41,7 +41,7 @@ def restart_game():
 
 def click_task_start(source: Image.Image, index: int = 0):
     if action_utils.find_text_touch(source, "开始", index=index, rand=False):
-        log.info("开始任务")
+        log.debug("开始任务")
         cv_utils.delay(3)
         return True
     return False
@@ -102,13 +102,13 @@ def click_exp_choose_left():
 
 def click_skip_loading(source: Image.Image):
     if action_utils.find_text_touch(source, "点击跳"):
-        log.info("点击跳过")
+        log.debug("点击跳过")
         return True
     return False
 
 def click_skip_cutscene(source: Image.Image):
     if action_utils.find_text_touch(source, "点击跳过"):
-        log.info("点击跳过")
+        log.debug("点击跳过")
         return True
     return False
 
@@ -175,14 +175,14 @@ def click_h5_done(source: Image.Image):
 
 def click_task_tab(source: Image.Image):
     if action_utils.find_text_touch(source, "任务"):
-        log.info("打开任务面板")
+        log.debug("打开任务面板")
         cv_utils.delay(0.5)
         return True
     return False
 
 def click_winter_task_tab(source: Image.Image):
     if action_utils.find_text_touch(source, "任务"):
-        log.info("切换到冬幕节任务标签页面")
+        log.debug("切换到冬幕节任务标签页面")
         cv_utils.delay(0.5)
         return True
     return False
@@ -193,14 +193,14 @@ def slide_winter_task():
 
 def click_winter_task_heroic(source: Image.Image):
     if action_utils.find_text_touch(source, "英雄难度合作"):
-        log.info("选择冬幕节任务")
+        log.debug("选择冬幕节任务")
         cv_utils.delay(0.5)
         return True
     return False
 
 def click_match_queue(source: Image.Image):
     if action_utils.find_text_touch(source, "队列", y_min=constants.MATCH_QUEUE_Y_MIN):
-        log.info("开始匹配")
+        log.debug("开始匹配")
         cv_utils.delay(15)
         return True
     return False
@@ -208,49 +208,49 @@ def click_match_queue(source: Image.Image):
 # Arclight actions
 def click_arclight_start(source: Image.Image):
     if action_utils.find_pic_either_touch(source, *game_state.img_arclight_start):
-        log.info("开始孤光任务")
+        log.debug("开始孤光任务")
         cv_utils.delay(3)
         return True
     return False
 
 def click_arclight_task_list(source: Image.Image):
     if action_utils.find_pic_either_touch(source, *game_state.img_arclight_task_list, accuracy=0.85):
-        log.info("选择孤光任务")
+        log.debug("选择孤光任务")
         cv_utils.delay(0.5)
         return True
     return False
 
 def click_arclight_map(source: Image.Image):
     if action_utils.find_pic_either_touch(source, *game_state.img_arclight_map):
-        log.info("点击孤光地图")
+        log.debug("点击孤光地图")
         cv_utils.delay(0.3)
         return True
     return False
 
 def click_arclight_intros(source: Image.Image):
     if action_utils.find_pic_either_touch(source, *game_state.img_arclight_intros):
-        log.info("点击孤光标记")
+        log.debug("点击孤光标记")
         cv_utils.delay(0.3)
         return True
     return False
 
 def click_main_task_award(source: Image.Image):
     if action_utils.find_pic_either_touch(source, *game_state.img_main_take_task_award, accuracy=0.8):
-        log.info("主界面点击任务奖励")
+        log.debug("主界面点击任务奖励")
         cv_utils.delay(0.5)
         return True
     return False
 
 def click_arclight_take_award(source: Image.Image):
     if action_utils.find_pic_either_touch(source, *game_state.img_arclight_take_award, accuracy=0.85):
-        log.info("领取孤光任务奖励")
+        log.debug("领取孤光任务奖励")
         cv_utils.delay(0.5)
         return True
     return False
 
 def click_arclight_back(source: Image.Image):
     if action_utils.find_pic_touch(source, game_state.img_arclight_back):
-        log.info("孤光任务地图已做完返回")
+        log.debug("孤光任务地图已做完返回")
         cv_utils.delay(0.5)
         return True
     return False
