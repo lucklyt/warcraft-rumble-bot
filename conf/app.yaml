@@ -9,7 +9,7 @@ emulator:
   - 300
   - 400
   touch_delay: 30
-game_mode: pve
+game_mode: pvp
 kobold:
   skin: 无
 line_up:
@@ -25,7 +25,7 @@ line_up:
 log:
   auto_delete_cache: true
   capture_file_name: '%H_%M_%S'
-  level: INFO
+  level: DEBUG
   save_capture: false
 model:
   cv_threshold: 0.9

@@ -73,6 +73,10 @@ class PrepareState(State):
                     if conf.game_mode() != "pve":
                         if processor.open_pvp_interface():
                             continue
+                elif processor.start_pvp_match():
+                    ctx.enter_battle = True
+                    ctx.mode = "pvp"
+                    break
                 elif processor.arclight_take_award():
                     continue
                 elif processor.start_arclight_task():
@@ -89,10 +93,6 @@ class PrepareState(State):
                     break
                 elif processor.do_take_exp_award():
                     continue
-                elif conf.game_mode() != "pve" and processor.start_pvp_match():
-                    ctx.enter_battle = True
-                    ctx.mode = "pvp"
-                    break
                 else:
                     break
             log.debug("准备阶段结束")
