@@ -285,7 +285,7 @@ def recognize_settlement_exp(source: Image.Image):
     exp = cv_utils.recognize_number(img)
     if exp >= 0:
         exp_str = str(exp)
-        if exp_str.startswith("4"):
+        if (exp_str.startswith("4") and exp > 400) or (exp_str.startswith("7") and exp > 700):
             exp = int(exp_str[1:]) if len(exp_str) > 1 else 0
     if exp < 0 or exp > 1000:
         exp = 0
