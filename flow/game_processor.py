@@ -124,6 +124,14 @@ class GameProcessor:
             return game_actions.click_winter_task_heroic(ctx.source)
         return False
 
+    def select_arthas_task(self):
+        if game_state.has_arthas_task_normal(ctx.source):
+            game_actions.slide_winter_task()
+            game_actions.slide_winter_task()
+            ctx.update_screen()
+            return game_actions.click_arthas_task_normal(ctx.source)
+        return False
+
     def do_error_conform(self):
         if game_state.has_error_confirm(ctx.source):
             log.error("监测到错误弹框")
@@ -272,6 +280,11 @@ class GameProcessor:
 
     def start_winter_task(self):
         if game_state.has_winter_task_start(ctx.source):
+            return game_actions.click_arclight_start(ctx.source)
+        return False
+
+    def start_arthas_task(self):
+        if game_state.has_arthas_task_start(ctx.source):
             return game_actions.click_arclight_start(ctx.source)
         return False
 

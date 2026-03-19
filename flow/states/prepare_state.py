@@ -55,6 +55,15 @@ class PrepareState(State):
                         continue
                     if processor.switch_to_winter_task():
                         continue
+                if conf.game_mode() == "arthas":
+                    if processor.match_task():
+                        continue
+                    if processor.start_arthas_task():
+                        continue
+                    if processor.select_arthas_task():
+                        continue
+                    if processor.switch_to_winter_task():
+                        continue
                 if processor.is_main_title():
                     log.debug("在主界面")
                     if processor.check_network():

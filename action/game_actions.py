@@ -198,6 +198,13 @@ def click_winter_task_heroic(source: Image.Image):
         return True
     return False
 
+def click_arthas_task_normal(source: Image.Image):
+    if action_utils.find_text_touch(source, "普通难度合作"):
+        log.debug("选择普通合作任务")
+        cv_utils.delay(0.5)
+        return True
+    return False
+
 def click_match_queue(source: Image.Image):
     if action_utils.find_text_touch(source, "队列", y_min=constants.MATCH_QUEUE_Y_MIN):
         log.debug("开始匹配")

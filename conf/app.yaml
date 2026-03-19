@@ -9,7 +9,7 @@ emulator:
   - 300
   - 400
   touch_delay: 30
-game_mode: pve
+game_mode: arthas
 kobold:
   skin: 无
 line_up:

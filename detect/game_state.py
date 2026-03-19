@@ -172,15 +172,21 @@ def has_pvp_match(source: Image.Image):
 
 
 def has_winter_task_tab(source: Image.Image):
-    return cv_utils.find_text_all(source, "幕节", "每日挑战")
+    return cv_utils.find_text_all(source, "任务", "挑战")
 
 
 def has_winter_task_normal(source: Image.Image):
     return cv_utils.find_text_either(source, "普通难度合作")
 
+def has_arthas_task_normal(source: Image.Image):
+    return cv_utils.find_text_either(source, "普通")
+
 
 def has_winter_task_start(source: Image.Image):
     return cv_utils.find_text_either(source, "火箭树")
+
+def has_arthas_task_start(source: Image.Image):
+    return cv_utils.find_text_either(source, "尖塔下层")
 
 
 def has_match_queue(source: Image.Image):
