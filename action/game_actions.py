@@ -213,11 +213,18 @@ def click_halloween_tag(source: Image.Image):
     return False
 
 def click_halloween_entry(source: Image.Image):
-    if action_utils.find_pic_either_touch(source, *game_state.img_halloween_entry, accuracy=0.80):
+    if action_utils.find_pic_either_touch(source, *game_state.img_halloween_entry, accuracy=0.75):
         log.info("点击万圣节地图入口南瓜头")
         cv_utils.delay(1.5)
         return True
     return False
+
+def pan_to_halloween_entry():
+    log.info("主界面未发现万圣节入口，滑动地图寻找万圣节入口")
+    ctx.adaptor.slide(constants.HALLOWEEN_MAP_PAN_SLIDE[0], constants.HALLOWEEN_MAP_PAN_SLIDE[1], duration=400)
+    cv_utils.delay(1.5)
+    return True
+
 
 def click_halloween_task_tab(source: Image.Image):
     y_min = int(source.height * 0.25)

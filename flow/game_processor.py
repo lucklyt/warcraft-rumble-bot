@@ -277,6 +277,10 @@ class GameProcessor:
             return game_actions.click_halloween_entry(ctx.source)
         return False
 
+    def pan_to_halloween_event(self):
+        return game_actions.pan_to_halloween_entry()
+
+
     def switch_to_halloween_task(self):
         if game_state.has_halloween_dialog(ctx.source) and game_state.has_halloween_challenges(ctx.source):
             return game_actions.click_halloween_task_tab(ctx.source)

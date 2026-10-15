@@ -71,6 +71,9 @@ EXP_CHOOSE_LEFT_POS = (CENTER_X - 250, 770)
 # 原代码: gamer.slide(((adb_helper.base_width / 2, 1500), (adb_helper.base_width / 2, 900)))
 WINTER_TASK_SLIDE = ((CENTER_X, 1500), (CENTER_X, 900))
 
+# 万圣节地图滑动寻找活动入口 (从左向右拖拽使镜头向左移动到水路活动区域)
+HALLOWEEN_MAP_PAN_SLIDE = ((300, 1000), (800, 1000))
+
 
 # -----------------------------------------------------------------------------
 # 其他常量

@@ -88,6 +88,8 @@ class PrepareState(State):
                             continue
                         if processor.goto_halloween_map():
                             continue
+                        if processor.pan_to_halloween_event():
+                            continue
                         break
                     if conf.game_mode() != "pvp":
                         if processor.click_arclight_map():

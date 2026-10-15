@@ -46,7 +46,8 @@ img_arclight_take_award = [Image.open(os.path.join(conf.static_path, "arclight/t
 img_arclight_back = Image.open(os.path.join(conf.static_path, "arclight/back.png"))
 img_halloween_tag = [Image.open(os.path.join(conf.static_path, "halloween/halloween_tag.png")),
                      Image.open(os.path.join(conf.static_path, "halloween/halloween_tag_orig.png"))]
-img_halloween_entry = [Image.open(os.path.join(conf.static_path, "halloween/halloween_entry.png")),
+img_halloween_entry = [Image.open(os.path.join(conf.static_path, "halloween/halloween_entry_native.png")),
+                       Image.open(os.path.join(conf.static_path, "halloween/halloween_entry.png")),
                        Image.open(os.path.join(conf.static_path, "halloween/halloween_entry_orig.png"))]
 
 
@@ -194,7 +195,7 @@ def has_halloween_tag(source: Image.Image):
 
 
 def has_halloween_entry(source: Image.Image):
-    return cv_utils.find_pics(source, *img_halloween_entry, accuracy=0.80) is not None
+    return cv_utils.find_pics(source, *img_halloween_entry, accuracy=0.75) is not None
 
 
 def has_halloween_dialog(source: Image.Image):
