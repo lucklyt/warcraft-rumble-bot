@@ -46,6 +46,19 @@ class PrepareState(State):
                     restart_game()
                 if not ctx.update_screen():
                     break
+                if conf.game_mode() == "halloween":
+                    if processor.match_task():
+                        ctx.enter_battle = True
+                        ctx.mode = "halloween"
+                        break
+                    if processor.select_halloween_task():
+                        continue
+                    if processor.switch_to_halloween_task():
+                        continue
+                    if processor.open_halloween_dialog():
+                        continue
+                    if processor.goto_halloween_map():
+                        continue
                 if conf.game_mode() == "winter":
                     if processor.match_task():
                         continue
@@ -70,6 +83,12 @@ class PrepareState(State):
                         continue
                     if processor.remove_support_icon():
                         continue
+                    if conf.game_mode() == "halloween":
+                        if processor.open_halloween_dialog():
+                            continue
+                        if processor.goto_halloween_map():
+                            continue
+                        break
                     if conf.game_mode() != "pvp":
                         if processor.click_arclight_map():
                             continue

@@ -25,28 +25,7 @@ class GameProcessor:
             pass
 
     def get_task_index(self):
-        if conf.get_anonymous_team():
-            self.task_select_index += 1
-            return self.task_select_index
-        
-        tasks = game_actions.get_task_options(ctx.source)
-        log.info("任务列表候选单位为 {}".format(tasks))
-        
-        if ctx.stats.last_battle_result == "victory" or ctx.stats.last_battle_result == "":
-            for i in range(len(tasks)):
-                for j in ctx.line_up_units:
-                    log.debug("任务选择检测:{} {}".format(j.name, tasks[i]))
-                    if j.name.find(tasks[i]) >= 0 or j.name.replace("·", "").find(tasks[i]) >= 0:
-                        self.task_select_index = i
-                        log.info("上场战斗胜利，优先选择战队成员任务:{}(序号{})".format(j.name, self.task_select_index))
-                        return self.task_select_index
-            log.error("任务选择检测战队成员任务失败，确认出场配置正确")
-        
         self.task_select_index += 1
-        if len(tasks) == 0:
-            tasks = ["任务列表识别错误"]
-        log.info("上场战斗失败或者其他情况，选择下一任务:{}(序号{})".format(
-            tasks[self.task_select_index % len(tasks)], self.task_select_index))
         return self.task_select_index
 
     def do_select_task(self):
@@ -287,6 +266,35 @@ class GameProcessor:
         if game_state.has_arthas_task_start(ctx.source):
             return game_actions.click_arclight_start(ctx.source)
         return False
+
+    def goto_halloween_map(self):
+        if game_state.has_halloween_tag(ctx.source):
+            return game_actions.click_halloween_tag(ctx.source)
+        return False
+
+    def open_halloween_dialog(self):
+        if game_state.has_halloween_entry(ctx.source):
+            return game_actions.click_halloween_entry(ctx.source)
+        return False
+
+    def switch_to_halloween_task(self):
+        if game_state.has_halloween_dialog(ctx.source) and game_state.has_halloween_challenges(ctx.source):
+            return game_actions.click_halloween_task_tab(ctx.source)
+        return False
+
+    def select_halloween_task(self):
+        if not game_state.has_halloween_dialog(ctx.source):
+            return False
+        if game_state.has_halloween_coop_normal(ctx.source):
+            return game_actions.click_halloween_task_coop_normal(ctx.source)
+        if game_state.has_halloween_challenges(ctx.source):
+            return False
+        log.debug("万圣节任务列表未发现普通难度合作，向下滑动")
+        game_actions.slide_halloween_task()
+        ctx.update_screen()
+        if game_state.has_halloween_coop_normal(ctx.source):
+            return game_actions.click_halloween_task_coop_normal(ctx.source)
+        return True
 
     def match_task(self):
         if game_state.has_match_queue(ctx.source):

@@ -12,14 +12,6 @@ CENTER_X = BASE_WIDTH / 2
 # 界面区域 (Area) - 格式: (x1, y1, x2, y2) 或 (x1, y1, x2, y2) 相对坐标
 # -----------------------------------------------------------------------------
 
-# 任务选择区域 (相对于中心点的偏移)
-# 原代码: task_name_areas = [(-540, 1258, -180, 1437), (-180, 1258, 180, 1437), (180, 1258, 540, 1437)]
-TASK_NAME_AREAS = [
-    (-540, 1258, -180, 1437),
-    (-180, 1258, 180, 1437),
-    (180, 1258, 540, 1437)
-]
-
 # 经验值数字区域
 # 原代码: img = source.crop((adb_helper.base_width / 2 , 550, adb_helper.base_width / 2 + 250, 624))
 EXP_NUMBER_AREA = (0, 550, 250, 624)  # 相对中心点 x 的偏移
@@ -31,10 +23,6 @@ EXP_UNIT_NAME_AREA = (-150, 1269, 150, 1439) # 相对中心点 x 的偏移
 # 结算经验值区域
 # 原代码: img = source.crop((adb_helper.base_width / 2 - 240, 1525, adb_helper.base_width / 2 + 240, 1628))
 SETTLEMENT_EXP_AREA = (-240, 1525, 240, 1628) # 相对中心点 x 的偏移
-
-# 鱼人时间检测区域
-# 原代码: img = gamer.crop_image(img, (320, 1848), (1037, 1892))
-FISH_TIME_CHECK_AREA = (320, 1848, 1037, 1892)
 
 # H5 页面关闭检测区域
 # 原代码: img = gamer.crop_image(source, (0, 0), (adb_helper.base_width, 156))

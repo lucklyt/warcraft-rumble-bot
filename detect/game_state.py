@@ -44,16 +44,12 @@ img_main_take_task_award = [Image.open(os.path.join(conf.static_path, "task/main
 img_arclight_take_award = [Image.open(os.path.join(conf.static_path, "arclight/take_award.png")),
                            Image.open(os.path.join(conf.static_path, "arclight/take_award2.png"))]
 img_arclight_back = Image.open(os.path.join(conf.static_path, "arclight/back.png"))
+img_halloween_tag = [Image.open(os.path.join(conf.static_path, "halloween/halloween_tag.png")),
+                     Image.open(os.path.join(conf.static_path, "halloween/halloween_tag_orig.png"))]
+img_halloween_entry = [Image.open(os.path.join(conf.static_path, "halloween/halloween_entry.png")),
+                       Image.open(os.path.join(conf.static_path, "halloween/halloween_entry_orig.png"))]
 
 
-def is_fish_time(source: Image.Image):
-    area = constants.FISH_TIME_CHECK_AREA
-    img = cv_utils.crop_image(source, (area[0], area[1]), (area[2], area[3]))
-    count = 0
-    for pixel in img.getdata():
-        if pixel[0] < 100 and pixel[1] > 200 and pixel[2] < 50:
-            count += 1
-    return count > 100
 
 
 def is_main_title(source: Image.Image):
@@ -190,9 +186,27 @@ def has_arthas_task_start(source: Image.Image):
 
 
 def has_match_queue(source: Image.Image):
-    if cv_utils.find_text_either(source, "加入队列"):
-        return cv_utils.find_text_either(source, "队列", y_min=constants.MATCH_QUEUE_Y_MIN)
-    return False
+    return cv_utils.find_text_either(source, "加入队列", "队列", y_min=constants.MATCH_QUEUE_Y_MIN)
+
+
+def has_halloween_tag(source: Image.Image):
+    return cv_utils.find_pics(source, *img_halloween_tag, accuracy=0.82) is not None
+
+
+def has_halloween_entry(source: Image.Image):
+    return cv_utils.find_pics(source, *img_halloween_entry, accuracy=0.80) is not None
+
+
+def has_halloween_dialog(source: Image.Image):
+    return cv_utils.find_text_all(source, "万圣节", "挑战")
+
+
+def has_halloween_challenges(source: Image.Image):
+    return cv_utils.find_text_either(source, "活动挑战", "制作南瓜灯", "使用万圣节棋子")
+
+
+def has_halloween_coop_normal(source: Image.Image):
+    return cv_utils.find_text_either(source, "普通难度合作")
 
 
 # Arclight related checks

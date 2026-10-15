@@ -26,7 +26,6 @@ elif __file__:
 conf_dir = os.path.join(application_path, "conf")
 conf_path = os.path.join(application_path, "conf/app.yaml")
 static_path = os.path.join(application_path, "static")
-minis_path = os.path.join(static_path, "minis")
 log_dir = os.path.join(application_path, "log")
 if not os.path.exists(log_dir):
     os.makedirs(log_dir)
@@ -71,22 +70,6 @@ def set_game_mode(mode):
     log.debug("set game mode %s", mode)
 
 
-def get_line_up():
-    return data.get("line_up", [])
-
-
-def get_anonymous_team():
-    return data.get("anonymous_team", False)
-
-
-def set_anonymous_team(value):
-    data["anonymous_team"] = value
-    save_file()
-    log.debug("set anonymous team %s", value)
-
-
-def get_kobold_skin():
-    return data.get("kobold", {}).get("skin", "无")
 
 
 def get_slide_duration():
@@ -107,8 +90,6 @@ def set_log_level(level):
     log.setLevel(logging.getLevelName(level))
 
 
-def get_placement_rounds():
-    return data.get("placement_rounds", [])
 
 
 def get_cv_threshold():
@@ -147,36 +128,6 @@ def set_adb_port(port):
     log.debug("set port %s", port)
 
 
-def set_line_up(line_up):
-    # Filter out any non-dictionary items to prevent errors
-    line_up = [unit for unit in line_up if isinstance(unit, dict)]
-    for unit in line_up:
-        if not unit.get('order', None):
-            unit.pop('order', None)
-    data["line_up"] = line_up
-    save_file()
-    log.debug("set line up %s", line_up)
-
-
-def get_supported_units():
-    m = dict()
-    for name in os.listdir(minis_path):
-        dir_path = os.path.join(minis_path, name)
-        if os.path.isdir(dir_path):
-            for talent in os.listdir(dir_path):
-                if not talent.endswith(".png"):
-                    continue
-                m[name] = m.get(name, []) + [talent[:-4]]
-    return m
-
-
-def get_bond():
-    return data.get("bond", [])
-
-
-def set_bond(bond):
-    data["bond"] = bond
-    save_file()
 
 
 def set_schedule_switch(value: bool):

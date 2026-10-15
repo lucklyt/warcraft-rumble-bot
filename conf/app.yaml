@@ -9,19 +9,7 @@ emulator:
   - 300
   - 400
   touch_delay: 30
-game_mode: arthas
-kobold:
-  skin: 无
-line_up:
-- name: 狮鹫骑士
-  talent: 强力投掷
-  order: 3
-- name: 霜狼萨满祭司
-  talent: 大地之盾
-  order: 2
-- name: 达基萨斯将军
-  talent: 多彩龙鳞
-  order: 1
+game_mode: halloween
 log:
   auto_delete_cache: true
   capture_file_name: '%H_%M_%S'
@@ -29,19 +17,6 @@ log:
   save_capture: false
 model:
   cv_threshold: 0.9
-placement_rounds:
-- default: true
-  seq: 3
-  traits:
-  - Unbound
-  - Siege Damage
-- seq: 2
-  traits:
-  - Ranged
-  - Flying
-- seq: 1
-  traits:
-  - Tank
 pve:
   default:
     placement_targets: null
@@ -58,30 +33,7 @@ pvp:
     - touch (50,970)
     placement_targets: null
   map: Arathi
-bond:
-- former: 凯恩·血蹄
-  latter: 霜狼萨满祭司
-  relation: 单向
-- former: 凯恩·血蹄
-  latter: 暗矛巨魔
-  relation: 单向
-- former: 火元素
-  latter: 霜狼萨满祭司
-  relation: 单向
-- former: 火元素
-  latter: 暗矛巨魔
-  relation: 单向
-- former: 达基萨斯将军
-  latter: 霜狼萨满祭司
-  relation: 单向
-- former: 达基萨斯将军
-  latter: 火焰之锤
-  relation: 单向
-- former: 火元素
-  latter: 火焰之锤
-  relation: 单向
-anonymous_team: true
 scheduled:
   enabled: false
   start_time: 02:00
-  end_time: '15:00'
+  end_time: '22:00'

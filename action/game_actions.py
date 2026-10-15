@@ -205,6 +205,41 @@ def click_arthas_task_normal(source: Image.Image):
         return True
     return False
 
+def click_halloween_tag(source: Image.Image):
+    if action_utils.find_pic_either_touch(source, *game_state.img_halloween_tag, accuracy=0.82):
+        log.info("点击万圣节主界面南瓜图标")
+        cv_utils.delay(2.5)
+        return True
+    return False
+
+def click_halloween_entry(source: Image.Image):
+    if action_utils.find_pic_either_touch(source, *game_state.img_halloween_entry, accuracy=0.80):
+        log.info("点击万圣节地图入口南瓜头")
+        cv_utils.delay(1.5)
+        return True
+    return False
+
+def click_halloween_task_tab(source: Image.Image):
+    y_min = int(source.height * 0.25)
+    y_max = int(source.height * 0.45)
+    if action_utils.find_text_touch(source, "任务", y_min=y_min, y_max=y_max):
+        log.info("切换到万圣节任务标签页面")
+        cv_utils.delay(1.0)
+        return True
+    return False
+
+def slide_halloween_task():
+    ctx.adaptor.slide(constants.WINTER_TASK_SLIDE[0], constants.WINTER_TASK_SLIDE[1])
+    cv_utils.delay(0.5)
+
+def click_halloween_task_coop_normal(source: Image.Image):
+    if action_utils.find_text_touch(source, "普通难度合作"):
+        log.info("选择万圣节普通难度合作任务")
+        cv_utils.delay(1.5)
+        return True
+    return False
+
+
 def click_match_queue(source: Image.Image):
     if action_utils.find_text_touch(source, "队列", y_min=constants.MATCH_QUEUE_Y_MIN):
         log.debug("开始匹配")
@@ -298,9 +333,3 @@ def recognize_settlement_exp(source: Image.Image):
         exp = 0
     return exp
 
-def get_task_options(source: Image.Image):
-    tasks = []
-    for area in constants.TASK_NAME_AREAS:
-        img = source.crop((area[0] + ctx.adaptor.base_width / 2, area[1], area[2] + ctx.adaptor.base_width / 2, area[3]))
-        tasks.append(cv_utils.get_texts(img, merge=True))
-    return tasks

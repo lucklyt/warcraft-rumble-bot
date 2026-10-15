@@ -9,7 +9,6 @@ from conf import conf
 from conf.conf import log
 from flow.statistics_manager import StatisticsManager
 from model import units
-from model.units import Unit
 from utils import cv_utils
 
 
@@ -50,29 +49,8 @@ class BotContext:
         return True
 
     def init_line_up_units(self):
-        self.line_up_units = []
-        if conf.get_anonymous_team():
-            log.info("匿名战队")
-            self.line_up_units = units.anonymous_units
-            return
-        us = conf.get_line_up()
-        if len(us) == 0:
-            raise Exception("line up config error")
-        for u in us:
-            name = u.get('name')
-            talent = u.get('talent')
-            if not name or not talent:
-                log.fatal("line up config error")
-                raise Exception("line up config error")
-            unit = Unit.get_by_name(name)
-            unit.equip_talent(talent)
-            unit.priority = u.get('order', 0)
-            if not Unit or not unit.valid():
-                log.error("not support unit: %s-%s" % (name, talent))
-                continue
-            self.line_up_units.append(unit)
-            log.info("line up unit: %s", name)
-        Unit.get_by_name("狗头人矿工").equip_talent(conf.get_kobold_skin())
+        log.info("初始化顺序部署单位(1, 2, 3, 4)")
+        self.line_up_units = units.anonymous_units
 
 # 全局单例 Context
 ctx = BotContext()
