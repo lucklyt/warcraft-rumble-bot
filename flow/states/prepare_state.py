@@ -51,6 +51,8 @@ class PrepareState(State):
                         ctx.enter_battle = True
                         ctx.mode = "halloween"
                         break
+                    if processor.start_halloween_task():
+                        continue
                     if processor.select_halloween_task():
                         continue
                     if processor.switch_to_halloween_task():

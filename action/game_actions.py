@@ -236,8 +236,8 @@ def click_halloween_task_tab(source: Image.Image):
     return False
 
 def slide_halloween_task():
-    ctx.adaptor.slide(constants.WINTER_TASK_SLIDE[0], constants.WINTER_TASK_SLIDE[1])
-    cv_utils.delay(0.5)
+    ctx.adaptor.slide(constants.HALLOWEEN_TASK_SLIDE[0], constants.HALLOWEEN_TASK_SLIDE[1])
+    cv_utils.delay(0.8)
 
 def click_halloween_task_coop_normal(source: Image.Image):
     if action_utils.find_text_touch(source, "普通难度合作"):
@@ -246,11 +246,17 @@ def click_halloween_task_coop_normal(source: Image.Image):
         return True
     return False
 
+def click_halloween_start(source: Image.Image):
+    if action_utils.find_pic_either_touch(source, *game_state.img_arclight_start):
+        log.info("点击万圣节任务开始按钮")
+        cv_utils.delay(1.5)
+        return True
+    return False
 
 def click_match_queue(source: Image.Image):
     if action_utils.find_text_touch(source, "队列", y_min=constants.MATCH_QUEUE_Y_MIN):
-        log.debug("开始匹配")
-        cv_utils.delay(15)
+        log.info("点击队列开始匹配")
+        cv_utils.delay(3)
         return True
     return False
 

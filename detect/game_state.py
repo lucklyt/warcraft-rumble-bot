@@ -210,6 +210,10 @@ def has_halloween_coop_normal(source: Image.Image):
     return cv_utils.find_text_either(source, "普通难度合作")
 
 
+def has_halloween_task_start(source: Image.Image):
+    return cv_utils.find_text_either(source, "万圣节坚守", "夜色镇")
+
+
 # Arclight related checks
 def has_arclight_start(source: Image.Image):
     return action_utils.find_pic_either_touch(source, *img_arclight_start) # Note: this function in action_utils does touch, we might want to separate check and action later

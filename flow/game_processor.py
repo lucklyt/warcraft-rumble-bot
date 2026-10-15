@@ -286,8 +286,15 @@ class GameProcessor:
             return game_actions.click_halloween_task_tab(ctx.source)
         return False
 
+    def start_halloween_task(self):
+        if game_state.has_halloween_task_start(ctx.source):
+            return game_actions.click_halloween_start(ctx.source)
+        return False
+
     def select_halloween_task(self):
         if not game_state.has_halloween_dialog(ctx.source):
+            return False
+        if game_state.has_halloween_task_start(ctx.source):
             return False
         if game_state.has_halloween_coop_normal(ctx.source):
             return game_actions.click_halloween_task_coop_normal(ctx.source)
