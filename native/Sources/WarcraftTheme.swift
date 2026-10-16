@@ -157,7 +157,8 @@ struct ForgedActionStyle: ButtonStyle {
 struct ForgedModePicker: View {
     @Binding var selection: String
     @State private var expanded = false
-    private let modes = [("halloween", "万圣节 · 普通合作"), ("pve", "任务"), ("pvp", "竞技"), ("winter", "冬幕节"), ("arthas", "阿尔萨斯"), ("", "自动")]
+    var label = "游戏模式"
+    var modes = [("halloween", "万圣节 · 普通合作"), ("pve", "任务"), ("pvp", "竞技"), ("winter", "冬幕节"), ("arthas", "阿尔萨斯"), ("", "自动")]
     var body: some View {
         Button { expanded.toggle() } label: {
             HStack(spacing: 14) {
@@ -165,7 +166,7 @@ struct ForgedModePicker: View {
                 Image(systemName: "chevron.down").font(.system(size: 10,weight: .bold))
             }.modifier(ForgedControlSurface())
         }.buttonStyle(.plain)
-            .accessibilityLabel("游戏模式")
+            .accessibilityLabel(label)
             .popover(isPresented: $expanded,arrowEdge: .bottom) {
                 VStack(alignment: .leading,spacing: 4) {
                     ForEach(modes,id: \.0) { mode, title in

@@ -76,15 +76,22 @@ pip install -r requirements.win.txt
 open dist/RumbleNative.app
 ```
 
-需要 macOS 14+、Swift 工具链，以及运行中的 Android 模拟器和 ADB。
+需要 macOS 14+、Swift 工具链，以及运行中的 Android 模拟器。运行页可选择 ADB 或 macOS 后台（实验）。
 默认使用 BlueStacks 自带的 `/Applications/BlueStacks.app/Contents/MacOS/hd-adb`；
 其他模拟器可在应用“设置…”（⌘,）中选择 Android platform-tools 的 `adb`。
 只有一个在线设备时自动选择；多个设备时必须填写序列号。
 配置、日志和诊断截图保存在 `~/Library/Application Support/WarcraftRumbleBot/`。
 首次启动可读取旧 YAML 的游戏模式、端口和定时时间；之后独立保存为 `native-config.json`。
+切换模式后会按当前页面归属逐层返回地图，再进入目标入口；匹配、战斗和结算优先完成。
+登录和账号选择页面会等待用户处理，不自动选择游客账号。
 
 ⌘R 启动，⌘. 停止；开始任务时自动保存配置。关闭主窗口后可通过菜单栏图标管理任务。
-输入与截图通过设备内部的 ADB 完成，不移动 Mac 鼠标或切换 Mac 窗口焦点。
+ADB 方式在设备内部截图和输入。macOS 后台方式通过 ScreenCaptureKit 截取指定窗口，
+通过 Accessibility 检查窗口、CGEventPostToPid 发送目标进程事件，不使用 ADB。
+原生方式需要辅助功能和屏幕录制权限，先手动打开游戏地图或竞技菜单；窗口可被遮挡，不能最小化。
+原生方式启动时只测试地图/竞技菜单切换，通过后才开始任务；不支持强制重启 Android 游戏。
+**BlueStacks Air 5.21.790.7505 实测：窗口截图正常，后台点击未响应，兼容性测试失败。当前建议使用 ADB。**
+失败不会切换成全局鼠标输入或自动退回 ADB。两种方式共用识别、页面导航与严格轮换部署。
 应用不内嵌 ADB；使用 ad-hoc 签名，未做 Developer ID 公证。
 
 识别方案、样本对照、已验证功能与限制见 [原生迁移评估](native/MIGRATION.md)。

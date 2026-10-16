@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import CoreGraphics
 import ImageIO
 import RumbleCore
@@ -6,6 +7,7 @@ import RumbleCore
 @main struct Diagnostics {
     static func main() async {
         do {
+            _ = NSApplication.shared
             let args = Array(CommandLine.arguments.dropFirst())
             guard let command = args.first else { throw EngineError.message("用法：RumbleDiagnostics audit <static目录> <截图...> | capture <输出目录> [数量] | run <static目录> <数据目录> [秒数]") }
             switch command {
@@ -72,6 +74,25 @@ import RumbleCore
                     let icon = library.match("img/pvp_emotion.png",frame: f,region: CGRect(x: 0,y: 1750,width: 220,height: 170),threshold: 0.5)
                     print("\(path) eventList=\(AutomationEngine.eventList(t)) normalDetail=\(AutomationEngine.normalDetail(t)) battleIcon=\(icon?.score ?? 0)")
                 }
+            case "device-probe":
+                guard args.count == 3 else { throw EngineError.message("device-probe 数据目录 截图输出目录") }
+                let config = try ConfigurationStore(directory: URL(fileURLWithPath: args[1])).load()
+                let folder = URL(fileURLWithPath: args[2])
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let device = GameDeviceFactory.make(config: config)
+                let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
+                let pointer = CGEvent(source: nil)?.location ?? .zero
+                print("BEFORE front=\(front) pointer=\(pointer)"); fflush(stdout)
+                defer {
+                    print("AFTER front=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?") pointer=\(CGEvent(source: nil)?.location ?? .zero)")
+                }
+                do { try await device.connect() }
+                catch {
+                    if let frame = try? await device.capture() { try? frame.save(to: folder.appendingPathComponent("failed-probe.png")) }
+                    throw error
+                }
+                try await device.capture().save(to: folder.appendingPathComponent("connected.png"))
+                print("CONNECTED \(config.controlMethod)")
             case "capture":
                 guard args.count >= 2 else { throw EngineError.message("capture 需要输出目录") }
                 let folder = URL(fileURLWithPath: args[1])
@@ -87,9 +108,13 @@ import RumbleCore
                 guard args.count >= 3 else { throw EngineError.message("run 需要资源和数据目录") }
                 let directory = URL(fileURLWithPath: args[2])
                 let config = try ConfigurationStore(directory: directory).load()
+                let cancellation = DiagnosticCancellation()
+                let stopAtLog = args.count > 4 ? args[4] : nil
                 let engine = AutomationEngine(config: config,assets: URL(fileURLWithPath: args[1]),directory: directory) { event in
                     switch event {
-                    case let .log(level,message): print("[\(level)] \(message)")
+                    case let .log(level,message):
+                        print("[\(level)] \(message)")
+                        if let stopAtLog, message.contains(stopAtLog) { cancellation.cancel() }
                     case let .status(s): print("STATUS \(s)")
                     case let .perception(s): print("PERCEPTION \(s)")
                     case let .statistics(s): print("STATS \(s.elapsed)s \(s.total)场 \(s.deployments)次部署指令")
@@ -97,6 +122,7 @@ import RumbleCore
                     fflush(stdout)
                 }
                 let task = Task { try await engine.run() }
+                cancellation.attach(task)
                 if args.count > 3, let seconds = Double(args[3]) {
                     Task { try? await Task.sleep(for: .seconds(seconds)); task.cancel() }
                 }
@@ -106,5 +132,20 @@ import RumbleCore
         } catch {
             FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8)); exit(1)
         }
+    }
+}
+
+// Diagnostic runs can stop at a navigation landmark before its following input.
+private final class DiagnosticCancellation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: Task<Void,Error>?
+    private var cancelled = false
+    func attach(_ task: Task<Void,Error>) {
+        lock.lock(); self.task = task; let shouldCancel = cancelled; lock.unlock()
+        if shouldCancel { task.cancel() }
+    }
+    func cancel() {
+        lock.lock(); cancelled = true; let running = task; lock.unlock()
+        running?.cancel()
     }
 }

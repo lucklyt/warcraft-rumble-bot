@@ -28,6 +28,7 @@ cat > "$STAGING/Contents/Info.plist" <<'PLIST'
 <key>CFBundleShortVersionString</key><string>0.2.0</string>
 <key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSScreenCaptureUsageDescription</key><string>截取所选模拟器窗口以识别游戏画面。</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

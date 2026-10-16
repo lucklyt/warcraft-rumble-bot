@@ -77,12 +77,13 @@ public actor AutomationEngine {
     private var output: FileHandle?
     private var lockFD: Int32 = -1
     private var mapSearch = MapSearchPolicy()
+    private var navigation = NavigationReconciler()
     private var normalListCandidate: CGPoint?
     public nonisolated func cancelRecognition() { text.cancel(); energy.cancel(); cards.cancel() }
 
     public init(config: EngineConfig, assets: URL, directory: URL, device: (any GameDevice)? = nil, event: @escaping @Sendable (EngineEvent) -> Void) {
         self.config = config; self.assets = assets; self.directory = directory; self.event = event
-        self.device = device ?? ADBClient(config: config)
+        self.device = device ?? GameDeviceFactory.make(config: config)
         let glyphs = EnergyRecognizer(assets: assets); energy = glyphs; cards = CardRecognizer(glyphs: glyphs)
         templates = TemplateLibrary(root: assets)
     }
@@ -120,7 +121,7 @@ public actor AutomationEngine {
             if lockFD >= 0 { flock(lockFD,LOCK_UN); close(lockFD); lockFD = -1 }
             event(.status("已停止"))
         }
-        event(.status("正在连接 ADB")); try await device.connect()
+        event(.status(config.controlMethod == "macos" ? "正在连接 macOS 后台控制" : "正在连接 ADB")); try await device.connect()
         try await device.openGame()
         started = now; lastAction = now
         emit("INFO","Swift 引擎已连接；Vision OCR、数字模板均在本机运行；部署按槽位顺序发送")
@@ -144,7 +145,7 @@ public actor AutomationEngine {
             try Task.checkCancellation()
             if (phase == .battle && now-phaseStarted > 390) || (phase == .queue && now-phaseStarted > 120) {
                 emit("WARNING","\(phase.rawValue)阶段超时，保存诊断后恢复游戏")
-                try saveDiagnostic(frame,reason: "phase-timeout"); try await device.restartGame()
+                try saveDiagnostic(frame,reason: "phase-timeout"); try await device.restartGame(); navigation.reset()
                 lastAction = now; transition(.recovery); try await pause(12); continue
             }
             var handled = false
@@ -171,7 +172,7 @@ public actor AutomationEngine {
             if (now-lastAction > 180 || now-phaseStarted > 180) && phase != .battle && phase != .queue {
                 transition(.recovery); emit("WARNING","导航超过 180 秒没有进展，重启游戏恢复")
                 try saveDiagnostic(frame,reason: "navigation-timeout")
-                try await device.restartGame(); lastAction = now; phaseStarted = now; try await pause(12)
+                try await device.restartGame(); navigation.reset(); lastAction = now; phaseStarted = now; try await pause(12)
             }
             try await pause(phase == .battle ? 0.15 : 0.55)
         }
@@ -208,6 +209,12 @@ public actor AutomationEngine {
         t.has("开始",y: 1500...1850) && t.has("返回",y: 1500...1850)
     }
     private func handle(_ frame: Frame, _ t: TextSnapshot) async throws -> Bool {
+        // A visitor's Continue button is not battle settlement or navigation.
+        if NavigationPage.isAuthentication(t) {
+            navigation.reset(); lastAction = now; phaseStarted = now
+            event(.status("请在游戏中选择原账号或完成登录"))
+            return true
+        }
         if t.has("连接错误") || t.has("会话错误") || t.has("发生错误") {
             transition(.recovery)
             for key in ["重试","确定","重新连接"] {
@@ -221,7 +228,8 @@ public actor AutomationEngine {
                 try await tapPoint(resume.center); return true
             }
         }
-        if t.has("正在寻找伙伴") || t.has("正在为你匹配") || t.has("匹配中") {
+        if NavigationPage.isMatching(t) {
+            navigation.reset()
             transition(.queue)
             if now-phaseStarted > 100 {
                 emit("WARNING","匹配超过 100 秒，取消后重新选择任务")
@@ -239,6 +247,7 @@ public actor AutomationEngine {
                 try await tap(begin); return true
             }
             if phase != .battle {
+                navigation.reset()
                 transition(.battle); countedSettlement = false; previousCards = []; policy = DeploymentPolicy(); missingBattleFrames = 0
             }
             missingBattleFrames = 0
@@ -246,6 +255,7 @@ public actor AutomationEngine {
         }
         let continueButton = t.find("继续",y: 1300...1900) ?? t.find("世界地图",y: 1300...1900)
         if let button = continueButton, !Self.eventList(t) {
+            navigation.reset()
             transition(.settlement)
             if !countedSettlement {
                 try saveDiagnostic(frame,reason: "settlement")
@@ -287,10 +297,47 @@ public actor AutomationEngine {
         }
         if t.has("退出游戏"), let cancel = t.find("取消") { try await tap(cancel); return true }
         if t.has("重来") && t.has("投降") { try await device.back(); return true }
-        if ["halloween","winter","arthas"].contains(config.mode) {
-            return try await seasonal(frame,t)
+        return try await navigate(frame,t)
+    }
+
+    private var navigationTarget: NavigationOwner {
+        NavigationOwner.target(mode: config.mode,completed: statistics.total)
+    }
+
+    func navigate(_ frame: Frame, _ t: TextSnapshot) async throws -> Bool {
+        let page = NavigationPage.recognize(t)
+        let fingerprint = t.tokens.filter { $0.confidence >= 0.25 }.map { TextSnapshot.cleaned($0.text) }.sorted().joined(separator: "|")
+        switch navigation.decide(page,target: navigationTarget,fingerprint: fingerprint) {
+        case .proceed:
+            if case .seasonal = navigationTarget { return try await seasonal(frame,t) }
+            return try await standard(frame,t)
+        case .back:
+            verifiedEventDifficulty = false; normalListCandidate = nil; mapSearch = MapSearchPolicy()
+            transition(.preparing)
+            emit("INFO","页面归位：\(page.title) → 返回上一级，目标\(navigationTarget.title)")
+            if let back = t.find("返回",y: 1500...1900) ?? t.find("关闭",y: 0...1900) {
+                try await tap(back,wait: 0.8)
+            } else {
+                try await device.back(); lastAction = now; try await pause(0.8)
+            }
+            return true
+        case .wait:
+            if page == .protected { return true }
+            if page == .authentication {
+                lastAction = now; phaseStarted = now
+                event(.status("请在游戏中选择原账号或完成登录")); return true
+            }
+            event(.status("正在识别页面 · 目标\(navigationTarget.title)"))
+            return true
+        case .restart:
+            emit("WARNING","页面归位连续返回 5 次仍未到达目标，保存诊断后恢复游戏")
+            try saveDiagnostic(frame,reason: "navigation-return-limit")
+            try await device.restartGame()
+            verifiedEventDifficulty = false; normalListCandidate = nil; mapSearch = MapSearchPolicy()
+            transition(.recovery); lastAction = now; phaseStarted = now
+            try await pause(12)
+            return true
         }
-        return try await standard(frame,t)
     }
 
     private func battle(_ frame: Frame, _ reading: EnergyReading) async throws {
@@ -360,7 +407,7 @@ public actor AutomationEngine {
         if halloween {
             if let entry = template(["halloween/halloween_entry_native.png","halloween/halloween_entry.png","halloween/halloween_entry_orig.png"],frame,
                                     region: CGRect(x: 0,y: 250,width: 1080,height: 1150),threshold: 0.77) {
-                emit("INFO","打开万圣节入口"); try await tapPoint(entry.center,wait: 1.5); return true
+                emit("INFO","打开万圣节入口"); try await tapPoint(entry.center,wait: 1.5); navigation.didOpen(navigationTarget); return true
             }
             if let beacon = template(["halloween/halloween_tag.png","halloween/halloween_tag_orig.png"],frame,
                                      region: CGRect(x: 0,y: 250,width: 1080,height: 1300),threshold: 0.8) {
@@ -384,21 +431,31 @@ public actor AutomationEngine {
 
     private func standard(_ frame: Frame, _ t: TextSnapshot) async throws -> Bool {
         transition(.preparing)
-        if let queue = t.find("队列",y: 1000...1850) { try await tap(queue,wait: 2); transition(.queue); return true }
-        if let start = t.find("开始",y: 850...1850) { try await tap(start,wait: 1.5); return true }
-        if config.mode == "pvp" || (config.mode == "" && statistics.total >= 20) {
+        if NavigationPage.recognize(t) != .map {
+            if let queue = t.find("队列",y: 1000...1850) { try await tap(queue,wait: 2); transition(.queue); return true }
+            if let start = t.find("开始",y: 850...1850) { try await tap(start,wait: 1.5); return true }
+        }
+        if navigationTarget == .arena {
             if let brawl = t.find("乱斗",y: 800...1850) { try await tap(brawl,wait: 2); return true }
-            if let arena = t.find("竞技",y: 1500...1850) { try await tap(arena); return true }
+            if let arena = t.find("竞技",y: 1500...1850) {
+                try await tap(arena); navigation.didOpen(.arena); emit("INFO","已打开竞技界面"); return true
+            }
         } else {
+            if NavigationPage.recognize(t) == .map,
+               let tasks = t.find("任务",y: 1450...1800) {
+                try await tap(tasks); navigation.didOpen(.quests); emit("INFO","已打开任务界面"); return true
+            }
             let mapRegion = CGRect(x: 0,y: 220,width: 1080,height: 1300)
             let introNames = (1...16).map { "arclight/intro\($0 == 1 ? "" : String($0)).png" }
             if let task = template(["arclight/take_award.png","arclight/take_award2.png","arclight/task_start_tag.png", "arclight/task_list_tag.png","arclight/task_list_tag2.png"],frame,region: CGRect(x: 80,y: 450,width: 920,height: 1380),threshold: 0.88) {
-                try await tapPoint(task.center); return true
+                try await tapPoint(task.center); navigation.didOpen(.quests); return true
             }
             if let entry = template(["arclight/map_tag.png","arclight/map_tag2.png"]+introNames,frame,region: mapRegion,threshold: 0.88) {
-                try await tapPoint(entry.center); return true
+                try await tapPoint(entry.center); navigation.didOpen(.quests); return true
             }
-            if let tasks = t.find("任务",exact: true,y: 1450...1800) { try await tap(tasks); return true }
+            if let tasks = t.find("任务",y: 1450...1800) {
+                try await tap(tasks); navigation.didOpen(.quests); emit("INFO","已打开任务界面"); return true
+            }
         }
         return false
     }

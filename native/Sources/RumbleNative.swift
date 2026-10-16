@@ -53,10 +53,22 @@ struct ControlView: View {
                         Spacer()
                         ForgedModePicker(selection: $model.config.mode)
                     }
+                    HStack {
+                        Text("控制方式")
+                        Spacer()
+                        ForgedModePicker(selection: $model.config.controlMethod, label: "控制方式",
+                            modes: [("adb", "ADB"), ("macos", "macOS 后台 · 实验")])
+                    }
+                    if model.config.controlMethod == "adb" {
                     LabeledContent("ADB 端口") {
                         TextField("ADB 端口", value: $model.config.port, format: .number.grouping(.never))
                             .labelsHidden().textFieldStyle(.plain).frame(width: 85)
                             .modifier(ForgedControlSurface())
+                    }
+                    } else {
+                        Text("需先打开游戏。启动时测试后台输入兼容性；当前 BlueStacks Air 实测尚未响应。")
+                            .font(.custom("Songti SC", size: 13)).foregroundStyle(WarcraftTheme.muted)
+                        NativePermissionControls()
                     }
                     Toggle("定时运行", isOn: $model.config.scheduled).toggleStyle(ForgedToggleStyle())
                     if model.config.scheduled {
@@ -161,11 +173,31 @@ struct PreferencesView: View {
     var body: some View {
         Form {
             Section("后台引擎") {
-                Text("Swift 原生引擎使用 Vision 识别，通过 ADB 在模拟器内操作。")
+                Picker("控制方式", selection: $model.config.controlMethod) {
+                    Text("ADB").tag("adb")
+                    Text("macOS 后台（实验）").tag("macos")
+                }
+                Text("两种方式共用 Swift 识别与部署引擎。")
                     .foregroundStyle(.secondary)
+                if model.config.controlMethod == "adb" {
                 TextField("ADB 程序路径", text: $model.config.adbPath)
                 TextField("设备序列号（可选）", text: $model.config.serial)
                 Button("选择 ADB…", action: model.chooseADB)
+                } else {
+                    TextField("目标应用 Bundle ID", text: $model.config.nativeBundleID)
+                    TextField("窗口标题（可选）", text: $model.config.nativeWindowTitle)
+                    Text("裁剪模拟器工具栏，单位为屏幕点，默认适配 BlueStacks Air。")
+                        .font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        TextField("上", value: $model.config.nativeTop, format: .number)
+                        TextField("右", value: $model.config.nativeRight, format: .number)
+                        TextField("下", value: $model.config.nativeBottom, format: .number)
+                        TextField("左", value: $model.config.nativeLeft, format: .number)
+                    }
+                    NativePermissionControls()
+                    Text("窗口可被遮挡，请勿最小化。需手动打开游戏；此方式不能强制重启 Android 游戏。后台输入未通过测试时不会启动自动任务。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Picker("日志级别", selection: $model.config.level) {
                     Text("信息").tag("INFO"); Text("调试").tag("DEBUG")
                 }
@@ -174,7 +206,7 @@ struct PreferencesView: View {
                 Text(model.dataDirectory.path).font(.caption).textSelection(.enabled)
                 Button("打开日志文件夹", action: model.revealLogs)
             }
-        }.formStyle(.grouped).frame(width: 540, height: 350)
+        }.formStyle(.grouped).frame(width: 640, height: 540)
     }
 }
 
@@ -209,5 +241,21 @@ struct OpenWindowButton: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {
         Button("显示主窗口") { openWindow(id: "main"); NSApplication.shared.activate(ignoringOtherApps: true) }
+    }
+}
+
+struct NativePermissionControls: View {
+    @State private var refreshed = false
+    var body: some View {
+        HStack {
+            Button(MacOSControlPermissions.accessibility ? "辅助功能已授权" : "授权辅助功能") {
+                MacOSControlPermissions.requestAccessibility(); refreshed.toggle()
+            }
+            Button(MacOSControlPermissions.screenCapture ? "屏幕录制已授权" : "授权屏幕录制") {
+                MacOSControlPermissions.requestScreenCapture(); refreshed.toggle()
+            }
+        }.buttonStyle(.plain).modifier(ForgedControlSurface())
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refreshed.toggle() }
+            .accessibilityValue(refreshed ? "已刷新" : "权限状态")
     }
 }

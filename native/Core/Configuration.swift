@@ -1,6 +1,10 @@
 import Foundation
 
 public struct EngineConfig: Codable, Equatable, Sendable {
+    public var controlMethod = "adb"
+    public var nativeBundleID = "com.now.gg.BlueStacks"
+    public var nativeWindowTitle = ""
+    public var nativeTop = 32.0, nativeRight = 32.0, nativeBottom = 0.0, nativeLeft = 0.0
     public var mode = "halloween"
     public var port = 5555
     public var level = "INFO"
@@ -10,10 +14,17 @@ public struct EngineConfig: Codable, Equatable, Sendable {
     public var adbPath = "/Applications/BlueStacks.app/Contents/MacOS/hd-adb"
     public var serial = ""
     public init() {}
-    enum CodingKeys: String, CodingKey { case mode, port, level, scheduled, start, end, adbPath, serial }
+    enum CodingKeys: String, CodingKey { case controlMethod, nativeBundleID, nativeWindowTitle, nativeTop, nativeRight, nativeBottom, nativeLeft, mode, port, level, scheduled, start, end, adbPath, serial }
     public init(from decoder: Decoder) throws {
         self.init()
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        controlMethod = try c.decodeIfPresent(String.self, forKey: .controlMethod) ?? controlMethod
+        nativeBundleID = try c.decodeIfPresent(String.self, forKey: .nativeBundleID) ?? nativeBundleID
+        nativeWindowTitle = try c.decodeIfPresent(String.self, forKey: .nativeWindowTitle) ?? nativeWindowTitle
+        nativeTop = try c.decodeIfPresent(Double.self, forKey: .nativeTop) ?? nativeTop
+        nativeRight = try c.decodeIfPresent(Double.self, forKey: .nativeRight) ?? nativeRight
+        nativeBottom = try c.decodeIfPresent(Double.self, forKey: .nativeBottom) ?? nativeBottom
+        nativeLeft = try c.decodeIfPresent(Double.self, forKey: .nativeLeft) ?? nativeLeft
         mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? mode
         port = try c.decodeIfPresent(Int.self, forKey: .port) ?? port
         level = try c.decodeIfPresent(String.self, forKey: .level) ?? level
@@ -25,7 +36,14 @@ public struct EngineConfig: Codable, Equatable, Sendable {
     }
     public func validate() throws {
         guard ["", "pve", "pvp", "halloween", "winter", "arthas"].contains(mode) else { throw EngineError.message("无效游戏模式") }
-        guard (1...65535).contains(port) else { throw EngineError.message("ADB 端口必须在 1–65535 之间") }
+        guard ["adb", "macos"].contains(controlMethod) else { throw EngineError.message("无效控制方式") }
+        if controlMethod == "macos" {
+            guard !nativeBundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  [nativeTop, nativeRight, nativeBottom, nativeLeft].allSatisfy({ $0.isFinite && (0...500).contains($0) }) else {
+                throw EngineError.message("目标应用或窗口裁剪配置无效")
+            }
+        }
+        guard controlMethod != "adb" || (1...65535).contains(port) else { throw EngineError.message("ADB 端口必须在 1–65535 之间") }
         guard ["INFO", "DEBUG"].contains(level) else { throw EngineError.message("无效日志级别") }
         guard Self.minutes(start) != nil, Self.minutes(end) != nil else { throw EngineError.message("定时时间必须使用 HH:mm 格式") }
     }
