@@ -1,6 +1,7 @@
 # cython: language_level=3
 import logging
 import os
+import shutil
 import sys
 import time
 from datetime import datetime, timedelta
@@ -18,18 +19,26 @@ except ImportError:
 if load_dotenv:
     load_dotenv()
 
-application_path = ""
 if getattr(sys, 'frozen', False):
-    application_path = os.path.dirname(sys.executable)
-elif __file__:
-    application_path = os.getcwd()
-conf_dir = os.path.join(application_path, "conf")
-conf_path = os.path.join(application_path, "conf/app.yaml")
+    application_path = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
+    if sys.platform == 'darwin':
+        user_data_path = os.path.expanduser('~/Library/Application Support/WarcraftRumbleBot')
+    else:
+        user_data_path = os.path.dirname(sys.executable)
+else:
+    application_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    user_data_path = application_path
+user_data_path = os.environ.get('RUMBLE_DATA_DIR', user_data_path)
+conf_dir = os.path.join(user_data_path, "conf")
+os.makedirs(conf_dir, exist_ok=True)
+conf_path = os.path.join(conf_dir, "app.yaml")
+if not os.path.exists(conf_path):
+    shutil.copyfile(os.path.join(application_path, "conf", "app.yaml"), conf_path)
 static_path = os.path.join(application_path, "static")
-log_dir = os.path.join(application_path, "log")
+log_dir = os.path.join(user_data_path, "log")
 if not os.path.exists(log_dir):
     os.makedirs(log_dir)
-cache_dir = os.path.join(application_path, "cache")
+cache_dir = os.path.join(user_data_path, "cache")
 if not os.path.exists(cache_dir):
     os.mkdir(cache_dir)
 
@@ -44,9 +53,8 @@ handler = handlers.TimedRotatingFileHandler(
 formatter = logging.Formatter('%(asctime)s %(levelname)-8s %(message)s')
 handler.setFormatter(formatter)
 log.addHandler(handler)
-open(public_key, 'w').close()
-open(private_key, 'w').close()
-keygen(private_key)
+if not os.path.exists(private_key) or not os.path.exists(public_key):
+    keygen(private_key)
 try:
     data = yaml.load(open(conf_path, encoding="utf-8"), Loader=yaml.FullLoader)
 except Exception as e:

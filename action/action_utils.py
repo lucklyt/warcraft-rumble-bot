@@ -35,14 +35,14 @@ def find_pic_touch(source: Image.Image, target: Image.Image, accuracy: float = c
     ctx.adaptor.touch(pos)
     return True
 
-def find_text_touch(source: Image.Image, target: str, index: int = 0, rand: bool = True, y_min: Optional[int] = None, y_max: Optional[int] = None) -> bool:
+def find_text_touch(source: Image.Image, target: str, index: int = 0, rand: bool = True, y_min: Optional[int] = None, y_max: Optional[int] = None, exact: bool = False) -> bool:
     result = cv_utils.ocr_with_cache(source)
     if rand:
         random.shuffle(result)
     else:
         result.sort(key=lambda r: r.get("position")[0][0])
     log.debug("find_text_touch result: {}".format(result))
-    rs = [r for r in result if target in r.get("text", "") and (not y_min or y_min <= r.get("position")[0][1]) and
+    rs = [r for r in result if (target == r.get("text", "").strip() if exact else target in r.get("text", "")) and (not y_min or y_min <= r.get("position")[0][1]) and
           (not y_max or r.get("position")[2][1] <= y_max)]
     if len(rs) == 0:
         log.debug("find_text_touch: no result for target {}".format(target))

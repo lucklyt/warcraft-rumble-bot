@@ -240,13 +240,22 @@ def slide_halloween_task():
     cv_utils.delay(0.8)
 
 def click_halloween_task_coop_normal(source: Image.Image):
-    if action_utils.find_text_touch(source, "普通难度合作"):
+    if action_utils.find_text_touch(source, "普通难度合作", rand=False, exact=True):
         log.info("选择万圣节普通难度合作任务")
         cv_utils.delay(1.5)
         return True
     return False
 
 def click_halloween_start(source: Image.Image):
+    # 关卡名在普通和英雄难度相同，必须检查难度后才能开始。
+    if cv_utils.find_text_either(source, "英雄难度合作"):
+        log.warning("万圣节当前为英雄难度，返回重新选择普通难度合作")
+        if action_utils.find_text_touch(source, "返回"):
+            cv_utils.delay(1.5)
+            return True
+        return False
+    if not game_state.has_halloween_coop_normal(source):
+        return False
     if action_utils.find_pic_either_touch(source, *game_state.img_arclight_start):
         log.info("点击万圣节任务开始按钮")
         cv_utils.delay(1.5)

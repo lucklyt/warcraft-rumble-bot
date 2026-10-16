@@ -69,6 +69,48 @@ pip install -r requirements.win.txt
 
 #### MacOS
 
+原生应用的界面与自动化引擎均为 Swift，不需要 Python、NiceGUI、WebView、ONNX 或 PyInstaller。
+
+```shell
+./scripts/build_native_macos.sh
+open dist/RumbleNative.app
+```
+
+需要 macOS 14+、Swift 工具链，以及运行中的 Android 模拟器和 ADB。
+默认使用 BlueStacks 自带的 `/Applications/BlueStacks.app/Contents/MacOS/hd-adb`；
+其他模拟器可在应用“设置…”（⌘,）中选择 Android platform-tools 的 `adb`。
+只有一个在线设备时自动选择；多个设备时必须填写序列号。
+配置、日志和诊断截图保存在 `~/Library/Application Support/WarcraftRumbleBot/`。
+首次启动可读取旧 YAML 的游戏模式、端口和定时时间；之后独立保存为 `native-config.json`。
+
+⌘R 启动，⌘. 停止；开始任务时自动保存配置。关闭主窗口后可通过菜单栏图标管理任务。
+输入与截图通过设备内部的 ADB 完成，不移动 Mac 鼠标或切换 Mac 窗口焦点。
+应用不内嵌 ADB；使用 ad-hoc 签名，未做 Developer ID 公证。
+
+识别方案、样本对照、已验证功能与限制见 [原生迁移评估](native/MIGRATION.md)。
+
+```shell
+# 原生应用与 XCTest 使用完整 Xcode 工具链
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --package-path native
+# 复现能量与卡牌识别对照；结果逐行输出 JSON，不操作设备
+native/.build/release/RumbleDiagnostics audit-tray static native/Evaluation/Frames/*.png
+```
+
+### macOS 安装包
+
+```shell
+./scripts/build_installer_macos.sh
+open dist/魔兽大作战小助手.dmg
+```
+
+生成与应用一致的石板、黄铜边框安装盘，将“魔兽大作战小助手”拖到 Applications 即可安装。
+脚本使用 Swift 绘制安装背景、`dmgbuild 1.6.5` 写入 Finder 布局，最后校验镜像。
+首次构建安装盘需要 Python 3 和网络，在忽略的 `build/dmg-tools` 内创建独立构建环境；
+这些打包依赖不会进入 `.app` 或安装包，应用运行不需要 Python。
+本地应用使用 ad-hoc 签名，未做 Developer ID 公证。
+
+以下为旧版 NiceGUI 构建方式：
+
 在项目根目录下运行以下命令编译构建:
 ```shell
 brew install powershell/tap/powershell

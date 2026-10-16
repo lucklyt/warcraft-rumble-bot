@@ -211,7 +211,10 @@ def has_halloween_coop_normal(source: Image.Image):
 
 
 def has_halloween_task_start(source: Image.Image):
-    return cv_utils.find_text_either(source, "万圣节坚守", "夜色镇")
+    # 列表中也有相同关卡名和英雄难度文字，不能当成任务详情。
+    return (cv_utils.find_text_either(source, "万圣节坚守", "夜色镇")
+            and cv_utils.find_text_either(source, "开始")
+            and not has_halloween_dialog(source))
 
 
 # Arclight related checks
