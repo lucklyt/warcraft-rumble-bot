@@ -69,6 +69,57 @@ pip install -r requirements.win.txt
 
 #### MacOS
 
+原生应用的界面与自动化引擎均为 Swift，不需要 Python、NiceGUI、WebView、ONNX 或 PyInstaller。
+
+```shell
+./scripts/build_native_macos.sh
+open dist/RumbleNative.app
+```
+
+需要 macOS 14+、Swift 工具链，以及运行中的 Android 模拟器。运行页可选择 ADB 或 macOS 后台（实验）。
+默认使用 BlueStacks 自带的 `/Applications/BlueStacks.app/Contents/MacOS/hd-adb`；
+其他模拟器可在应用“设置…”（⌘,）中选择 Android platform-tools 的 `adb`。
+只有一个在线设备时自动选择；多个设备时必须填写序列号。
+配置、日志和诊断截图保存在 `~/Library/Application Support/WarcraftRumbleBot/`。
+首次启动可读取旧 YAML 的游戏模式、端口和定时时间；之后独立保存为 `native-config.json`。
+切换模式后会按当前页面归属逐层返回地图，再进入目标入口；匹配、战斗和结算优先完成。
+登录和账号选择页面会等待用户处理，不自动选择游客账号。
+
+⌘R 启动，⌘. 停止；开始任务时自动保存配置。关闭主窗口后可通过菜单栏图标管理任务。
+ADB 方式在设备内部截图和输入。macOS 后台方式通过 ScreenCaptureKit 截取指定窗口，
+通过 Accessibility 检查窗口、CGEventPostToPid 发送目标进程事件，不使用 ADB。
+原生方式需要辅助功能和屏幕录制权限，先手动打开游戏地图或竞技菜单；窗口可被遮挡，不能最小化。
+原生方式启动时只测试地图/竞技菜单切换，通过后才开始任务；不支持强制重启 Android 游戏。
+**BlueStacks Air 5.21.790.7505 实测：窗口截图正常，后台点击未响应，兼容性测试失败。当前建议使用 ADB。**
+失败不会切换成全局鼠标输入或自动退回 ADB。两种方式共用识别、页面导航与严格轮换部署。
+应用不内嵌 ADB；使用 ad-hoc 签名，未做 Developer ID 公证。
+
+识别方案、样本对照、已验证功能与限制见 [原生迁移评估](native/MIGRATION.md)。
+
+```shell
+# 原生应用与 XCTest 使用完整 Xcode 工具链
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --package-path native
+# 复现能量与卡牌识别对照；结果逐行输出 JSON，不操作设备
+native/.build/release/RumbleDiagnostics audit-tray static native/Evaluation/Frames/*.png
+```
+
+### macOS 安装包
+
+```shell
+./scripts/build_installer_macos.sh
+open dist/魔兽大作战小助手.dmg
+```
+
+生成与应用一致的石板、黄铜边框安装盘，将“魔兽大作战小助手”拖到 Applications 即可安装。
+应用使用深蓝满幅图标，避免系统添加白色底板；Applications 使用配套的黄铜文件夹图标。
+安装盘中使用本地 Finder 替身指向 `/Applications`，只定制替身图标，不修改系统文件夹。
+脚本使用 Swift 绘制安装背景、`dmgbuild 1.6.5` 写入 Finder 布局，最后校验镜像。
+首次构建安装盘需要 Python 3 和网络，在忽略的 `build/dmg-tools` 内创建独立构建环境；
+这些打包依赖不会进入 `.app` 或安装包，应用运行不需要 Python。
+本地应用使用 ad-hoc 签名，未做 Developer ID 公证。
+
+以下为旧版 NiceGUI 构建方式：
+
 在项目根目录下运行以下命令编译构建:
 ```shell
 brew install powershell/tap/powershell

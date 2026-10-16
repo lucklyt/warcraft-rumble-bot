@@ -1,12 +1,14 @@
 # cython: language_level=3
 import logging
 import os
+import shutil
 import sys
 import time
 from datetime import datetime, timedelta
 from logging import handlers
-from adb_shell.auth.keygen import keygen
+
 import yaml
+from adb_shell.auth.keygen import keygen
 
 # 加载 .env 文件中的环境变量（如果安装了 python-dotenv）
 try:
@@ -17,19 +19,26 @@ except ImportError:
 if load_dotenv:
     load_dotenv()
 
-application_path = ""
 if getattr(sys, 'frozen', False):
-    application_path = os.path.dirname(sys.executable)
-elif __file__:
-    application_path = os.getcwd()
-conf_dir = os.path.join(application_path, "conf")
-conf_path = os.path.join(application_path, "conf/app.yaml")
+    application_path = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
+    if sys.platform == 'darwin':
+        user_data_path = os.path.expanduser('~/Library/Application Support/WarcraftRumbleBot')
+    else:
+        user_data_path = os.path.dirname(sys.executable)
+else:
+    application_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    user_data_path = application_path
+user_data_path = os.environ.get('RUMBLE_DATA_DIR', user_data_path)
+conf_dir = os.path.join(user_data_path, "conf")
+os.makedirs(conf_dir, exist_ok=True)
+conf_path = os.path.join(conf_dir, "app.yaml")
+if not os.path.exists(conf_path):
+    shutil.copyfile(os.path.join(application_path, "conf", "app.yaml"), conf_path)
 static_path = os.path.join(application_path, "static")
-minis_path = os.path.join(static_path, "minis")
-log_dir = os.path.join(application_path, "log")
+log_dir = os.path.join(user_data_path, "log")
 if not os.path.exists(log_dir):
     os.makedirs(log_dir)
-cache_dir = os.path.join(application_path, "cache")
+cache_dir = os.path.join(user_data_path, "cache")
 if not os.path.exists(cache_dir):
     os.mkdir(cache_dir)
 
@@ -44,16 +53,14 @@ handler = handlers.TimedRotatingFileHandler(
 formatter = logging.Formatter('%(asctime)s %(levelname)-8s %(message)s')
 handler.setFormatter(formatter)
 log.addHandler(handler)
-open(public_key, 'w').close()
-open(private_key, 'w').close()
-keygen(private_key)
+if not os.path.exists(private_key) or not os.path.exists(public_key):
+    keygen(private_key)
 try:
     data = yaml.load(open(conf_path, encoding="utf-8"), Loader=yaml.FullLoader)
 except Exception as e:
     log.error("解析配置文件失败，请检查配置格式是否正确，错误信息：%s", e)
     input("按回车退出")
     sys.exit(0)
-pvp_data = data.get("pvp", {})
 pve_data = data.get("pve", {})
 
 
@@ -71,48 +78,14 @@ def set_game_mode(mode):
     log.debug("set game mode %s", mode)
 
 
-def get_line_up():
-    return data.get("line_up", [])
-
-
-def get_anonymous_team():
-    return data.get("anonymous_team", False)
-
-
-def set_anonymous_team(value):
-    data["anonymous_team"] = value
-    save_file()
-    log.debug("set anonymous team %s", value)
-
-
-def get_kobold_skin():
-    return data.get("kobold", {}).get("skin", "无")
 
 
 def get_slide_duration():
     return data.get("emulator", {}).get("slide_duration", [500, 1000])
 
 
-def get_placement_pos(mode="pvp", battle_map="default"):
-    if mode != "pve" and battle_map == "default":
-        battle_map = pvp_data.get("map", "default")
-    if mode != "pve":
-        info = pvp_data
-    else:
-        info = pve_data
-    r = info.get(battle_map, {}).get("placement_targets", [])
-    if not r:
-        r = []
-    return r
-
-
 def get_pos_deviation():
     return data.get("emulator", {}).get("pos_deviation", 10)
-
-
-def get_auto_delete_cache():
-    return data.get("log", {}).get("auto_delete_cache", False)
-
 
 def get_log_level():
     return data.get("log", {}).get("level", "INFO")
@@ -125,17 +98,6 @@ def set_log_level(level):
     log.setLevel(logging.getLevelName(level))
 
 
-def get_map_init_op(mode="pvp", map="default"):
-    if mode != "pve" and map == "default":
-        map = pvp_data.get("map", "default")
-    if mode != "pve":
-        info = pvp_data
-    else:
-        info = pve_data
-    return info.get(map, {}).get("init_op", [])
-
-def get_placement_rounds():
-    return data.get("placement_rounds", [])
 
 
 def get_cv_threshold():
@@ -160,15 +122,6 @@ def get_capture_file_name():
     return data.get("log").get("capture_file_name", "screen")
 
 
-def get_capture_log_switch():
-    return data.get("log").get("save_capture", False)
-
-
-def save_capture_log_switch(value):
-    data["log"]["save_capture"] = value
-    save_file()
-
-
 def get_app_package():
     return data.get("adb", {}).get("app_package", "")
 
@@ -183,36 +136,6 @@ def set_adb_port(port):
     log.debug("set port %s", port)
 
 
-def set_line_up(line_up):
-    # Filter out any non-dictionary items to prevent errors
-    line_up = [unit for unit in line_up if isinstance(unit, dict)]
-    for unit in line_up:
-        if not unit.get('order', None):
-            unit.pop('order', None)
-    data["line_up"] = line_up
-    save_file()
-    log.debug("set line up %s", line_up)
-
-
-def get_supported_units():
-    m = dict()
-    for name in os.listdir(minis_path):
-        dir_path = os.path.join(minis_path, name)
-        if os.path.isdir(dir_path):
-            for talent in os.listdir(dir_path):
-                if not talent.endswith(".png"):
-                    continue
-                m[name] = m.get(name, []) + [talent[:-4]]
-    return m
-
-
-def get_bond():
-    return data.get("bond", [])
-
-
-def set_bond(bond):
-    data["bond"] = bond
-    save_file()
 
 
 def set_schedule_switch(value: bool):

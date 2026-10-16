@@ -1,0 +1,1241 @@
+{
+  "date": "2026-10-15",
+  "samples": 22,
+  "notes": "人工核对能量数值；20 张连续帧及额外 2 张零能量帧。底部裁剪，非完整游戏画面。不是随机独立抽样，未验证全部设备、字体或场景。卡牌费用未逐项人工标注，识别覆盖率不等于准确率。",
+  "expectedEnergy": [
+    3,
+    3,
+    3,
+    4,
+    3,
+    5,
+    7,
+    8,
+    3,
+    3,
+    3,
+    4,
+    5,
+    6,
+    6,
+    6,
+    6,
+    6,
+    5,
+    5,
+    0,
+    0
+  ],
+  "summary": {
+    "value": {
+      "correct": 22,
+      "unknown": 0,
+      "wrong": 0
+    },
+    "legacy": {
+      "correct": 22,
+      "unknown": 0,
+      "wrong": 0
+    },
+    "ocr": {
+      "correct": 2,
+      "unknown": 20,
+      "wrong": 0
+    },
+    "processedOCR": {
+      "correct": 0,
+      "unknown": 22,
+      "wrong": 0
+    },
+    "bar": {
+      "correct": 11,
+      "unknown": 0,
+      "wrong": 11
+    }
+  },
+  "medianGlyphMicroseconds": 199,
+  "medianComparisonMilliseconds": 46,
+  "records": [
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.007389162561576354,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.2156084656084656,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.20689655172413793,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.30423280423280424,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.017241379310344827,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.6415343915343915,
+          "slot": 2
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 6,
+          "costSource": "glyph",
+          "goldenBase": 0.029556650246305417,
+          "reason": "能量 3 < 费用 6",
+          "saturation": 0,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 4,
+        "candidate": 3,
+        "confidence": 0.9985074626865672,
+        "legacy": 3,
+        "margin": 0.15332202546302176,
+        "method": "white-glyph",
+        "value": 3
+      },
+      "file": "capture-000.png",
+      "glyphMicroseconds": 354,
+      "milliseconds": 116,
+      "expectedEnergy": 3,
+      "sha256": "3e7e08d4f1c0bc0631b232e1064c89aef4cd8a0966bd1daff34c4800b8a55ec1"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.26108374384236455,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.42857142857142855,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.20689655172413793,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.30423280423280424,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.017241379310344827,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.6415343915343915,
+          "slot": 2
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 6,
+          "costSource": "glyph",
+          "goldenBase": 0.029556650246305417,
+          "reason": "能量 3 < 费用 6",
+          "saturation": 0,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 3,
+        "candidate": 3,
+        "confidence": 0.9985074626865672,
+        "legacy": 3,
+        "margin": 0.15332202546302176,
+        "method": "white-glyph",
+        "value": 3
+      },
+      "file": "capture-001.png",
+      "glyphMicroseconds": 178,
+      "milliseconds": 39,
+      "expectedEnergy": 3,
+      "sha256": "c2217c6ddbc9858c9448f9c7cff8ca56476060c49cfb3c6dbb0d0d9b351a8c22"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.26108374384236455,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.42857142857142855,
+          "slot": 0
+        },
+        {
+          "availability": "empty",
+          "costSource": "unknown",
+          "goldenBase": 0,
+          "reason": "槽位为空或抽牌动画中",
+          "saturation": 0,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.017241379310344827,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.6415343915343915,
+          "slot": 2
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 6,
+          "costSource": "glyph",
+          "goldenBase": 0.029556650246305417,
+          "reason": "能量 3 < 费用 6",
+          "saturation": 0,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 4,
+        "candidate": 3,
+        "confidence": 0.9985074626865672,
+        "legacy": 3,
+        "margin": 0.15332202546302176,
+        "method": "white-glyph",
+        "value": 3
+      },
+      "file": "capture-002.png",
+      "glyphMicroseconds": 186,
+      "milliseconds": 123,
+      "expectedEnergy": 3,
+      "sha256": "5c7c1785a1a98944d67678f89afa18a47dd37a3bd5833465a4436c5803fe3633"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.26108374384236455,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.42857142857142855,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.05665024630541872,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33201058201058203,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.017241379310344827,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.6415343915343915,
+          "slot": 2
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 6,
+          "costSource": "glyph",
+          "goldenBase": 0.029556650246305417,
+          "reason": "能量 4 < 费用 6",
+          "saturation": 0,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 4,
+        "candidate": 4,
+        "confidence": 0.9993678887484198,
+        "legacy": 4,
+        "margin": 0.24308648171324387,
+        "method": "white-glyph",
+        "ocr": 4,
+        "value": 4
+      },
+      "file": "capture-003.png",
+      "glyphMicroseconds": 238,
+      "milliseconds": 44,
+      "expectedEnergy": 4,
+      "sha256": "8afd8e4090745e8744bc74feaffd3f90efe676c734ef541e4f695f88678d062f"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.26108374384236455,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.42857142857142855,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.05665024630541872,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33201058201058203,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.2261904761904762,
+          "slot": 2
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 6,
+          "costSource": "glyph",
+          "goldenBase": 0.029556650246305417,
+          "reason": "能量 3 < 费用 6",
+          "saturation": 0,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 3,
+        "candidate": 3,
+        "confidence": 0.9985074626865672,
+        "legacy": 3,
+        "margin": 0.15332202546302176,
+        "method": "white-glyph",
+        "value": 3
+      },
+      "file": "capture-004.png",
+      "glyphMicroseconds": 212,
+      "milliseconds": 42,
+      "expectedEnergy": 3,
+      "sha256": "2f579bffaea015759651d08ff243a8307d1a4905b08c2403389e892fb9d512ec"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.26108374384236455,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.42857142857142855,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.05665024630541872,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33201058201058203,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.2261904761904762,
+          "slot": 2
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 6,
+          "costSource": "glyph",
+          "goldenBase": 0.029556650246305417,
+          "reason": "能量 5 < 费用 6",
+          "saturation": 0,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 6,
+        "candidate": 5,
+        "confidence": 0.999302649930265,
+        "legacy": 5,
+        "margin": 0.1625611145631849,
+        "method": "white-glyph",
+        "value": 5
+      },
+      "file": "capture-005.png",
+      "glyphMicroseconds": 197,
+      "milliseconds": 40,
+      "expectedEnergy": 5,
+      "sha256": "466f2b3450ae62b7d2e90725f4cf12c9b972b8ac4a6cba7abf0d6e034c5e89da"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.26108374384236455,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.42857142857142855,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.05665024630541872,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33201058201058203,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.2261904761904762,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 6,
+          "costSource": "glyph",
+          "goldenBase": 0.08866995073891626,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.705026455026455,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 7,
+        "candidate": 7,
+        "confidence": 0.9957044673539519,
+        "legacy": 7,
+        "margin": 0.2471308652238644,
+        "method": "white-glyph",
+        "value": 7
+      },
+      "file": "capture-006.png",
+      "glyphMicroseconds": 236,
+      "milliseconds": 47,
+      "expectedEnergy": 7,
+      "sha256": "e407a38f062c4090f2698641bdaee3272da38d54c914047ce88d5f3f4c5626f1"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.26108374384236455,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.42857142857142855,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.05665024630541872,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33201058201058203,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.2261904761904762,
+          "slot": 2
+        },
+        {
+          "availability": "empty",
+          "costSource": "unknown",
+          "goldenBase": 0,
+          "reason": "槽位为空或抽牌动画中",
+          "saturation": 0,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 8,
+        "candidate": 8,
+        "confidence": 1,
+        "legacy": 8,
+        "margin": 0.13868613138686137,
+        "method": "white-glyph",
+        "value": 8
+      },
+      "file": "capture-007.png",
+      "glyphMicroseconds": 227,
+      "milliseconds": 100,
+      "expectedEnergy": 8,
+      "sha256": "b1708f4eddeb1c418024511c4669be5d24131c92054bfaee73518924d28e810b"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.26108374384236455,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.42857142857142855,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.05665024630541872,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33201058201058203,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.2261904761904762,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5687830687830688,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 4,
+        "candidate": 3,
+        "confidence": 0.9985074626865672,
+        "legacy": 3,
+        "margin": 0.15332202546302176,
+        "method": "white-glyph",
+        "value": 3
+      },
+      "file": "capture-008.png",
+      "glyphMicroseconds": 186,
+      "milliseconds": 46,
+      "expectedEnergy": 3,
+      "sha256": "7fda8c95da7ff51ef9d726244fde58806764d099135b60c36db4596c562dc636"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "costSource": "unknown",
+          "goldenBase": 0,
+          "reason": "底座/模型着色确认可用，费用未读出",
+          "saturation": 0.37962962962962965,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.05665024630541872,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33201058201058203,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.2261904761904762,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5687830687830688,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 3,
+        "candidate": 3,
+        "confidence": 0.9985074626865672,
+        "legacy": 3,
+        "margin": 0.15332202546302176,
+        "method": "white-glyph",
+        "value": 3
+      },
+      "file": "capture-009.png",
+      "glyphMicroseconds": 191,
+      "milliseconds": 97,
+      "expectedEnergy": 3,
+      "sha256": "81be7d64e962feedc89456c6bd5fbac1918aff99c090bc6589d8c750cbba5156"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0049261083743842365,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5396825396825397,
+          "slot": 0
+        },
+        {
+          "availability": "uncertain",
+          "costSource": "unknown",
+          "goldenBase": 0,
+          "reason": "缺少能量或可用状态证据",
+          "saturation": 0.06746031746031746,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.2261904761904762,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5687830687830688,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 4,
+        "candidate": 3,
+        "confidence": 0.9985074626865672,
+        "legacy": 3,
+        "margin": 0.15332202546302176,
+        "method": "white-glyph",
+        "value": 3
+      },
+      "file": "capture-010.png",
+      "glyphMicroseconds": 186,
+      "milliseconds": 107,
+      "expectedEnergy": 3,
+      "sha256": "7eb80bf54f3aa4dd447e1f69eab64ae0d31daa18dbae555892196e370f6890d6"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0049261083743842365,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5396825396825397,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0024630541871921183,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.41534391534391535,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.2261904761904762,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5687830687830688,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 4,
+        "candidate": 4,
+        "confidence": 0.9993678887484198,
+        "legacy": 4,
+        "margin": 0.24308648171324387,
+        "method": "white-glyph",
+        "ocr": 4,
+        "value": 4
+      },
+      "file": "capture-011.png",
+      "glyphMicroseconds": 193,
+      "milliseconds": 44,
+      "expectedEnergy": 4,
+      "sha256": "caeece1731a3584f064c1f520a2be59e65e7038843ecb4c5773190aed5c8b226"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0049261083743842365,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5396825396825397,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0024630541871921183,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.41534391534391535,
+          "slot": 1
+        },
+        {
+          "availability": "empty",
+          "costSource": "unknown",
+          "goldenBase": 0,
+          "reason": "槽位为空或抽牌动画中",
+          "saturation": 0,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5687830687830688,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 5,
+        "candidate": 5,
+        "confidence": 0.999302649930265,
+        "legacy": 5,
+        "margin": 0.1625611145631849,
+        "method": "white-glyph",
+        "value": 5
+      },
+      "file": "capture-012.png",
+      "glyphMicroseconds": 199,
+      "milliseconds": 96,
+      "expectedEnergy": 5,
+      "sha256": "90886555d51457ad627a32fe69e25288e198d2ee8236b0acafad6a3d4f0d49fb"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0049261083743842365,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5396825396825397,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0024630541871921183,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.41534391534391535,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.15763546798029557,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33465608465608465,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5687830687830688,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 7,
+        "candidate": 6,
+        "confidence": 0.999032570138665,
+        "legacy": 6,
+        "margin": 0.13735744323511168,
+        "method": "white-glyph",
+        "value": 6
+      },
+      "file": "capture-013.png",
+      "glyphMicroseconds": 221,
+      "milliseconds": 46,
+      "expectedEnergy": 6,
+      "sha256": "46773018069986d964684f3b0fadf65f93084398afdd2999917c81dce45e13cb"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0049261083743842365,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.5396825396825397,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0024630541871921183,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.41534391534391535,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.15763546798029557,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33465608465608465,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.6111111111111112,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 7,
+        "candidate": 6,
+        "confidence": 0.999032570138665,
+        "legacy": 6,
+        "margin": 0.13735744323511168,
+        "method": "white-glyph",
+        "value": 6
+      },
+      "file": "capture-014.png",
+      "glyphMicroseconds": 213,
+      "milliseconds": 43,
+      "expectedEnergy": 6,
+      "sha256": "f170019b3c483a11558bc2413f51422e047737260e8ac97ba6eb191acc7fe179"
+    },
+    {
+      "cards": [
+        {
+          "availability": "empty",
+          "costSource": "unknown",
+          "goldenBase": 0,
+          "reason": "槽位为空或抽牌动画中",
+          "saturation": 0,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0024630541871921183,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.41534391534391535,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.15763546798029557,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33465608465608465,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.6111111111111112,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 6,
+        "candidate": 6,
+        "confidence": 0.999032570138665,
+        "legacy": 6,
+        "margin": 0.13735744323511168,
+        "method": "white-glyph",
+        "value": 6
+      },
+      "file": "capture-015.png",
+      "glyphMicroseconds": 237,
+      "milliseconds": 99,
+      "expectedEnergy": 6,
+      "sha256": "8590ec935a485a456178317890429801df3dded30d070fdf3e507d6703244679"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 4,
+          "costSource": "glyph",
+          "goldenBase": 0.07389162561576355,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.46164021164021163,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0024630541871921183,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.41534391534391535,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.15763546798029557,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33465608465608465,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.6111111111111112,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 7,
+        "candidate": 6,
+        "confidence": 0.999032570138665,
+        "legacy": 6,
+        "margin": 0.13735744323511168,
+        "method": "white-glyph",
+        "value": 6
+      },
+      "file": "capture-016.png",
+      "glyphMicroseconds": 219,
+      "milliseconds": 45,
+      "expectedEnergy": 6,
+      "sha256": "9460001ddf7597927486448a87700c7cfdd5329708ce28c8f99a2c5f62b7c1e6"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 4,
+          "costSource": "glyph",
+          "goldenBase": 0.07389162561576355,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.46164021164021163,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.007389162561576354,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.22883597883597884,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.15763546798029557,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.33465608465608465,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.6111111111111112,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 6,
+        "candidate": 6,
+        "confidence": 0.999032570138665,
+        "legacy": 6,
+        "margin": 0.13735744323511168,
+        "method": "white-glyph",
+        "value": 6
+      },
+      "file": "capture-017.png",
+      "glyphMicroseconds": 232,
+      "milliseconds": 46,
+      "expectedEnergy": 6,
+      "sha256": "947ba00cd5c0efeca305c35cbb9c1c806c9ac2cd344b0c3f0bb00433d715c87a"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 4,
+          "costSource": "glyph",
+          "goldenBase": 0.07389162561576355,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.46164021164021163,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.007389162561576354,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.22883597883597884,
+          "slot": 1
+        },
+        {
+          "availability": "empty",
+          "costSource": "unknown",
+          "goldenBase": 0,
+          "reason": "槽位为空或抽牌动画中",
+          "saturation": 0,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.6111111111111112,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 5,
+        "candidate": 5,
+        "confidence": 0.999302649930265,
+        "legacy": 5,
+        "margin": 0.1625611145631849,
+        "method": "white-glyph",
+        "value": 5
+      },
+      "file": "capture-018.png",
+      "glyphMicroseconds": 217,
+      "milliseconds": 123,
+      "expectedEnergy": 5,
+      "sha256": "e72c9d7de46fc808c27ef890f06d327aca034b0ab7ccce36118d9b5020a09054"
+    },
+    {
+      "cards": [
+        {
+          "availability": "ready",
+          "cost": 4,
+          "costSource": "glyph",
+          "goldenBase": 0.07389162561576355,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.46164021164021163,
+          "slot": 0
+        },
+        {
+          "availability": "ready",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.007389162561576354,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.22883597883597884,
+          "slot": 1
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.04433497536945813,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.3253968253968254,
+          "slot": 2
+        },
+        {
+          "availability": "ready",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量与卡牌着色一致",
+          "saturation": 0.6111111111111112,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 6,
+        "candidate": 5,
+        "confidence": 0.999302649930265,
+        "legacy": 5,
+        "margin": 0.1625611145631849,
+        "method": "white-glyph",
+        "value": 5
+      },
+      "file": "capture-019.png",
+      "glyphMicroseconds": 194,
+      "milliseconds": 46,
+      "expectedEnergy": 5,
+      "sha256": "86d49acea06cc7382a981cf870bc82f8d49208b68c55d0a8645701286897a921"
+    },
+    {
+      "cards": [
+        {
+          "availability": "empty",
+          "costSource": "unknown",
+          "goldenBase": 0,
+          "reason": "槽位为空或抽牌动画中",
+          "saturation": 0,
+          "slot": 0
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.007389162561576354,
+          "reason": "能量 0 < 费用 2",
+          "saturation": 0,
+          "slot": 1
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.017241379310344827,
+          "reason": "能量 0 < 费用 2",
+          "saturation": 0,
+          "slot": 2
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量 0 < 费用 1",
+          "saturation": 0,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 1,
+        "candidate": 0,
+        "confidence": 0.9994061757719715,
+        "legacy": 0,
+        "margin": 0.14076095461515126,
+        "method": "white-glyph",
+        "value": 0
+      },
+      "file": "zero-000.png",
+      "glyphMicroseconds": 184,
+      "milliseconds": 102,
+      "expectedEnergy": 0,
+      "sha256": "4c7a77f7da8981c12033375346aaa5c8b4916a6e2b674cf93bf1d3541935acbd"
+    },
+    {
+      "cards": [
+        {
+          "availability": "unaffordable",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0,
+          "reason": "能量 0 < 费用 1",
+          "saturation": 0,
+          "slot": 0
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 2,
+          "costSource": "glyph",
+          "goldenBase": 0.014778325123152709,
+          "reason": "能量 0 < 费用 2",
+          "saturation": 0,
+          "slot": 1
+        },
+        {
+          "availability": "unaffordable",
+          "cost": 1,
+          "costSource": "glyph",
+          "goldenBase": 0.0024630541871921183,
+          "reason": "能量 0 < 费用 1",
+          "saturation": 0,
+          "slot": 2
+        },
+        {
+          "availability": "empty",
+          "costSource": "unknown",
+          "goldenBase": 0,
+          "reason": "槽位为空或抽牌动画中",
+          "saturation": 0,
+          "slot": 3
+        }
+      ],
+      "energy": {
+        "bar": 1,
+        "candidate": 0,
+        "confidence": 0.9994061757719715,
+        "legacy": 0,
+        "margin": 0.14076095461515126,
+        "method": "white-glyph",
+        "value": 0
+      },
+      "file": "zero-001.png",
+      "glyphMicroseconds": 199,
+      "milliseconds": 115,
+      "expectedEnergy": 0,
+      "sha256": "192df2b28303d80db42bbee2091c5c95ed22bef96798981f4b3bab7b58337713"
+    }
+  ]
+}

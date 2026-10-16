@@ -23,4 +23,8 @@ screen.png
 .idea/*
 .env
 .env.local
+/WarcraftRumbleBot.spec
+/native/.build/
 
+
+.DS_Store
