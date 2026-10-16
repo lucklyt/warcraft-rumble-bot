@@ -104,6 +104,8 @@ open dist/魔兽大作战小助手.dmg
 ```
 
 生成与应用一致的石板、黄铜边框安装盘，将“魔兽大作战小助手”拖到 Applications 即可安装。
+应用使用深蓝满幅图标，避免系统添加白色底板；Applications 使用配套的黄铜文件夹图标。
+安装盘中使用本地 Finder 替身指向 `/Applications`，只定制替身图标，不修改系统文件夹。
 脚本使用 Swift 绘制安装背景、`dmgbuild 1.6.5` 写入 Finder 布局，最后校验镜像。
 首次构建安装盘需要 Python 3 和网络，在忽略的 `build/dmg-tools` 内创建独立构建环境；
 这些打包依赖不会进入 `.app` 或安装包，应用运行不需要 Python。

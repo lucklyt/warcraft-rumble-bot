@@ -2,8 +2,8 @@
 import os
 
 application = defines['application']
-files = [application]
-symlinks = {'Applications': '/Applications'}
+files = [application, defines['applications_alias']]
+symlinks = {}
 background = defines['background']
 icon = defines['icon']
 format = 'UDZO'

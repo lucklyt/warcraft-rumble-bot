@@ -10,10 +10,14 @@ if [[ ! -x build/dmg-tools/bin/dmgbuild ]]; then
 fi
 swift scripts/render_installer_background.swift "$ROOT" "$ROOT/build/installer/background.png"
 APP="$ROOT/build/installer/魔兽大作战小助手.app"
+# Stage a fresh copy; custom Finder metadata must never contaminate signed apps.
+if [[ -d "$APP" ]]; then rm -rf "$APP"; fi
 ditto "$ROOT/dist/RumbleNative.app" "$APP"
+swift scripts/style_installer_icons.swift "$ROOT/build/installer/Applications" "$ROOT/native/Assets/ApplicationsIcon.png"
 DMG="$ROOT/dist/魔兽大作战小助手.dmg"
 build/dmg-tools/bin/dmgbuild -s scripts/dmg_settings.py \
     -D "application=$APP" \
+    -D "applications_alias=$ROOT/build/installer/Applications" \
     -D "background=$ROOT/build/installer/background.png" \
     -D "icon=$ROOT/native/Assets/AppIcon.icns" \
     '魔兽大作战小助手' "$DMG"
