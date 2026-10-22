@@ -1,0 +1,35 @@
+{
+  "retrieved": "2026-10-17",
+  "units": [
+    {
+      "name": "Sneed",
+      "type": "Leader",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Melee",
+        "AoE",
+        "Tank",
+        "Armored",
+        "Siege Damage"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/sneed",
+      "coverage": "complete"
+    },
+    {
+      "name": "Sylvanas Windrunner",
+      "type": "Leader",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "Ranged",
+        "One-Target",
+        "Haunt"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/sylvanas-windrunner",
+      "coverage": "complete"
+    }
+  ]
+}

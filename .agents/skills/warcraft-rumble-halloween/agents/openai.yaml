@@ -1,0 +1,4 @@
+interface:
+  display_name: "魔兽大作战 · 万圣节"
+  short_description: "区分万圣节每日挑战和普通合作刷局，调用小助手核验结算与停止条件"
+  default_prompt: "使用 $warcraft-rumble-halloween 按要求执行万圣节活动并核验后停止。"

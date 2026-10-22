@@ -1,0 +1,367 @@
+{
+  "retrieved": "2026-10-17",
+  "units": [
+    {
+      "name": "Ancient of War",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Armored",
+        "Tank",
+        "Surge"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/ancient-of-war",
+      "coverage": "complete"
+    },
+    {
+      "name": "Arthas Menethil",
+      "type": "Leader",
+      "factions": [
+        "Alliance",
+        "Undead"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Frost",
+        "Armored",
+        "Remorseless Winter",
+        "Army of the Dead"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/arthas-menethil",
+      "coverage": "complete"
+    },
+    {
+      "name": "Bog Beast",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Tank",
+        "Resistant"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/bog-beast",
+      "coverage": "complete"
+    },
+    {
+      "name": "Cenarius",
+      "type": "Leader",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Ranged",
+        "One-Target",
+        "Elemental",
+        "Tranquility",
+        "Brambles",
+        "Resistant",
+        "Healer"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/cenarius",
+      "coverage": "complete"
+    },
+    {
+      "name": "Dire Batlings",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "Flying",
+        "Squad",
+        "Cycle",
+        "Fast",
+        "Detect"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/dire-batlings",
+      "coverage": "complete"
+    },
+    {
+      "name": "Druid of the Claw",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Ranged",
+        "One-Target",
+        "Elemental",
+        "Armored",
+        "Shapeshift"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/druid-of-the-claw",
+      "coverage": "complete"
+    },
+    {
+      "name": "Dryad",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Ranged",
+        "One-Target",
+        "Fast",
+        "Poisonous",
+        "Attack Root"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/dryad",
+      "coverage": "complete"
+    },
+    {
+      "name": "Earth and Moon",
+      "type": "Spell",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Spell",
+        "AoE",
+        "Elemental",
+        "Poisonous",
+        "Earth and Moon"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/earth-and-moon",
+      "coverage": "complete"
+    },
+    {
+      "name": "Eclipse",
+      "type": "Spell",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Spell",
+        "AoE",
+        "Elemental",
+        "Eclipse"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/eclipse",
+      "coverage": "complete"
+    },
+    {
+      "name": "Headless Horseman",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "Melee",
+        "AoE",
+        "Fast",
+        "Poisonous",
+        "Elemental",
+        "Bombard"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/headless-horseman",
+      "coverage": "complete"
+    },
+    {
+      "name": "Kobold Miner",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Miner"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/kobold-miner",
+      "coverage": "complete"
+    },
+    {
+      "name": "Malfurion",
+      "type": "Leader",
+      "factions": [
+        "Cenarion",
+        "Alliance"
+      ],
+      "traits": [
+        "Ranged",
+        "One-Target",
+        "Multi-Family",
+        "Elemental",
+        "Healer",
+        "Seeds of Protection"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/malfurion",
+      "coverage": "complete"
+    },
+    {
+      "name": "Moonkin",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Ranged",
+        "AoE",
+        "Elemental"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/moonkin",
+      "coverage": "complete"
+    },
+    {
+      "name": "Onu",
+      "type": "Leader",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Tank",
+        "Vulnerable",
+        "Safe Arbor"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/onu",
+      "coverage": "complete"
+    },
+    {
+      "name": "Orgrim Doomhammer",
+      "type": "Leader",
+      "factions": [
+        "Horde",
+        "Blackrock"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Tank",
+        "Mak'gora"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/orgrim-doomhammer",
+      "coverage": "complete"
+    },
+    {
+      "name": "Priestess",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Ranged",
+        "One-Target",
+        "Healer",
+        "Elemental",
+        "Cycle"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/priestess",
+      "coverage": "complete"
+    },
+    {
+      "name": "Ragnaros",
+      "type": "Leader",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "Melee",
+        "AoE",
+        "Elemental",
+        "Resistant",
+        "Tank",
+        "Braze",
+        "Blast Wave"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/ragnaros",
+      "coverage": "complete"
+    },
+    {
+      "name": "Swole Troll",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Siege Specialist",
+        "Tank",
+        "Siege Damage",
+        "Unstoppable"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/swole-troll",
+      "coverage": "complete"
+    },
+    {
+      "name": "Thrall",
+      "type": "Leader",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Ranged",
+        "One-Target",
+        "Detect",
+        "Tank",
+        "Elemental"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/thrall",
+      "coverage": "complete"
+    },
+    {
+      "name": "Treant",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Melee",
+        "Squad",
+        "Surge",
+        "Armored",
+        "Vulnerable"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/treant",
+      "coverage": "complete"
+    },
+    {
+      "name": "Ysera",
+      "type": "Leader",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Spell",
+        "Melee",
+        "Ranged",
+        "Flying",
+        "AoE",
+        "Elemental",
+        "Cycle",
+        "Poisonous",
+        "Hatching",
+        "Emerald Dream"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/ysera",
+      "coverage": "complete"
+    },
+    {
+      "name": "Anub'arak",
+      "type": "Leader",
+      "factions": [
+        "Undead",
+        "Beast"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Tank",
+        "Armored",
+        "Charge"
+      ],
+      "source": "https://www.noff.gg/warcraft-rumble/mini/anub-arak",
+      "coverage": "complete"
+    }
+  ]
+}

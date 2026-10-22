@@ -1,0 +1,4 @@
+interface:
+  display_name: "魔兽大作战 · 弧光任务"
+  short_description: "看图识别地图青色边界光带及发光圆盘短柱，定位弧光关卡并交给小助手执行"
+  default_prompt: "使用 $warcraft-rumble-arclight 完成当前可用的弧光任务，核验各区域进度后停止助手。"

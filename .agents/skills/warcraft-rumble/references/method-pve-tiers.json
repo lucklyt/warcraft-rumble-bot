@@ -1,0 +1,566 @@
+{
+  "source": "https://www.method.gg/warcraft-rumble/tier-list/pve",
+  "retrieved": "2026-10-17",
+  "page_updated": "2025-05-22",
+  "tier_order": [
+    "S",
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "units": [
+    {
+      "name": "Banshee",
+      "tier": "S",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/banshee"
+    },
+    {
+      "name": "Chimaera",
+      "tier": "S",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/chimaera"
+    },
+    {
+      "name": "Defias Bandits",
+      "tier": "S",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/defias-bandits"
+    },
+    {
+      "name": "Execute",
+      "tier": "S",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/execute"
+    },
+    {
+      "name": "Harpies",
+      "tier": "S",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/harpies"
+    },
+    {
+      "name": "Priestess",
+      "tier": "S",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/priestess"
+    },
+    {
+      "name": "Quilboar",
+      "tier": "S",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/quilboar"
+    },
+    {
+      "name": "Whelp Eggs",
+      "tier": "S",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/whelp-eggs"
+    },
+    {
+      "name": "Witch Doctor",
+      "tier": "S",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/witch-doctor"
+    },
+    {
+      "name": "Ancient of War",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/ancient-of-war"
+    },
+    {
+      "name": "Bat Rider",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/bat-rider"
+    },
+    {
+      "name": "Blizzard",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/blizzard"
+    },
+    {
+      "name": "Cheat Death",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/cheat-death"
+    },
+    {
+      "name": "Dark Iron Miner",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/dark-iron-miner"
+    },
+    {
+      "name": "Darkspear Troll",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/darkspear-troll"
+    },
+    {
+      "name": "Deep Breath",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/deep-breath"
+    },
+    {
+      "name": "Dire Batlings",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/dire-batlings"
+    },
+    {
+      "name": "Druid of the Claw",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/druid-of-the-claw"
+    },
+    {
+      "name": "Eclipse",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/eclipse"
+    },
+    {
+      "name": "Fire Elemental",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/fire-elemental"
+    },
+    {
+      "name": "Frostwolf Shaman",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/frostwolf-shaman"
+    },
+    {
+      "name": "Gargoyle",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/gargoyle"
+    },
+    {
+      "name": "Ghoul",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/ghoul"
+    },
+    {
+      "name": "Gryphon Rider",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/gryphon-rider"
+    },
+    {
+      "name": "Harvest Golem",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/harvest-golem"
+    },
+    {
+      "name": "Huntress",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/huntress"
+    },
+    {
+      "name": "Meat Wagon",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/meat-wagon"
+    },
+    {
+      "name": "Murloc Tidehunters",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/murloc-tidehunters"
+    },
+    {
+      "name": "Plague Farmer",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/plague-farmer"
+    },
+    {
+      "name": "Polymorph",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/polymorph"
+    },
+    {
+      "name": "Prowler",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/prowler"
+    },
+    {
+      "name": "S.A.F.E. Pilot",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/s-a-f-e-pilot"
+    },
+    {
+      "name": "Skeletons",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/skeletons"
+    },
+    {
+      "name": "Spiderlings",
+      "tier": "A",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/spiderlings"
+    },
+    {
+      "name": "Abomination",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/abomination"
+    },
+    {
+      "name": "Angry Chickens",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/angry-chickens"
+    },
+    {
+      "name": "Arcane Blast",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/arcane-blast"
+    },
+    {
+      "name": "Bog Beast",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/bog-beast"
+    },
+    {
+      "name": "Chain Lightning",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/chain-lightning"
+    },
+    {
+      "name": "Core Hounds",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/core-hounds"
+    },
+    {
+      "name": "Drake",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/drake"
+    },
+    {
+      "name": "Dryad",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/dryad"
+    },
+    {
+      "name": "Earth Elemental",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/earth-elemental"
+    },
+    {
+      "name": "Faerie Dragon",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/faerie-dragon"
+    },
+    {
+      "name": "Flamewaker",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/flamewaker"
+    },
+    {
+      "name": "Footmen",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/footmen"
+    },
+    {
+      "name": "Gnoll Brute",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/gnoll-brute"
+    },
+    {
+      "name": "Goblin Sapper",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/goblin-sapper"
+    },
+    {
+      "name": "Holy Nova",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/holy-nova"
+    },
+    {
+      "name": "Living Bomb",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/living-bomb"
+    },
+    {
+      "name": "Molten Giant",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/molten-giant"
+    },
+    {
+      "name": "Mountaineer",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/mountaineer"
+    },
+    {
+      "name": "Necromancer",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/necromancer"
+    },
+    {
+      "name": "Pyromancer",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/pyromancer"
+    },
+    {
+      "name": "Skeleton Party",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/skeleton-party"
+    },
+    {
+      "name": "Smoke Bomb",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/smoke-bomb"
+    },
+    {
+      "name": "Stonehoof Tauren",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/stonehoof-tauren"
+    },
+    {
+      "name": "Swole Troll",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/swole-troll"
+    },
+    {
+      "name": "Vultures",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/vultures"
+    },
+    {
+      "name": "Warsong Grunts",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/warsong-grunts"
+    },
+    {
+      "name": "Worgen",
+      "tier": "B",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/worgen"
+    },
+    {
+      "name": "Firehammer",
+      "tier": "C",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/firehammer"
+    },
+    {
+      "name": "Headless Horseman",
+      "tier": "C",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/headless-horseman"
+    },
+    {
+      "name": "Moonkin",
+      "tier": "C",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/moonkin"
+    },
+    {
+      "name": "Raptors",
+      "tier": "C",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/raptors"
+    },
+    {
+      "name": "Warsong Raider",
+      "tier": "C",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/warsong-raider"
+    },
+    {
+      "name": "Earth and Moon",
+      "tier": "D",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/earth-and-moon"
+    },
+    {
+      "name": "Ogre Mage",
+      "tier": "D",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/ogre-mage"
+    },
+    {
+      "name": "Treant",
+      "tier": "D",
+      "category": "Minis",
+      "url": "https://www.method.gg/warcraft-rumble/minis/treant"
+    },
+    {
+      "name": "Anub'arak",
+      "tier": "S",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/anub-arak"
+    },
+    {
+      "name": "Arthas",
+      "tier": "S",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/arthas"
+    },
+    {
+      "name": "General Drakkisath",
+      "tier": "S",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/general-drakkisath"
+    },
+    {
+      "name": "Jaina Proudmoore",
+      "tier": "S",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/jaina-proudmoore"
+    },
+    {
+      "name": "Malfurion",
+      "tier": "S",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/malfurion"
+    },
+    {
+      "name": "Orgrim Doomhammer",
+      "tier": "S",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/orgrim-doomhammer"
+    },
+    {
+      "name": "Sylvanas Windrunner",
+      "tier": "S",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/sylvanas-windrunner"
+    },
+    {
+      "name": "Baron Rivendare",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/baron-rivendare"
+    },
+    {
+      "name": "Cenarius",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/cenarius"
+    },
+    {
+      "name": "Charlga Razorflank",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/charlga-razorflank"
+    },
+    {
+      "name": "Emperor Thaurissan",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/emperor-thaurissan"
+    },
+    {
+      "name": "Grommash Hellscream",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/grommash-hellscream"
+    },
+    {
+      "name": "Maiev Shadowsong",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/maiev-shadowsong"
+    },
+    {
+      "name": "Ragnaros",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/ragnaros"
+    },
+    {
+      "name": "Rend Blackhand",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/rend-blackhand"
+    },
+    {
+      "name": "Sneed",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/sneed"
+    },
+    {
+      "name": "Tirion Fordring",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/tirion-fordring"
+    },
+    {
+      "name": "Ysera",
+      "tier": "A",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/ysera"
+    },
+    {
+      "name": "Cairne Bloodhoof",
+      "tier": "B",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/cairne-bloodhoof"
+    },
+    {
+      "name": "Hogger",
+      "tier": "B",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/hogger"
+    },
+    {
+      "name": "Old Murk-Eye",
+      "tier": "B",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/old-murk-eye"
+    },
+    {
+      "name": "Onu",
+      "tier": "B",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/onu"
+    },
+    {
+      "name": "Bloodmage Thalnos",
+      "tier": "C",
+      "category": "Leaders",
+      "url": "https://www.method.gg/warcraft-rumble/minis/bloodmage-thalnos"
+    }
+  ]
+}

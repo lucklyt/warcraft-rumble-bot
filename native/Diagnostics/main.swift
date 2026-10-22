@@ -11,6 +11,69 @@ import RumbleCore
             let args = Array(CommandLine.arguments.dropFirst())
             guard let command = args.first else { throw EngineError.message("用法：RumbleDiagnostics audit <static目录> <截图...> | capture <输出目录> [数量] | run <static目录> <数据目录> [秒数]") }
             switch command {
+            case "start-audit":
+                let templates = TemplateLibrary(root: URL(fileURLWithPath: args[1]))
+                for path in args.dropFirst(2) {
+                    let frame = try Frame(data: Data(contentsOf: URL(fileURLWithPath: path)))
+                    let text = try TextRecognizer().recognize(frame)
+                    let withoutClock = TextSnapshot(tokens: text.tokens.filter { !TextZone.header.contains($0.rect.midY,in: text.viewport) },viewport: text.viewport)
+                    let start = ProcessInfo.processInfo.systemUptime
+                    let result = BattleStartDetector().find(frame,text: withoutClock,templates: templates)
+                    print("\(path): clockRemoved=true match=\(String(describing: result)) ms=\((ProcessInfo.processInfo.systemUptime-start)*1000)")
+                }
+            case "enemy-audit":
+                for path in args.dropFirst() {
+                    let frame = try Frame(data: Data(contentsOf: URL(fileURLWithPath: path)))
+                    guard let hud = frame.combatHUD else { print("\(path): no HUD"); continue }
+                    let start = ProcessInfo.processInfo.systemUptime
+                    print("\(path): \(String(describing: EnemyTargetPlanner().target(frame,hud: hud))) ms=\((ProcessInfo.processInfo.systemUptime-start)*1000)")
+                }
+            case "overlay-audit":
+                let before = try Frame(data: Data(contentsOf: URL(fileURLWithPath: args[1])))
+                let held = try Frame(data: Data(contentsOf: URL(fileURLWithPath: args[2])))
+                guard let hud = before.combatHUD else { throw EngineError.message("未找到手牌") }
+                print("\(String(describing: DeploymentOverlay.detect(before: before,held: held,hud: hud)))")
+            case "overlay-probe":
+                guard args.count == 5, let slot = Int(args[4]), (1...4).contains(slot) else {
+                    throw EngineError.message("overlay-probe static目录 数据目录 输出目录 槽位1至4")
+                }
+                let config = try ConfigurationStore(directory: URL(fileURLWithPath: args[2])).load()
+                let device = ADBClient(config: config)
+                let folder = URL(fileURLWithPath: args[3])
+                try FileManager.default.createDirectory(at: folder,withIntermediateDirectories: true)
+                try await device.connect()
+                let before = try await device.capture()
+                guard let hud = before.combatHUD else { throw EngineError.message("当前没有战斗手牌") }
+                let energy = EnergyRecognizer(assets: URL(fileURLWithPath: args[1])).read(before)
+                let hand = try CardRecognizer(glyphs: EnergyRecognizer(assets: URL(fileURLWithPath: args[1]))).read(before,energy: energy.value)
+                guard hand.contains(where: { $0.slot == slot-1 && $0.availability == .ready }) else {
+                    throw EngineError.message("指定槽位尚不可部署")
+                }
+                let source = hud.slots[slot-1].center
+                let start = ProcessInfo.processInfo.systemUptime
+                try before.save(to: folder.appendingPathComponent("before.png"))
+                do {
+                    try await device.touch("DOWN",at: source)
+                    try await device.touch("MOVE",at: CGPoint(x: before.contentBounds.midX,y: before.contentBounds.minY+(hud.top-before.contentBounds.minY)*0.55))
+                    let held = try await device.capture()
+                    try held.save(to: folder.appendingPathComponent("held.png"))
+                    if let overlay = DeploymentOverlay.detect(before: before,held: held,hud: hud) {
+                        try await device.touch("MOVE",at: overlay.point)
+                        try await device.touch("UP",at: overlay.point)
+                        print("DEPLOY slot=\(slot) target=\(overlay.point) clearance=\(overlay.clearance) area=\(overlay.area) seconds=\(ProcessInfo.processInfo.systemUptime-start)")
+                    } else {
+                        try await device.touch("CANCEL",at: source)
+                        print("CANCEL slot=\(slot): no reliable placement overlay; card type unknown")
+                    }
+                } catch {
+                    try? await device.touch("CANCEL",at: source)
+                    throw error
+                }
+                try await device.capture().save(to: folder.appendingPathComponent("released.png"))
+            case "layout":
+                let f = try Frame(data: Data(contentsOf: URL(fileURLWithPath: args[1])))
+                print("viewport=\(f.contentBounds) candidates=\(HUDLocator().numeralCandidates(f))")
+                print("targets=\(PlacementPlanner().targets(f))")
             case "prepare-energy":
                 guard args.count == 3 else { throw EngineError.message("prepare-energy static目录 输出model.json") }
                 try EnergyRecognizer(assets: URL(fileURLWithPath: args[1])).export(to: URL(fileURLWithPath: args[2]))
@@ -21,7 +84,7 @@ import RumbleCore
                 let context = CGContext(data: nil,width: columns*170,height: rows*170,bitsPerComponent: 8,bytesPerRow: columns*170*4,space: CGColorSpaceCreateDeviceRGB(),bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
                 for (i,path) in files.enumerated() {
                     let frame = try Frame(data: Data(contentsOf: URL(fileURLWithPath: path)))
-                    if let image = frame.crop(CGRect(x: 230,y: 1830,width: 85,height: 85)) {
+                    if let image = frame.crop(frame.combatHUD?.energyBounds ?? frame.bounds) {
                         context.draw(image,in: CGRect(x: (i%columns)*170,y: (rows-1-i/columns)*170,width: 170,height: 170))
                     }
                 }
@@ -40,23 +103,16 @@ import RumbleCore
                 let cards = CardRecognizer(text: text,glyphs: energy)
                 let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
                 for path in args.dropFirst(2) {
-                    let frame: Frame
-                    if command == "audit-tray" {
-                        let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL,nil)!
-                        let image = CGImageSourceCreateImageAtIndex(source,0,nil)!
-                        let context = CGContext(data: nil,width: 1080,height: 1920,bitsPerComponent: 8,bytesPerRow: 4320,space: CGColorSpaceCreateDeviceRGB(),bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-                        context.draw(image,in: CGRect(x: 0,y: 0,width: 1080,height: 380))
-                        frame = try Frame(image: context.makeImage()!)
-                    } else { frame = try Frame(data: Data(contentsOf: URL(fileURLWithPath: path))) }
+                    let frame = try Frame(data: Data(contentsOf: URL(fileURLWithPath: path)))
                     let start = ProcessInfo.processInfo.systemUptime
                     _ = energy.read(frame)
                     let glyphMicroseconds = Int((ProcessInfo.processInfo.systemUptime-start)*1_000_000)
                     let e = energy.read(frame,evaluateOCR: true)
                     let hand = try cards.read(frame,energy: e.value,evaluateOCR: true)
                     struct Record: Encodable {
-                        let file: String; let energy: EnergyReading; let cards: [CardReading]; let milliseconds: Int; let glyphMicroseconds: Int
+                        let file: String; let hud: CombatHUDRecord?; let energy: EnergyReading; let cards: [CardReading]; let milliseconds: Int; let glyphMicroseconds: Int
                     }
-                    let record = Record(file: path,energy: e,cards: hand,milliseconds: Int((ProcessInfo.processInfo.systemUptime-start)*1000),glyphMicroseconds: glyphMicroseconds)
+                    let record = Record(file: path,hud: frame.combatHUD.map(CombatHUDRecord.init),energy: e,cards: hand,milliseconds: Int((ProcessInfo.processInfo.systemUptime-start)*1000),glyphMicroseconds: glyphMicroseconds)
                     print(String(decoding: try encoder.encode(record),as: UTF8.self))
                 }
             case "text":
@@ -71,7 +127,7 @@ import RumbleCore
                 for path in args.dropFirst(2) {
                     let f = try Frame(data: Data(contentsOf: URL(fileURLWithPath: path)))
                     let t = try TextRecognizer().recognize(f)
-                    let icon = library.match("img/pvp_emotion.png",frame: f,region: CGRect(x: 0,y: 1750,width: 220,height: 170),threshold: 0.5)
+                    let icon = library.match("img/pvp_emotion.png",frame: f,region: f.contentBounds,threshold: 0.5)
                     print("\(path) eventList=\(AutomationEngine.eventList(t)) normalDetail=\(AutomationEngine.normalDetail(t)) battleIcon=\(icon?.score ?? 0)")
                 }
             case "device-probe":
@@ -148,4 +204,11 @@ private final class DiagnosticCancellation: @unchecked Sendable {
         lock.lock(); cancelled = true; let running = task; lock.unlock()
         running?.cancel()
     }
+}
+
+private struct CombatHUDRecord: Encodable {
+    let energy: CGRect
+    let costs: [CGRect]
+    let sources: [CGPoint]
+    init(_ hud: CombatHUD) { energy = hud.energyBounds; costs = hud.slots.map(\.costBounds); sources = hud.slots.map(\.center) }
 }

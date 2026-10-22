@@ -158,7 +158,7 @@ struct ForgedModePicker: View {
     @Binding var selection: String
     @State private var expanded = false
     var label = "游戏模式"
-    var modes = [("halloween", "万圣节 · 普通合作"), ("pve", "任务"), ("pvp", "竞技"), ("winter", "冬幕节"), ("arthas", "阿尔萨斯"), ("", "自动")]
+    var modes = [("halloween", "万圣节 · 普通合作"), ("pve", "普通任务"), ("arclight", "弧光任务"), ("pvp", "竞技"), ("winter", "冬幕节"), ("arthas", "阿尔萨斯"), ("", "自动")]
     var body: some View {
         Button { expanded.toggle() } label: {
             HStack(spacing: 14) {

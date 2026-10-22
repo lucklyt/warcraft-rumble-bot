@@ -24,9 +24,8 @@ final class CoreTests: XCTestCase {
             let file = Bundle.module.resourceURL!.appendingPathComponent("Fixtures/"+filename)
             let source = CGImageSourceCreateWithURL(file as CFURL,nil)!
             let glyph = CGImageSourceCreateImageAtIndex(source,0,nil)!
-            let context = CGContext(data: nil,width: 1080,height: 1920,bitsPerComponent: 8,bytesPerRow: 4320,space: CGColorSpaceCreateDeviceRGB(),bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            context.draw(glyph,in: CGRect(x: 230,y: 5,width: 85,height: 85))
-            let reading = energy.read(try Frame(image: context.makeImage()!))
+            let frame = try Frame(image: glyph)
+            let reading = energy.classify(frame,rect: frame.bounds)
             XCTAssertEqual(reading.value,value,"live frame \(filename)")
             XCTAssertGreaterThan(reading.margin,0.1)
         }
@@ -78,11 +77,11 @@ final class CoreTests: XCTestCase {
         func token(_ text: String,_ y: Double) -> TextToken {
             TextToken(text: text,confidence: 1,rect: CGRect(x: 350,y: y,width: 200,height: 40))
         }
-        let list = TextSnapshot(tokens: [token("挑战",550),token("任务",550),token("奖励",550),token("普通难度合作",1220),token("英雄难度合作",1440),token("开始",1720),token("返回",1720)])
+        let list = snapshot(tokens: [token("挑战",550),token("任务",550),token("奖励",550),token("普通难度合作",1220),token("英雄难度合作",1440),token("开始",1720),token("返回",1720)])
         XCTAssertTrue(AutomationEngine.eventList(list)); XCTAssertFalse(AutomationEngine.normalDetail(list))
-        let detail = TextSnapshot(tokens: [token("普通难度合作",1220),token("开始!",1720),token("返回",1720)])
+        let detail = snapshot(tokens: [token("普通难度合作",1220),token("开始!",1720),token("返回",1720)])
         XCTAssertTrue(AutomationEngine.normalDetail(detail))
-        let heroic = TextSnapshot(tokens: [token("英雄难度合作",1220),token("解锁要求：普通难度合作",1420),token("开始!",1720),token("返回",1720)])
+        let heroic = snapshot(tokens: [token("英雄难度合作",1220),token("解锁要求：普通难度合作",1420),token("开始!",1720),token("返回",1720)])
         XCTAssertFalse(AutomationEngine.normalDetail(heroic))
     }
     func testMapSearchReversesAndStopsInsteadOfDraggingForever() {
@@ -114,4 +113,8 @@ final class CoreTests: XCTestCase {
             }
         }
     }
+}
+
+func snapshot(tokens: [TextToken], viewport: CGRect = CGRect(x: 0,y: 0,width: 1080,height: 1920)) -> TextSnapshot {
+    TextSnapshot(tokens: tokens,viewport: viewport)
 }

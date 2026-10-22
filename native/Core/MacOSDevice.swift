@@ -14,16 +14,14 @@ public struct GameViewport: Equatable, Sendable {
         }
         self.window = window
         content = CGRect(x: left, y: top, width: window.width-left-right, height: window.height-top-bottom)
-        guard (0.55...0.575).contains(content.width/content.height) else {
-            throw EngineError.message("游戏区域不是 9:16 竖屏；请在设置中调整窗口裁剪（单位：点）")
-        }
     }
-    public func screenPoint(_ point: CGPoint) throws -> CGPoint {
-        guard point.x.isFinite, point.y.isFinite, (0...1080).contains(point.x), (0...1920).contains(point.y) else {
-            throw EngineError.message("操作坐标超出游戏区域")
+    public func screenPoint(_ point: CGPoint, imageSize: CGSize) throws -> CGPoint {
+        guard point.x.isFinite, point.y.isFinite, imageSize.width > 0, imageSize.height > 0,
+              point.x >= 0, point.y >= 0, point.x < imageSize.width, point.y < imageSize.height else {
+            throw EngineError.message("操作坐标超出最近截图")
         }
-        return CGPoint(x: window.minX+content.minX+min(point.x/1080, 0.999999)*content.width,
-                       y: window.minY+content.minY+min(point.y/1920, 0.999999)*content.height)
+        return CGPoint(x: window.minX+content.minX+point.x/imageSize.width*content.width,
+                       y: window.minY+content.minY+point.y/imageSize.height*content.height)
     }
     public func imageCrop(width: Int, height: Int) -> CGRect {
         let sx = Double(width)/window.width, sy = Double(height)/window.height
@@ -51,6 +49,7 @@ public actor MacOSDevice: GameDevice {
     private let config: EngineConfig
     private var windowID: CGWindowID?
     private var capturedViewport: GameViewport?
+    private var capturedSize = CGSize.zero
     public init(config: EngineConfig) { self.config = config }
 
     public func connect() async throws {
@@ -68,9 +67,9 @@ public actor MacOSDevice: GameDevice {
         let frame = try await capture(), text = try TextRecognizer().recognize(frame)
         let page = NavigationPage.recognize(text)
         let point: CGPoint, expected: NavigationPage
-        if page == .map, let arena = text.find("竞技", y: 1500...1900) {
+        if page == .map, let arena = text.find("竞技", zone: .footer) {
             point = arena.center; expected = .arena
-        } else if page == .arena, let back = text.find("返回", y: 1500...1900) {
+        } else if page == .arena, let back = text.find("返回", zone: .footer) {
             point = back.center; expected = .map
         } else {
             throw EngineError.message("原生后台输入测试需要游戏地图或竞技菜单，请先手动返回地图再启动")
@@ -128,6 +127,7 @@ public actor MacOSDevice: GameDevice {
             throw EngineError.message("无法裁剪游戏窗口截图")
         }
         capturedViewport = viewport
+        capturedSize = CGSize(width: cropped.width,height: cropped.height)
         return try Frame(image: cropped)
     }
     private func inputTarget() async throws -> (pid_t, CGWindowID, GameViewport) {
@@ -156,14 +156,14 @@ public actor MacOSDevice: GameDevice {
         event.postToPid(pid)
     }
     public func tap(_ point: CGPoint) async throws {
-        let (pid, id, viewport) = try await inputTarget(), p = try viewport.screenPoint(point)
+        let (pid, id, viewport) = try await inputTarget(), p = try viewport.screenPoint(point,imageSize: capturedSize)
         try mouse(.leftMouseDown, at: p, pid: pid, window: id)
         defer { try? mouse(.leftMouseUp, at: p, pid: pid, window: id) }
         try await Task.sleep(for: .milliseconds(40))
     }
     public func swipe(from: CGPoint, to: CGPoint, duration: Int) async throws {
         let (pid, id, viewport) = try await inputTarget()
-        let start = try viewport.screenPoint(from), end = try viewport.screenPoint(to)
+        let start = try viewport.screenPoint(from,imageSize: capturedSize), end = try viewport.screenPoint(to,imageSize: capturedSize)
         var last = start
         try mouse(.leftMouseDown, at: start, pid: pid, window: id)
         // Always release even when cancellation interrupts a drag.

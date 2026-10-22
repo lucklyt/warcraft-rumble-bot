@@ -1,0 +1,4 @@
+interface:
+  display_name: "魔兽大作战 · 暗月马戏团"
+  short_description: "识别暗月每日要求，按已有棋子调整阵容、执行任务并核验进度"
+  default_prompt: "使用 $warcraft-rumble-darkmoon 读取今天的暗月马戏团每日挑战，完成未完成的项目并核对进度。"

@@ -1,0 +1,39 @@
+{
+  "leader": {
+    "short_id": 95,
+    "name": "Thrall",
+    "talent_index": 0
+  },
+  "minis": [
+    {
+      "short_id": 28,
+      "name": "Darkspear Troll",
+      "talent_index": 0
+    },
+    {
+      "short_id": 85,
+      "name": "Vultures",
+      "talent_index": 2
+    },
+    {
+      "short_id": 70,
+      "name": "Pyromancer",
+      "talent_index": 0
+    },
+    {
+      "short_id": 68,
+      "name": "Plague Farmer",
+      "talent_index": 2
+    },
+    {
+      "short_id": 79,
+      "name": "Spiderlings",
+      "talent_index": 0
+    },
+    {
+      "short_id": 49,
+      "name": "Gryphon Rider",
+      "talent_index": 2
+    }
+  ]
+}
