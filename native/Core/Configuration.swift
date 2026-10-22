@@ -35,7 +35,7 @@ public struct EngineConfig: Codable, Equatable, Sendable {
         serial = try c.decodeIfPresent(String.self, forKey: .serial) ?? serial
     }
     public func validate() throws {
-        guard ["", "pve", "pvp", "halloween", "winter", "arthas"].contains(mode) else { throw EngineError.message("无效游戏模式") }
+        guard ["", "pve", "arclight", "pvp", "halloween", "winter", "arthas"].contains(mode) else { throw EngineError.message("无效游戏模式") }
         guard ["adb", "macos"].contains(controlMethod) else { throw EngineError.message("无效控制方式") }
         if controlMethod == "macos" {
             guard !nativeBundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

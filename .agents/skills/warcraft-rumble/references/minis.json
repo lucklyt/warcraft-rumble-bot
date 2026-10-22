@@ -1,0 +1,1899 @@
+{
+  "schema_version": 1,
+  "retrieved": "2026-10-17",
+  "baseline_sha256": "93496e1c5e4f9203037b3445462e1e1a7794aba3223af02a6d4afb5637790cb0",
+  "notes": [
+    "Task facts only; no descriptions, talents prose or images copied.",
+    "Retrieval date is not balance-patch freshness. Baseline 72 units plus 22 website supplements.",
+    "Cost hints may be stale or variable; never use for combat energy decisions.",
+    "Owned status, actual talents and account levels are intentionally absent.",
+    "Chinese aliases except UI-verified entries are lookup hints; confirm selected unit identity."
+  ],
+  "units": [
+    {
+      "name": "Abomination",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "AoE",
+        "Hook",
+        "Melee",
+        "Tank"
+      ],
+      "cost_hint": 6,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Ancient of War",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Armored",
+        "Melee",
+        "One-Target",
+        "Surge",
+        "Tank"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/ancient-of-war",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Angry Chickens",
+      "type": "Troop",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "Cycle",
+        "Fast",
+        "Melee",
+        "Squad"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "愤怒的小鸡"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Anub'arak",
+      "type": "Leader",
+      "factions": [
+        "Undead",
+        "Beast"
+      ],
+      "traits": [
+        "Armored",
+        "Charge",
+        "Melee",
+        "One-Target",
+        "Tank"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/anub-arak",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "阿努巴拉克"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Arcane Blast",
+      "type": "Spell",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "AoE",
+        "Cycle",
+        "Elemental",
+        "Spell"
+      ],
+      "cost_hint": 1,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Arthas Menethil",
+      "type": "Leader",
+      "factions": [
+        "Alliance",
+        "Undead"
+      ],
+      "traits": [
+        "Armored",
+        "Army of the Dead",
+        "Frost",
+        "Melee",
+        "One-Target",
+        "Remorseless Winter"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/arthas-menethil",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Banshee",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "One-Target",
+        "Possesion",
+        "Ranged"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Baron Rivendare",
+      "type": "Leader",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "Armored",
+        "Elemental",
+        "Fast",
+        "Melee",
+        "One-Target",
+        "Tank"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Bat Rider",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "AoE",
+        "Bombard",
+        "Cycle",
+        "Elemental",
+        "Flying"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Blizzard",
+      "type": "Spell",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Frost",
+        "Spell"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Bloodmage Thalnos",
+      "type": "Leader",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Ranged"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Bog Beast",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Resistant",
+        "Tank"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/bog-beast",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Cairne Bloodhoof",
+      "type": "Leader",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "AoE",
+        "Attack Stun",
+        "Melee",
+        "Tank"
+      ],
+      "cost_hint": 5,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "凯恩·血蹄"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Cenarius",
+      "type": "Leader",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Brambles",
+        "Elemental",
+        "Healer",
+        "One-Target",
+        "Ranged",
+        "Resistant",
+        "Tranquility"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/cenarius",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Chain Lightning",
+      "type": "Spell",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "AoE",
+        "Cycle",
+        "Elemental",
+        "Spell"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Charlga Razorflank",
+      "type": "Leader",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "Attack Root",
+        "Bombard",
+        "Cycle",
+        "One-Target",
+        "Percent Damage",
+        "Ranged"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Cheat Death",
+      "type": "Spell",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "AoE",
+        "Spell"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Chimaera",
+      "type": "Troop",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Flying",
+        "Poisonous"
+      ],
+      "cost_hint": 5,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Core Hounds",
+      "type": "Troop",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "Melee",
+        "Resistant",
+        "Revive",
+        "Squad",
+        "Tank"
+      ],
+      "cost_hint": 6,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Dark Iron Miner",
+      "type": "Troop",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "Cycle",
+        "Melee",
+        "Miner",
+        "One-Target",
+        "Unbound"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Darkspear Troll",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "One-Target",
+        "Ranged"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Deep Breath",
+      "type": "Spell",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Spell"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Defias Bandits",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Cheap Shot",
+        "Cycle",
+        "Melee",
+        "Squad",
+        "Stealth"
+      ],
+      "cost_hint": 1,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Dire Batlings",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "Cycle",
+        "Detect",
+        "Fast",
+        "Flying",
+        "Squad"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/dire-batlings",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "可怕小蝙蝠"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Drake",
+      "type": "Troop",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Flying"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Druid of the Claw",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Armored",
+        "Elemental",
+        "One-Target",
+        "Ranged",
+        "Shapeshift"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/druid-of-the-claw",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped",
+      "conditional_traits": true
+    },
+    {
+      "name": "Dryad",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Attack Root",
+        "Fast",
+        "One-Target",
+        "Poisonous",
+        "Ranged"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/dryad",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Earth Elemental",
+      "type": "Troop",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "Armored",
+        "One-Target",
+        "Siege Damage",
+        "Siege Specialist",
+        "Tank",
+        "Unbound"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "土元素"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Earth and Moon",
+      "type": "Spell",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "AoE",
+        "Earth and Moon",
+        "Elemental",
+        "Poisonous",
+        "Spell"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/earth-and-moon",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Eclipse",
+      "type": "Spell",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "AoE",
+        "Eclipse",
+        "Elemental",
+        "Spell"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/eclipse",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Emperor Thaurissan",
+      "type": "Leader",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Fiery Weapon Enchant",
+        "Ranged"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Execute",
+      "type": "Spell",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "AoE",
+        "Spell"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Faerie Dragon",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Detect",
+        "Elemental",
+        "Flying",
+        "Nullify",
+        "One-Target",
+        "Resistant"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Fire Elemental",
+      "type": "Troop",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Melee",
+        "Resistant",
+        "Tank"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Firehammer",
+      "type": "Troop",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "Elemental",
+        "Fury",
+        "One-Target",
+        "Ranged"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Flamewaker",
+      "type": "Troop",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "AoE",
+        "Bomabrd",
+        "Elemental",
+        "Ranged"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Footmen",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Armored",
+        "Melee",
+        "Squad",
+        "Tank"
+      ],
+      "cost_hint": 5,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "步兵"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Frostwolf Shaman",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Elemental",
+        "Healer",
+        "One-Target",
+        "Ranged"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Gargoyle",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "Armored",
+        "Flying",
+        "One-Target",
+        "Siege Damage",
+        "Siege Specialist",
+        "Tank"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "石像鬼"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "General Drakkisath",
+      "type": "Leader",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "Elemental",
+        "Melee",
+        "One-Target",
+        "Resistant",
+        "Tank"
+      ],
+      "cost_hint": 5,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Ghoul",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "Cannibalize",
+        "Cycle",
+        "Melee",
+        "One-Target",
+        "Tank"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Gnoll Brute",
+      "type": "Troop",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "AoE",
+        "Melee",
+        "Tank"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Goblin Sapper",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Cycle",
+        "Siege Damage",
+        "Siege Specialist",
+        "Squad"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Grommash Hellscream",
+      "type": "Leader",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Bloodlist",
+        "Melee",
+        "One-Target",
+        "tank"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "格罗玛什·地狱咆哮"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Gryphon Rider",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Cycle",
+        "Flying",
+        "One-Target"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Harpies",
+      "type": "Troop",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "Fast",
+        "Flying",
+        "Squad"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "鹰身人"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Harvest Golem",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Rebirth",
+        "Tank"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Headless Horseman",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "AoE",
+        "Bombard",
+        "Elemental",
+        "Fast",
+        "Melee",
+        "Poisonous"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/headless-horseman",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "无头骑士"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Hogger",
+      "type": "Leader",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "AoE",
+        "Melee",
+        "Tank"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Holy Nova",
+      "type": "Spell",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Spell"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Huntress",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "AoE",
+        "Fast",
+        "Ranged",
+        "Resistant"
+      ],
+      "cost_hint": 5,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Jaina Proudmoore",
+      "type": "Leader",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Elemental",
+        "Frost",
+        "One-Target",
+        "Ranged"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Kobold Miner",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Melee",
+        "Miner",
+        "One-Target"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/kobold-miner",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Living Bomb",
+      "type": "Spell",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Spell"
+      ],
+      "cost_hint": 6,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Maiev Shadowsong",
+      "type": "Leader",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "AoE",
+        "Melee",
+        "Stealth",
+        "Unbound"
+      ],
+      "cost_hint": 6,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Malfurion",
+      "type": "Leader",
+      "factions": [
+        "Cenarion",
+        "Alliance"
+      ],
+      "traits": [
+        "Elemental",
+        "Healer",
+        "Multi-Family",
+        "One-Target",
+        "Ranged",
+        "Seeds of Protection"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/malfurion",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "玛法里奥"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Meat Wagon",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "AoE",
+        "Bombard",
+        "Longshot",
+        "Ranged",
+        "Siege Damage"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Molten Giant",
+      "type": "Troop",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "Armored",
+        "Melee",
+        "One-Target",
+        "Siege Damage",
+        "Tank"
+      ],
+      "cost_hint": 6,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "熔核巨人"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Moonkin",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Ranged"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/moonkin",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Mountaineer",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Heal Squadmate",
+        "Melee",
+        "Ranged",
+        "Squad",
+        "Tank"
+      ],
+      "cost_hint": 6,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Murloc Tidehunters",
+      "type": "Troop",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "Cycle",
+        "Fast",
+        "Ranged",
+        "Squad"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Necromancer",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Ranged",
+        "Summoner"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Ogre Mage",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "AoE",
+        "Bloodlust",
+        "Elemental",
+        "Ranged"
+      ],
+      "cost_hint": 5,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Old Murk-Eye",
+      "type": "Leader",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Fast",
+        "Ranged"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Onu",
+      "type": "Leader",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Safe Arbor",
+        "Tank",
+        "Vulnerable"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/onu",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Orgrim Doomhammer",
+      "type": "Leader",
+      "factions": [
+        "Horde",
+        "Blackrock"
+      ],
+      "traits": [
+        "Mak'gora",
+        "Melee",
+        "One-Target",
+        "Tank"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/orgrim-doomhammer",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "奥格瑞姆·毁灭之锤"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Plague Farmer",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "AoE",
+        "Bombard",
+        "Cycle",
+        "Poisonous",
+        "Ranged"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "南瓜射手",
+        "瘟疫农夫"
+      ],
+      "alias_status": "lookup-hint",
+      "alias_note": "2026-10-18 用户称呼/定位提示；首次装备以当前游戏信息确认"
+    },
+    {
+      "name": "Polymorph",
+      "type": "Spell",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "AoE",
+        "Spell"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Priestess",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Cycle",
+        "Elemental",
+        "Healer",
+        "One-Target",
+        "Ranged"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/priestess",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Prowler",
+      "type": "Troop",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "Fast",
+        "Melee",
+        "One-Target",
+        "Tank"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "潜行狼"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Pyromancer",
+      "type": "Troop",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Ranged"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Quilboar",
+      "type": "Troop",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "Cycle",
+        "Melee",
+        "One-Target",
+        "Resistant",
+        "Tank",
+        "Unbound"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "野猪人"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Ragnaros",
+      "type": "Leader",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "AoE",
+        "Blast Wave",
+        "Braze",
+        "Elemental",
+        "Melee",
+        "Resistant",
+        "Tank"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/ragnaros",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Raptors",
+      "type": "Troop",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "Cycle",
+        "Fast",
+        "Melee",
+        "Squad"
+      ],
+      "cost_hint": 1,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Rend Blackhand",
+      "type": "Leader",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "AoE",
+        "Dismount",
+        "Elemental",
+        "Flying"
+      ],
+      "cost_hint": 6,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "S.A.F.E. Pilot",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "AoE",
+        "Elemental",
+        "Ranged",
+        "Unbound"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Skeleton Party",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "Elemental",
+        "Frost",
+        "Melee",
+        "Ranged",
+        "Squad",
+        "Unbound"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Skeletons",
+      "type": "Troop",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "Cycle",
+        "Melee",
+        "Squad",
+        "Unbound"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Smoke Bomb",
+      "type": "Spell",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "AoE",
+        "Cycle",
+        "Spell"
+      ],
+      "cost_hint": 1,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Sneed",
+      "type": "Leader",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Melee",
+        "AoE",
+        "Tank",
+        "Armored",
+        "Siege Damage"
+      ],
+      "cost_hint": 5,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/sneed",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "斯尼德"
+      ],
+      "alias_status": "lookup-hint",
+      "cross_checked": "2026-10-17"
+    },
+    {
+      "name": "Spiderlings",
+      "type": "Troop",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "AoE",
+        "Cycle",
+        "Melee",
+        "Poisonous",
+        "Vulnerable"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "小蜘蛛"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Stonehoof Tauren",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Charge",
+        "Melee",
+        "One-Target",
+        "Tank"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Swole Troll",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Melee",
+        "One-Target",
+        "Siege Damage",
+        "Siege Specialist",
+        "Tank",
+        "Unstoppable"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/swole-troll",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Sylvanas Windrunner",
+      "type": "Leader",
+      "factions": [
+        "Undead"
+      ],
+      "traits": [
+        "Ranged",
+        "One-Target",
+        "Haunt"
+      ],
+      "cost_hint": 6,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/sylvanas-windrunner",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped",
+      "cross_checked": "2026-10-17"
+    },
+    {
+      "name": "Thrall",
+      "type": "Leader",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Detect",
+        "Elemental",
+        "One-Target",
+        "Ranged",
+        "Tank"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/thrall",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "萨尔"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Tirion Fordring",
+      "type": "Leader",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Armored",
+        "Healer",
+        "Melee",
+        "One-Target",
+        "Tank"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "提里奥·弗丁"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Treant",
+      "type": "Troop",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "Armored",
+        "Melee",
+        "Squad",
+        "Surge",
+        "Vulnerable"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/treant",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "树人"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Vultures",
+      "type": "Troop",
+      "factions": [
+        "Beast"
+      ],
+      "traits": [
+        "Carrion",
+        "Cycle",
+        "Flying",
+        "Squad"
+      ],
+      "cost_hint": 1,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "秃鹫"
+      ],
+      "alias_status": "lookup-hint",
+      "alias_note": "2026-10-18 用户称呼/定位提示；首次装备以当前游戏信息确认"
+    },
+    {
+      "name": "Warsong Grunts",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Fury",
+        "Melee",
+        "Squad",
+        "Tank"
+      ],
+      "cost_hint": 5,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "战歌步兵"
+      ],
+      "alias_status": "UI-verified"
+    },
+    {
+      "name": "Warsong Raider",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "Fast",
+        "Melee",
+        "One-Target",
+        "Siege Damage",
+        "Tank"
+      ],
+      "cost_hint": 4,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "战歌狼骑兵"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Whelp Eggs",
+      "type": "Troop",
+      "factions": [
+        "Blackrock"
+      ],
+      "traits": [
+        "Elemental",
+        "Flying",
+        "Hatching",
+        "Squad",
+        "Unbound"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Witch Doctor",
+      "type": "Troop",
+      "factions": [
+        "Horde"
+      ],
+      "traits": [
+        "AoE",
+        "Cycle",
+        "Elemental",
+        "Ranged"
+      ],
+      "cost_hint": 2,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [
+        "巫医"
+      ],
+      "alias_status": "lookup-hint"
+    },
+    {
+      "name": "Worgen",
+      "type": "Troop",
+      "factions": [
+        "Alliance"
+      ],
+      "traits": [
+        "Ambush",
+        "Melee",
+        "One-Target",
+        "Stealth",
+        "Unbound"
+      ],
+      "cost_hint": 3,
+      "source": "https://github.com/samidhdk/Warcraft-Rumble-RESTful-API/blob/main/Rumble.json",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped"
+    },
+    {
+      "name": "Ysera",
+      "type": "Leader",
+      "factions": [
+        "Cenarion"
+      ],
+      "traits": [
+        "AoE",
+        "Cycle",
+        "Elemental",
+        "Emerald Dream",
+        "Flying",
+        "Hatching",
+        "Melee",
+        "Poisonous",
+        "Ranged",
+        "Spell"
+      ],
+      "cost_hint": null,
+      "source": "https://www.noff.gg/warcraft-rumble/mini/ysera",
+      "retrieved": "2026-10-17",
+      "coverage": "task-fields",
+      "aliases_zh": [],
+      "alias_status": "unmapped",
+      "conditional_traits": true
+    }
+  ]
+}

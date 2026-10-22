@@ -82,7 +82,7 @@ public actor ADBClient: GameDevice {
     private let path: String
     private var serial: String
     private let port: Int
-    private var dimensions = CGSize(width: 1080, height: 1920)
+    private var dimensions: CGSize?
     public init(config: EngineConfig) { path = config.adbPath; serial = config.serial; port = config.port }
     public func connect() async throws {
         guard FileManager.default.isExecutableFile(atPath: path) else {
@@ -112,14 +112,47 @@ public actor ADBClient: GameDevice {
         dimensions = frame.originalSize
         return frame
     }
-    private func point(_ point: CGPoint) -> [String] {
-        [String(Int(point.x * dimensions.width / 1080)), String(Int(point.y * dimensions.height / 1920))]
+    private func point(_ point: CGPoint) throws -> [String] {
+        guard let size = dimensions, point.x.isFinite, point.y.isFinite,
+              point.x >= 0, point.y >= 0, point.x < size.width, point.y < size.height else {
+            throw EngineError.message("操作位置超出最近截图；等待重新识别")
+        }
+        return [String(Int(point.x.rounded(.down))),String(Int(point.y.rounded(.down)))]
     }
     public func tap(_ p: CGPoint) async throws {
-        _ = try await command(["shell", "input", "tap"] + point(p))
+        _ = try await command(["shell", "input", "tap"] + (try point(p)))
     }
     public func swipe(from: CGPoint, to: CGPoint, duration: Int = 180) async throws {
-        _ = try await command(["shell", "input", "swipe"] + point(from) + point(to) + [String(duration)])
+        _ = try await command(["shell", "input", "swipe"] + (try point(from)) + (try point(to)) + [String(duration)])
+    }
+    /// Split touch events allow capturing the game's placement overlay before release.
+    public func touch(_ action: String, at p: CGPoint) async throws {
+        guard ["DOWN", "MOVE", "UP", "CANCEL"].contains(action) else {
+            throw EngineError.message("未知触摸事件")
+        }
+        _ = try await command(["shell", "input", "motionevent", action] + (try point(p)))
+    }
+    public func deployUsingOverlay(from source: CGPoint, before: Frame, hud: CombatHUD,
+                                   fallback: CGPoint) async throws -> (CGPoint, String) {
+        do {
+            try await touch("DOWN",at: source)
+            // Holding just above the hand enters the game's camera edge-scroll
+            // band. Move directly into the central battlefield before capture.
+            let lift = CGPoint(x: before.contentBounds.midX,
+                               y: before.contentBounds.minY+(hud.top-before.contentBounds.minY)*0.55)
+            try await touch("MOVE",at: lift)
+            let held = try await capture()
+            let overlay = DeploymentOverlay.detect(before: before,held: held,hud: hud)
+            let enemy = overlay == nil ? EnemyTargetPlanner().target(held,hud: hud) : nil
+            let target = overlay?.point ?? enemy?.point ?? fallback
+            try await touch("MOVE",at: target)
+            try await touch("UP",at: target)
+            return (target,overlay != nil ? "蓝区内部" : enemy.map { "无蓝框：敌方目标（邻近\($0.neighbors)个）" } ?? "无蓝框：战场中部兜底")
+        } catch {
+            // Cleanup must still run when the owning automation task is cancelled.
+            await Task.detached { try? await self.touch("CANCEL",at: source) }.value
+            throw error
+        }
     }
     public func back() async throws { _ = try await command(["shell", "input", "keyevent", "4"]) }
     public func openGame() async throws {

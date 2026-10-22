@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "recorded": "2026-10-19",
+  "scope": "Fixed game-wide UI order, account independent as confirmed by user. Full 24-leader strip observed from left and right endpoints. New game versions may insert leaders.",
+  "direction": "left-to-right",
+  "count": 24,
+  "evidence": "leader-navigation.md",
+  "units": [
+    {
+      "position": 1,
+      "short_id": 55,
+      "name": "Jaina Proudmoore",
+      "name_zh": "吉安娜·普罗德摩尔",
+      "portrait_hint": "金发女性",
+      "screenshot": "images/leader-order/01-alliance.png"
+    },
+    {
+      "position": 2,
+      "short_id": 83,
+      "name": "Tirion Fordring",
+      "name_zh": "提里奥·弗丁",
+      "portrait_hint": "白发白胡须男性",
+      "screenshot": "images/leader-order/01-alliance.png"
+    },
+    {
+      "position": 3,
+      "short_id": 56,
+      "name": "Maiev Shadowsong",
+      "name_zh": "玛维·影歌",
+      "portrait_hint": "金蓝色面罩头盔",
+      "screenshot": "images/leader-order/01-alliance.png"
+    },
+    {
+      "position": 4,
+      "short_id": 94,
+      "name": "Arthas Menethil",
+      "name_zh": "阿尔萨斯",
+      "portrait_hint": "银灰尖角头盔、蓝色眼光",
+      "screenshot": "images/leader-order/01-alliance.png"
+    },
+    {
+      "position": 5,
+      "short_id": 57,
+      "name": "Malfurion",
+      "name_zh": "玛法里奥·怒风",
+      "portrait_hint": "绿色长须、粉紫面孔",
+      "screenshot": "images/leader-order/01-alliance.png"
+    },
+    {
+      "position": 6,
+      "short_id": 48,
+      "name": "Grommash Hellscream",
+      "name_zh": "格罗玛什·地狱咆哮",
+      "portrait_hint": "黑兜帽绿色兽人",
+      "screenshot": "images/leader-order/02-horde.png"
+    },
+    {
+      "position": 7,
+      "short_id": 95,
+      "name": "Thrall",
+      "name_zh": "萨尔",
+      "portrait_hint": "露面绿色兽人、獠牙、棕发",
+      "screenshot": "images/leader-order/02-horde.png"
+    },
+    {
+      "position": 8,
+      "short_id": 22,
+      "name": "Cairne Bloodhoof",
+      "name_zh": "凯恩·血蹄",
+      "portrait_hint": "白毛牛头人、鼻环",
+      "screenshot": "images/leader-order/02-horde.png"
+    },
+    {
+      "position": 9,
+      "short_id": 78,
+      "name": "Sneed",
+      "name_zh": "斯尼德",
+      "portrait_hint": "绿色地精尖耳面孔",
+      "screenshot": "images/leader-order/02-horde.png"
+    },
+    {
+      "position": 10,
+      "short_id": 31,
+      "name": "Orgrim Doomhammer",
+      "name_zh": "奥格瑞姆·毁灭之锤",
+      "portrait_hint": "橙褐兽人、黑短须",
+      "screenshot": "images/leader-order/02-horde.png"
+    },
+    {
+      "position": 11,
+      "short_id": 72,
+      "name": "Ragnaros",
+      "name_zh": "拉格纳罗斯",
+      "portrait_hint": "橙黄火焰头",
+      "screenshot": "images/leader-order/03-blackrock.png"
+    },
+    {
+      "position": 12,
+      "short_id": 33,
+      "name": "General Drakkisath",
+      "name_zh": "达基萨斯将军",
+      "portrait_hint": "棕色龙头、双角",
+      "screenshot": "images/leader-order/03-blackrock.png"
+    },
+    {
+      "position": 13,
+      "short_id": 37,
+      "name": "Emperor Thaurissan",
+      "name_zh": "索瑞森大帝",
+      "portrait_hint": "矮人黑须、额饰红宝石",
+      "screenshot": "images/leader-order/03-blackrock.png"
+    },
+    {
+      "position": 14,
+      "short_id": 74,
+      "name": "Rend Blackhand",
+      "name_zh": "雷德·黑手",
+      "portrait_hint": "黑发兽人、露齿",
+      "screenshot": "images/leader-order/03-blackrock.png"
+    },
+    {
+      "position": 15,
+      "short_id": 20,
+      "name": "Bloodmage Thalnos",
+      "name_zh": "血法师萨尔诺斯",
+      "portrait_hint": "发紫光骷髅",
+      "screenshot": "images/leader-order/04-undead.png"
+    },
+    {
+      "position": 16,
+      "short_id": 18,
+      "name": "Baron Rivendare",
+      "name_zh": "瑞文戴尔男爵",
+      "portrait_hint": "灰发蒙面、额前蓝饰",
+      "screenshot": "images/leader-order/04-undead.png"
+    },
+    {
+      "position": 17,
+      "short_id": 82,
+      "name": "Sylvanas Windrunner",
+      "name_zh": "希尔瓦娜斯·风行者",
+      "portrait_hint": "紫红兜帽、尖长金色眉饰",
+      "screenshot": "images/leader-order/04-undead.png"
+    },
+    {
+      "position": 18,
+      "short_id": 16,
+      "name": "Anub'arak",
+      "name_zh": "阿努巴拉克",
+      "portrait_hint": "金色虫甲、绿色眼睛",
+      "screenshot": "images/leader-order/04-undead.png"
+    },
+    {
+      "position": 19,
+      "short_id": 91,
+      "name": "Ysera",
+      "name_zh": "伊瑟拉",
+      "portrait_hint": "蓝绿色龙头",
+      "screenshot": "images/leader-order/05-cenarion-beast.png"
+    },
+    {
+      "position": 20,
+      "short_id": 67,
+      "name": "Onu",
+      "name_zh": "奥努",
+      "portrait_hint": "石木面孔、蓝眼",
+      "screenshot": "images/leader-order/05-cenarion-beast.png"
+    },
+    {
+      "position": 21,
+      "short_id": 23,
+      "name": "Cenarius",
+      "name_zh": "塞纳留斯",
+      "portrait_hint": "蓝灰头发长须、细长角、尖耳",
+      "screenshot": "images/leader-order/05-cenarion-beast.png"
+    },
+    {
+      "position": 22,
+      "short_id": 24,
+      "name": "Charlga Razorflank",
+      "name_zh": "卡尔加·刺肋",
+      "portrait_hint": "猪鼻兜帽",
+      "screenshot": "images/leader-order/05-cenarion-beast.png"
+    },
+    {
+      "position": 23,
+      "short_id": 66,
+      "name": "Old Murk-Eye",
+      "name_zh": "老瞎眼",
+      "portrait_hint": "紫色大嘴鱼人",
+      "screenshot": "images/leader-order/05-cenarion-beast.png"
+    },
+    {
+      "position": 24,
+      "short_id": 53,
+      "name": "Hogger",
+      "name_zh": "霍格",
+      "portrait_hint": "棕色豺狼人",
+      "screenshot": "images/leader-order/05-cenarion-beast.png"
+    }
+  ]
+}

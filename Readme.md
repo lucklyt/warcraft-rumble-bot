@@ -94,6 +94,8 @@ ADB 方式在设备内部截图和输入。macOS 后台方式通过 ScreenCaptur
 失败不会切换成全局鼠标输入或自动退回 ADB。两种方式共用识别、页面导航与严格轮换部署。
 应用不内嵌 ADB；使用 ad-hoc 签名，未做 Developer ID 公证。
 
+当前原生引擎直接使用截图中的文字、手牌和能量徽章位置，不再将截图统一缩放到固定分辨率。ADB 部署会托起卡牌并识别当前蓝色部署区域；无可靠蓝区时优先选择敌方目标，没有目标则使用战场中部兜底。macOS 实验通道仍使用友方结构锚点。上述方案尚未实现完整地形分割，也不区分治疗与伤害法术。
+
 识别方案、样本对照、已验证功能与限制见 [原生迁移评估](native/MIGRATION.md)。
 
 ```shell
@@ -127,3 +129,19 @@ pip install -r requirements.darwin.txt
 pwsh ./py_to_exe.ps1
 ```
 编译好的应用dmg安装包在当前目录下的warcraft_rumble_bot 0.0.0.dmg，打开拖动App图标到应用程序即可。
+
+原生小助手模式已分离：**普通任务**（`pve`）只做普通任务；**弧光任务**（`arclight`）只处理弧光区域，当前区域 5/5 后停止，不转刷普通任务。可先打开目标弧光关卡再启动；地图入口有限搜索未找到时停止并提示。
+
+
+### Agent SKILL
+
+[魔兽大作战总入口](.agents/skills/warcraft-rumble/SKILL.md)共用棋子资料、固定主将顺序、阵容分享码工具和助手控制流程，按目标引用四个子技能：
+
+- [暗月马戏团每日](.agents/skills/warcraft-rumble-darkmoon/SKILL.md)
+- [布林顿的奖赏每日](.agents/skills/warcraft-rumble-blingtron/SKILL.md)
+- [万圣节](.agents/skills/warcraft-rumble-halloween/SKILL.md)
+- [弧光任务](.agents/skills/warcraft-rumble-arclight/SKILL.md)
+
+支持项目技能发现的 agent 可直接读取仓库中的 `.agents/skills/`。安装到全局时，将上述五个同级目录一起复制到所用 agent 的技能目录（例如 `~/.agents/skills/` 或 `~/.codex/skills/`），保留相对引用和子目录。需要 Python 3 执行资料查询、分享码和只读日志脚本；原生小助手本身不依赖 Python。
+
+活动的任务解析、换阵容、进度核验及领奖由 agent 按 SKILL 执行，战斗交给原生助手。助手没有通用每日任务解析、自动换队或结算自动暂停；agent 必须监控并及时接管，仍可能多开一局。各子技能附实机证据及验证范围，不能把历史每日要求当成当前任务。

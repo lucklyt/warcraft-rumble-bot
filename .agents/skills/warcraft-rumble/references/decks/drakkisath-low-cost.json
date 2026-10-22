@@ -1,0 +1,32 @@
+{
+  "leader": {
+    "short_id": 33,
+    "talent_index": 0
+  },
+  "minis": [
+    {
+      "short_id": 39,
+      "talent_index": 0
+    },
+    {
+      "short_id": 79,
+      "talent_index": 0
+    },
+    {
+      "short_id": 85,
+      "talent_index": 0
+    },
+    {
+      "short_id": 68,
+      "talent_index": 2
+    },
+    {
+      "short_id": 93,
+      "talent_index": 0
+    },
+    {
+      "short_id": 71,
+      "talent_index": 0
+    }
+  ]
+}

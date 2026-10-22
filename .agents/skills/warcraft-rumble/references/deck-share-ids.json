@@ -1,0 +1,1061 @@
+{
+  "schema_version": 1,
+  "source": "User-supplied client protocol report, 2026-10-18; live checks described in deck-sharing.md",
+  "notes": [
+    "Short IDs are version dependent. Components 62/92 excluded; reserved 96/97 not candidates.",
+    "Chinese names are lookup hints unless individually verified. Talent indices are NOT UI positions."
+  ],
+  "units": [
+    {
+      "short_id": 1,
+      "asset": "AngryChickens_Mini",
+      "name": "Angry Chickens",
+      "aliases_zh": [
+        "愤怒的小鸡"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 2,
+      "asset": "ArcaneBlast_Mini",
+      "name": "Arcane Blast",
+      "aliases_zh": [
+        "奥术飞弹"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 3,
+      "asset": "Blizzard_Mini",
+      "name": "Blizzard",
+      "aliases_zh": [
+        "暴风雪"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 4,
+      "asset": "ChainLightning_Mini",
+      "name": "Chain Lightning",
+      "aliases_zh": [
+        "闪电链"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 5,
+      "asset": "CheatDeath_Mini",
+      "name": "Cheat Death",
+      "aliases_zh": [
+        "假死"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "live-export-2026-10-18"
+    },
+    {
+      "short_id": 6,
+      "asset": "DeepBreath_Mini",
+      "name": "Deep Breath",
+      "aliases_zh": [
+        "深呼吸"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 7,
+      "asset": "EarthAndMoon_Mini",
+      "name": "Earth and Moon",
+      "aliases_zh": [
+        "日月平衡"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 8,
+      "asset": "Eclipse_Mini",
+      "name": "Eclipse",
+      "aliases_zh": [
+        "日蚀"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "live-export-2026-10-18"
+    },
+    {
+      "short_id": 9,
+      "asset": "Execute_Mini",
+      "name": "Execute",
+      "aliases_zh": [
+        "斩杀"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 10,
+      "asset": "HolyNova_Mini",
+      "name": "Holy Nova",
+      "aliases_zh": [
+        "神圣新星"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 11,
+      "asset": "LivingBomb_Mini",
+      "name": "Living Bomb",
+      "aliases_zh": [
+        "活动炸弹"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 12,
+      "asset": "PolymorphSpell_Mini",
+      "name": "Polymorph",
+      "aliases_zh": [
+        "变形术"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 13,
+      "asset": "SmokeBombSpell_Mini",
+      "name": "Smoke Bomb",
+      "aliases_zh": [
+        "烟雾弹"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 14,
+      "asset": "Abomination_Mini",
+      "name": "Abomination",
+      "aliases_zh": [
+        "憎恶"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 15,
+      "asset": "AncientOfWar_Mini",
+      "name": "Ancient of War",
+      "aliases_zh": [
+        "战争古树"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 16,
+      "asset": "AnubarakLeader_Mini",
+      "name": "Anub'arak",
+      "aliases_zh": [
+        "阿努巴拉克"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 17,
+      "asset": "Banshee_Mini",
+      "name": "Banshee",
+      "aliases_zh": [
+        "女妖"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 18,
+      "asset": "BaronRivendareLeader_Mini",
+      "name": "Baron Rivendare",
+      "aliases_zh": [
+        "瑞文戴尔男爵"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 19,
+      "asset": "BatRider_Mini",
+      "name": "Bat Rider",
+      "aliases_zh": [
+        "蝙蝠骑士"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 20,
+      "asset": "BloodmageThalnosLeader_Mini",
+      "name": "Bloodmage Thalnos",
+      "aliases_zh": [
+        "血法师萨尔诺斯"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 21,
+      "asset": "BogBeast_Mini",
+      "name": "Bog Beast",
+      "aliases_zh": [
+        "沼泽怪"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 22,
+      "asset": "CairneLeader_Mini",
+      "name": "Cairne Bloodhoof",
+      "aliases_zh": [
+        "凯恩·血蹄"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 23,
+      "asset": "CenariusLeader_Mini",
+      "name": "Cenarius",
+      "aliases_zh": [
+        "塞纳留斯"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 24,
+      "asset": "CharlgaLeader_Mini",
+      "name": "Charlga Razorflank",
+      "aliases_zh": [
+        "卡尔加·刺肋"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 25,
+      "asset": "Chimaera_Mini",
+      "name": "Chimaera",
+      "aliases_zh": [
+        "双头飞龙 (奇美拉)"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 26,
+      "asset": "CoreHounds_Mini",
+      "name": "Core Hounds",
+      "aliases_zh": [
+        "熔火恶犬"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 27,
+      "asset": "DarkIronMiner_Mini",
+      "name": "Dark Iron Miner",
+      "aliases_zh": [
+        "黑铁矿工"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 28,
+      "asset": "DarkspearTroll_Mini",
+      "name": "Darkspear Troll",
+      "aliases_zh": [
+        "暗矛巨魔"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 29,
+      "asset": "DefiasBandits_Mini",
+      "name": "Defias Bandits",
+      "aliases_zh": [
+        "迪菲亚盗贼"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 30,
+      "asset": "DireBatlings_Mini",
+      "name": "Dire Batlings",
+      "aliases_zh": [
+        "恐怖蝙蝠",
+        "可怕小蝙蝠"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 31,
+      "asset": "DoomhammerLeader_Mini",
+      "name": "Orgrim Doomhammer",
+      "aliases_zh": [
+        "毁灭之锤 (奥格瑞姆)",
+        "奥格瑞姆·毁灭之锤"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 32,
+      "asset": "Drake_Mini",
+      "name": "Drake",
+      "aliases_zh": [
+        "幼龙"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 33,
+      "asset": "DrakkisathLeader_Mini",
+      "name": "General Drakkisath",
+      "aliases_zh": [
+        "达基萨斯将军"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "live-export-2026-10-18"
+    },
+    {
+      "short_id": 34,
+      "asset": "DruidOfClaw_Mini",
+      "name": "Druid of the Claw",
+      "aliases_zh": [
+        "利爪德鲁伊"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 35,
+      "asset": "Dryad_Mini",
+      "name": "Dryad",
+      "aliases_zh": [
+        "树妖"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 36,
+      "asset": "EarthElemental_Mini",
+      "name": "Earth Elemental",
+      "aliases_zh": [
+        "土元素"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 37,
+      "asset": "ThaurissanLeader_Mini",
+      "name": "Emperor Thaurissan",
+      "aliases_zh": [
+        "索瑞森大帝"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 38,
+      "asset": "FaerieDragon_Mini",
+      "name": "Faerie Dragon",
+      "aliases_zh": [
+        "精灵龙"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 39,
+      "asset": "FireElemental_Mini",
+      "name": "Fire Elemental",
+      "aliases_zh": [
+        "火元素"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "live-export-2026-10-18"
+    },
+    {
+      "short_id": 40,
+      "asset": "Firehammer_Mini",
+      "name": "Firehammer",
+      "aliases_zh": [
+        "火锤矮人"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 41,
+      "asset": "Flamewaker_Mini",
+      "name": "Flamewaker",
+      "aliases_zh": [
+        "火妖"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 42,
+      "asset": "Footmen_Mini",
+      "name": "Footmen",
+      "aliases_zh": [
+        "步兵"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 43,
+      "asset": "Gargoyle_Mini",
+      "name": "Gargoyle",
+      "aliases_zh": [
+        "石像鬼"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 44,
+      "asset": "Ghoul_Mini",
+      "name": "Ghoul",
+      "aliases_zh": [
+        "食尸鬼"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 45,
+      "asset": "GnollBrute_Mini",
+      "name": "Gnoll Brute",
+      "aliases_zh": [
+        "豺狼人蛮兵"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 46,
+      "asset": "S.A.F.E.PilotFlyingMachine_Mini",
+      "name": "S.A.F.E. Pilot",
+      "aliases_zh": [
+        "侏儒飞行员 (S.A.F.E.)"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 47,
+      "asset": "GoblinSapper_Mini",
+      "name": "Goblin Sapper",
+      "aliases_zh": [
+        "地精工兵"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 48,
+      "asset": "GrommashLeader_Mini",
+      "name": "Grommash Hellscream",
+      "aliases_zh": [
+        "格罗玛什·地狱咆哮"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 49,
+      "asset": "GryphonRider_Mini",
+      "name": "Gryphon Rider",
+      "aliases_zh": [
+        "狮鹫骑士"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 50,
+      "asset": "Harpy_Mini",
+      "name": "Harpies",
+      "aliases_zh": [
+        "鹰身人"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "live-export-2026-10-18"
+    },
+    {
+      "short_id": 51,
+      "asset": "HarvestGolem_Mini",
+      "name": "Harvest Golem",
+      "aliases_zh": [
+        "麦田傀儡"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 52,
+      "asset": "HeadlessHorseman_Mini",
+      "name": "Headless Horseman",
+      "aliases_zh": [
+        "无头骑士"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 53,
+      "asset": "HoggerLeader_Mini",
+      "name": "Hogger",
+      "aliases_zh": [
+        "霍格"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 54,
+      "asset": "Huntress_Mini",
+      "name": "Huntress",
+      "aliases_zh": [
+        "女猎手"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 55,
+      "asset": "JainaLeader_Mini",
+      "name": "Jaina Proudmoore",
+      "aliases_zh": [
+        "吉安娜·普罗德摩尔"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 56,
+      "asset": "MaievLeader_Mini",
+      "name": "Maiev Shadowsong",
+      "aliases_zh": [
+        "玛维·影歌"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 57,
+      "asset": "MalfurionLeader_Mini",
+      "name": "Malfurion",
+      "aliases_zh": [
+        "玛法里奥·怒风"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 58,
+      "asset": "MeatWagon_Mini",
+      "name": "Meat Wagon",
+      "aliases_zh": [
+        "绞肉车"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 59,
+      "asset": "MoltenGiant_Mini",
+      "name": "Molten Giant",
+      "aliases_zh": [
+        "熔岩巨人",
+        "熔核巨人"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 60,
+      "asset": "Moonkin_Mini",
+      "name": "Moonkin",
+      "aliases_zh": [
+        "枭兽 (咕咕)"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 61,
+      "asset": "Mountaineer_Mini",
+      "name": "Mountaineer",
+      "aliases_zh": [
+        "巡山人"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 62,
+      "asset": "MountaineerDwarf_Mini",
+      "name": "MountaineerDwarf",
+      "aliases_zh": [
+        "巡山矮人"
+      ],
+      "role": "mini",
+      "playable": false,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 63,
+      "asset": "MurlocTidehunters_Mini",
+      "name": "Murloc Tidehunters",
+      "aliases_zh": [
+        "鱼人猎潮者"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 64,
+      "asset": "Necromancer_Mini",
+      "name": "Necromancer",
+      "aliases_zh": [
+        "通灵师"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 65,
+      "asset": "OgreMage_Mini",
+      "name": "Ogre Mage",
+      "aliases_zh": [
+        "食人魔魔法师"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 66,
+      "asset": "OldMurkEyeLeader_Mini",
+      "name": "Old Murk-Eye",
+      "aliases_zh": [
+        "老瞎眼"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 67,
+      "asset": "OnuLeader_Mini",
+      "name": "Onu",
+      "aliases_zh": [
+        "奥努"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 68,
+      "asset": "PlagueFarmer_Mini",
+      "name": "Plague Farmer",
+      "aliases_zh": [
+        "瘟疫农夫",
+        "南瓜射手"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "live-export-2026-10-18"
+    },
+    {
+      "short_id": 69,
+      "asset": "Prowler_Mini",
+      "name": "Prowler",
+      "aliases_zh": [
+        "潜行潜伏者 (猎豹)",
+        "潜行狼"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 70,
+      "asset": "Pyromancer_Mini",
+      "name": "Pyromancer",
+      "aliases_zh": [
+        "炎术师"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 71,
+      "asset": "Quilboar_Mini",
+      "name": "Quilboar",
+      "aliases_zh": [
+        "野猪人"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "live-import-export-2026-10-18"
+    },
+    {
+      "short_id": 72,
+      "asset": "RagnarosLeader_Mini",
+      "name": "Ragnaros",
+      "aliases_zh": [
+        "拉格纳罗斯"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 73,
+      "asset": "Raptors_Mini",
+      "name": "Raptors",
+      "aliases_zh": [
+        "迅猛龙"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 74,
+      "asset": "RendLeader_Mini",
+      "name": "Rend Blackhand",
+      "aliases_zh": [
+        "雷德·黑手"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 75,
+      "asset": "Shaman_Mini",
+      "name": "Frostwolf Shaman",
+      "aliases_zh": [
+        "霜狼萨满祭司"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 76,
+      "asset": "SkeletonParty_Mini",
+      "name": "Skeleton Party",
+      "aliases_zh": [
+        "骷髅小队"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 77,
+      "asset": "SkeletonWarrior_Mini",
+      "name": "Skeletons",
+      "aliases_zh": [
+        "骷髅战士"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 78,
+      "asset": "SneedLeader_Mini",
+      "name": "Sneed",
+      "aliases_zh": [
+        "斯尼德"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 79,
+      "asset": "Spiderlings_Mini",
+      "name": "Spiderlings",
+      "aliases_zh": [
+        "小蜘蛛"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "live-import-export-2026-10-18"
+    },
+    {
+      "short_id": 80,
+      "asset": "StonehoofTauren_Mini",
+      "name": "Stonehoof Tauren",
+      "aliases_zh": [
+        "牛头人奔踏者"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 81,
+      "asset": "SwollTroll_Mini",
+      "name": "Swole Troll",
+      "aliases_zh": [
+        "狂暴巨魔"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 82,
+      "asset": "SylvanasLeader_Mini",
+      "name": "Sylvanas Windrunner",
+      "aliases_zh": [
+        "希尔瓦娜斯·风行者"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 83,
+      "asset": "TirionLeader_Mini",
+      "name": "Tirion Fordring",
+      "aliases_zh": [
+        "提里奥·弗丁"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 84,
+      "asset": "Treant_Mini",
+      "name": "Treant",
+      "aliases_zh": [
+        "树人"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 85,
+      "asset": "Vultures_Mini",
+      "name": "Vultures",
+      "aliases_zh": [
+        "秃鹫"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "live-import-export-2026-10-18"
+    },
+    {
+      "short_id": 86,
+      "asset": "WarsongGrunts_Mini",
+      "name": "Warsong Grunts",
+      "aliases_zh": [
+        "战歌步兵"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 87,
+      "asset": "WarsongRaider_Mini",
+      "name": "Warsong Raider",
+      "aliases_zh": [
+        "战歌掠夺者",
+        "战歌狼骑兵"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 88,
+      "asset": "WhelpEggs_Mini",
+      "name": "Whelp Eggs",
+      "aliases_zh": [
+        "龙蛋"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 89,
+      "asset": "WitchDoctor_Mini",
+      "name": "Witch Doctor",
+      "aliases_zh": [
+        "巫医"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 90,
+      "asset": "Worgen_Mini",
+      "name": "Worgen",
+      "aliases_zh": [
+        "狼人"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 91,
+      "asset": "YseraLeader_Mini",
+      "name": "Ysera",
+      "aliases_zh": [
+        "伊瑟拉"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 92,
+      "asset": "MountaineerBear_Mini",
+      "name": "MountaineerBear",
+      "aliases_zh": [
+        "巡山黑熊"
+      ],
+      "role": "mini",
+      "playable": false,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 93,
+      "asset": "Priestess_Mini",
+      "name": "Priestess",
+      "aliases_zh": [
+        "艾露恩女祭司"
+      ],
+      "role": "mini",
+      "playable": true,
+      "verification": "live-export-2026-10-18"
+    },
+    {
+      "short_id": 94,
+      "asset": "ArthasLeader_Mini",
+      "name": "Arthas Menethil",
+      "aliases_zh": [
+        "阿尔萨斯 (巫妖王)"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    },
+    {
+      "short_id": 95,
+      "asset": "ThrallLeader_Mini",
+      "name": "Thrall",
+      "aliases_zh": [
+        "萨尔"
+      ],
+      "role": "leader",
+      "playable": true,
+      "verification": "report-only"
+    }
+  ]
+}

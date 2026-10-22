@@ -1,0 +1,4 @@
+interface:
+  display_name: "魔兽大作战"
+  short_description: "魔兽大作战总入口，按活动分派子技能并共用配队、助手控制和任务核验"
+  default_prompt: "使用 $warcraft-rumble 根据当前活动和我的目标，选择对应子技能并执行任务。"

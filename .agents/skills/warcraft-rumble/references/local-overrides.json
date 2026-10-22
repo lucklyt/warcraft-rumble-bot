@@ -1,0 +1,19 @@
+{
+  "observed": "2026-10-17",
+  "scope": "Equipped talent effects for the observed loadout; not corrections to base data",
+  "units": [
+    {
+      "name": "Warsong Grunts",
+      "cost_hint": 4,
+      "additional_traits": [
+        "Armored"
+      ],
+      "talent": "保持警戒",
+      "evidence": "build/darkmoon-study/attributes.png",
+      "note": "用户确认：基础5费，保持警戒减1费后为4费；附加护甲，任务计数尚待验证",
+      "base_cost": 5,
+      "cost_modifier": -1,
+      "modifier_source": "talent: Guard Duty / 保持警戒"
+    }
+  ]
+}

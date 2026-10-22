@@ -8,7 +8,10 @@ public final class Frame: @unchecked Sendable {
     public let pixels: [UInt8]
     public let originalSize: CGSize
     public let capturedAt = Date()
-    public let width = 1080, height = 1920
+    public let width: Int, height: Int
+    public var bounds: CGRect { CGRect(x: 0,y: 0,width: width,height: height) }
+    public lazy var contentBounds: CGRect = visibleContent()
+    public lazy var combatHUD: CombatHUD? = HUDLocator().locate(self)
     public convenience init(data: Data) throws {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
@@ -17,27 +20,47 @@ public final class Frame: @unchecked Sendable {
         try self.init(image: image)
     }
     public init(image source: CGImage) throws {
-        originalSize = CGSize(width: source.width, height: source.height)
-        var bytes = [UInt8](repeating: 0, count: 1080 * 1920 * 4)
-        var normalized: CGImage?
-        bytes.withUnsafeMutableBytes { raw in
-            let context = CGContext(data: raw.baseAddress, width: 1080, height: 1920,
-                                    bitsPerComponent: 8, bytesPerRow: 4320,
-                                    space: CGColorSpaceCreateDeviceRGB(),
-                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)!
-            context.interpolationQuality = .high
-            context.draw(source, in: CGRect(x: 0, y: 0, width: 1080, height: 1920))
-            normalized = context.makeImage()
+        let width = source.width, height = source.height
+        self.width = width; self.height = height
+        originalSize = CGSize(width: width,height: height)
+        var bytes = [UInt8](repeating: 0,count: width*height*4)
+        let rendered = bytes.withUnsafeMutableBytes { raw -> CGImage? in
+            guard let context = CGContext(data: raw.baseAddress,width: width,height: height,
+                bitsPerComponent: 8,bytesPerRow: width*4,space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return nil }
+            context.draw(source,in: CGRect(x: 0,y: 0,width: width,height: height))
+            return context.makeImage()
         }
-        guard let normalized = normalized else { throw EngineError.message("无法转换截图") }
-        pixels = bytes; image = normalized
+        guard let rendered else { throw EngineError.message("无法读取截图") }
+        pixels = bytes; image = rendered
     }
     public func rgb(_ x: Int, _ y: Int) -> (Double, Double, Double) {
-        let i = (max(0, min(1919, y)) * 1080 + max(0, min(1079, x))) * 4
-        return (Double(pixels[i]), Double(pixels[i+1]), Double(pixels[i+2]))
+        guard x >= 0, y >= 0, x < width, y < height else { return (0,0,0) }
+        let i = (y*width+x)*4
+        return (Double(pixels[i]),Double(pixels[i+1]),Double(pixels[i+2]))
     }
     public func crop(_ rect: CGRect) -> CGImage? {
-        image.cropping(to: rect.intersection(CGRect(x: 0, y: 0, width: 1080, height: 1920)))
+        let clipped = rect.intersection(bounds)
+        return clipped.isEmpty || clipped.isNull ? nil : image.cropping(to: clipped)
+    }
+    // Remove only continuous, almost-black edge bands. Keep screenshot coordinates.
+    private func visibleContent() -> CGRect {
+        func darkRow(_ y: Int) -> Bool {
+            let samples = Array(stride(from: 0,to: width,by: max(1,width/160)))
+            return samples.filter { let c = rgb($0,y); return max(c.0,c.1,c.2) < 12 }.count > Int(Double(samples.count)*0.985)
+        }
+        func darkColumn(_ x: Int) -> Bool {
+            let samples = Array(stride(from: 0,to: height,by: max(1,height/160)))
+            return samples.filter { let c = rgb(x,$0); return max(c.0,c.1,c.2) < 12 }.count > Int(Double(samples.count)*0.985)
+        }
+        var top = 0, bottom = height, left = 0, right = width
+        while top < height/4 && darkRow(top) { top += 1 }
+        while bottom > height*3/4 && darkRow(bottom-1) { bottom -= 1 }
+        while left < width/4 && darkColumn(left) { left += 1 }
+        while right > width*3/4 && darkColumn(right-1) { right -= 1 }
+        // A blank/loading image supplies no layout evidence.
+        if top == height/4 || left == width/4 { return bounds }
+        return CGRect(x: left,y: top,width: right-left,height: bottom-top)
     }
     public func save(to url: URL) throws {
         guard let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
@@ -71,15 +94,42 @@ public struct TextToken: Sendable {
     }
 }
 
+/// Broad search hints only; actions always use detected element bounds.
+public enum TextZone: Sendable {
+    case any, header, content, lower, footer, tabs
+    public func contains(_ y: Double,in rect: CGRect) -> Bool {
+        let fraction = (y-rect.minY)/max(1,rect.height)
+        switch self {
+        case .any: return true
+        case .header: return fraction < 0.22
+        case .content: return fraction >= 0.1 && fraction < 0.85
+        case .lower: return fraction >= 0.4
+        case .footer: return fraction >= 0.7
+        case .tabs: return fraction >= 0.15 && fraction < 0.55
+        }
+    }
+}
+
 public struct TextSnapshot: Sendable {
     public let tokens: [TextToken]
-    public init(tokens: [TextToken]) { self.tokens = tokens }
-    public func find(_ target: String, exact: Bool = false, y: ClosedRange<Double> = 0...1920) -> TextToken? {
-        tokens.filter { $0.confidence >= 0.25 && y.contains($0.rect.midY) &&
+    public let viewport: CGRect
+    public init(tokens: [TextToken], viewport: CGRect) {
+        self.tokens = tokens; self.viewport = viewport
+    }
+    public var hasTimer: Bool {
+        tokens.contains { zoneToken in
+            TextZone.header.contains(zoneToken.rect.midY,in: viewport) &&
+            // Vision may merge the adjacent pause icon into the clock token.
+            // Accept a valid clock substring, but not a longer number/version.
+            Self.cleaned(zoneToken.text).range(of: #"(?<![0-9])[0-9][:：][0-5][0-9](?![0-9])"#,options: .regularExpression) != nil
+        }
+    }
+    public func find(_ target: String, exact: Bool = false, zone: TextZone = .any) -> TextToken? {
+        tokens.filter { $0.confidence >= 0.25 && zone.contains($0.rect.midY,in: viewport) &&
             (exact ? Self.cleaned($0.text) == Self.cleaned(target) : Self.cleaned($0.text).contains(Self.cleaned(target))) }
             .max { $0.confidence < $1.confidence }
     }
-    public func has(_ target: String, y: ClosedRange<Double> = 0...1920) -> Bool { find(target, y: y) != nil }
+    public func has(_ target: String, zone: TextZone = .any) -> Bool { find(target, zone: zone) != nil }
     public static func cleaned(_ text: String) -> String {
         text.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "！", with: "!")
             .replacingOccurrences(of: "晋通难度合作", with: "普通难度合作")
@@ -92,8 +142,8 @@ public final class TextRecognizer: @unchecked Sendable {
     public init() {}
     public func cancel() { lock.lock(); let request = current; lock.unlock(); request?.cancel() }
     public func recognize(_ frame: Frame, region: CGRect? = nil, numeric: Bool = false) throws -> TextSnapshot {
-        let rect = region ?? CGRect(x: 0, y: 0, width: 1080, height: 1920)
-        guard let image = frame.crop(rect) else { return TextSnapshot(tokens: []) }
+        let rect = (region ?? frame.contentBounds).intersection(frame.bounds)
+        guard let image = frame.crop(rect) else { return TextSnapshot(tokens: [],viewport: frame.contentBounds) }
         let request = VNRecognizeTextRequest()
         lock.lock(); current = request; lock.unlock()
         defer { lock.lock(); current = nil; lock.unlock() }
@@ -101,7 +151,7 @@ public final class TextRecognizer: @unchecked Sendable {
         request.recognitionLanguages = numeric ? ["en-US"] : ["zh-Hans", "en-US"]
         request.usesLanguageCorrection = false
         request.minimumTextHeight = numeric ? 0.1 : 0.008
-        request.customWords = numeric ? [] : ["万圣节", "普通难度合作", "英雄难度合作", "万圣节坚守", "加入队列", "夜色镇", "火箭树"]
+        request.customWords = numeric ? [] : ["弧光涌动", "弧光", "万圣节", "普通难度合作", "英雄难度合作", "万圣节坚守", "加入队列", "夜色镇", "火箭树"]
         try VNImageRequestHandler(cgImage: image).perform([request])
         let tokens = (request.results ?? []).compactMap { observation -> TextToken? in
             guard let best = observation.topCandidates(1).first else { return nil }
@@ -110,7 +160,7 @@ public final class TextRecognizer: @unchecked Sendable {
                            width: b.width * rect.width, height: b.height * rect.height)
             return TextToken(text: best.string, confidence: best.confidence, rect: r)
         }
-        return TextSnapshot(tokens: tokens)
+        return TextSnapshot(tokens: tokens,viewport: frame.contentBounds)
     }
     public func number(_ frame: Frame, region: CGRect, allowed: ClosedRange<Int>, allowLeadingPlus: Bool = false) throws -> (Int, Float)? {
         let snapshot = try recognize(frame, region: region, numeric: true)
@@ -162,34 +212,62 @@ public final class TemplateLibrary: @unchecked Sendable {
         let result = Pattern(width: w,height: h,samples: samples,mean: mean,norm: norm)
         patterns[name] = result; return result
     }
-    public func match(_ name: String, frame: Frame, region: CGRect, threshold: Double = 0.82) -> TemplateMatch? {
+    public func match(_ name: String, frame: Frame, region: CGRect? = nil, threshold: Double = 0.82,
+                      objectWidth: ClosedRange<Double>? = nil) -> TemplateMatch? {
         guard let p = pattern(name), p.norm > 1 else { return nil }
-        let minX = max(0,Int(region.minX)), minY = max(0,Int(region.minY))
-        let maxX = min(1080-p.width,Int(region.maxX)-p.width)
-        let maxY = min(1920-p.height,Int(region.maxY)-p.height)
-        guard maxX >= minX, maxY >= minY else { return nil }
-        func score(_ x: Int, _ y: Int) -> Double {
-            var sum = 0.0, square = 0.0, dot = 0.0
-            for s in p.samples {
-                let i = ((y+s.1)*1080+x+s.0)*4
-                let v = Double(frame.pixels[i])*0.299+Double(frame.pixels[i+1])*0.587+Double(frame.pixels[i+2])*0.114
-                sum += v; square += v*v; dot += v*(s.2-p.mean)
-            }
-            let variance = square - sum*sum/Double(p.samples.count)
-            return variance > 1 ? dot/(sqrt(variance)*p.norm) : 0
+        let region = (region ?? frame.contentBounds).intersection(frame.bounds)
+        guard !region.isEmpty, !region.isNull else { return nil }
+        // Search object scale, never resize the screenshot or transform input coordinates.
+        var best: (Double,Int,Int,Double) = (0,0,0,1)
+        let maximumScale = min(region.width/Double(p.width),region.height/Double(p.height),
+                               (objectWidth?.upperBound ?? .infinity)/Double(p.width))
+        let minimumScale = objectWidth.map { $0.lowerBound/Double(p.width) } ?? max(0.1,12.0/Double(min(p.width,p.height)))
+        guard maximumScale >= minimumScale else { return nil }
+        var scales: [Double] = []
+        var scale = minimumScale
+        while scale <= maximumScale {
+            scales.append(scale); scale *= 1.10
         }
-        var best = (0.0,minX,minY)
-        for y in stride(from: minY, through: maxY, by: 5) {
-            for x in stride(from: minX, through: maxX, by: 5) {
-                let s = score(x,y); if s > best.0 { best = (s,x,y) }
+        // Include the source template exactly, independent of screenshot dimensions.
+        if minimumScale <= 1 && maximumScale >= 1 { scales.append(1) }
+        for pass in 0...1 {
+            let anchor = best
+            let radius = max(Double(p.width),Double(p.height))*anchor.3*0.15+4
+            let searchRegion = pass == 0 ? region : region.intersection(CGRect(x: Double(anchor.1)-radius,y: Double(anchor.2)-radius,width: radius*2+Double(p.width)*anchor.3*1.1,height: radius*2+Double(p.height)*anchor.3*1.1))
+            let passScales = pass == 0 ? scales : stride(from: 0.9,through: 1.1,by: 0.02).map { anchor.3*$0 }.filter { $0 >= minimumScale && $0 <= maximumScale }
+            for scale in passScales {
+                let w = Int(ceil(Double(p.width)*scale)), h = Int(ceil(Double(p.height)*scale))
+                let minX = max(0,Int(searchRegion.minX)), minY = max(0,Int(searchRegion.minY))
+                let maxX = min(frame.width-w,Int(searchRegion.maxX)-w), maxY = min(frame.height-h,Int(searchRegion.maxY)-h)
+                guard w > 3, h > 3, maxX >= minX, maxY >= minY else { continue }
+                func score(_ x: Int,_ y: Int) -> Double {
+                    var sum = 0.0, square = 0.0, dot = 0.0
+                    for s in p.samples {
+                        let i = ((y+Int(Double(s.1)*scale))*frame.width+x+Int(Double(s.0)*scale))*4
+                        let v = Double(frame.pixels[i])*0.299+Double(frame.pixels[i+1])*0.587+Double(frame.pixels[i+2])*0.114
+                        sum += v; square += v*v; dot += v*(s.2-p.mean)
+                    }
+                    let variance = square-sum*sum/Double(p.samples.count)
+                    return variance > 1 ? dot/(sqrt(variance)*p.norm) : 0
+                }
+                let step = max(2,Int(min(w,h)/12))
+                var local = (0.0,minX,minY)
+                for y in stride(from: minY,through: maxY,by: step) {
+                    if Task.isCancelled { return nil }
+                    for x in stride(from: minX,through: maxX,by: step) {
+                        let s = score(x,y); if s > local.0 { local = (s,x,y) }
+                    }
+                }
+                let coarse = local
+                for y in max(minY,coarse.2-step)...min(maxY,coarse.2+step) {
+                    for x in max(minX,coarse.1-step)...min(maxX,coarse.1+step) {
+                        let s = score(x,y); if s > local.0 { local = (s,x,y) }
+                    }
+                }
+                if local.0 > best.0 { best = (local.0,local.1,local.2,scale) }
             }
         }
-        let coarse = best
-        for y in max(minY,coarse.2-4)...min(maxY,coarse.2+4) {
-            for x in max(minX,coarse.1-4)...min(maxX,coarse.1+4) {
-                let s = score(x,y); if s > best.0 { best = (s,x,y) }
-            }
-        }
-        return best.0 >= threshold ? TemplateMatch(score: best.0, center: CGPoint(x: best.1+p.width/2,y: best.2+p.height/2)) : nil
+        guard best.0 >= threshold else { return nil }
+        return TemplateMatch(score: best.0,center: CGPoint(x: Double(best.1)+Double(p.width)*best.3/2,y: Double(best.2)+Double(p.height)*best.3/2))
     }
 }

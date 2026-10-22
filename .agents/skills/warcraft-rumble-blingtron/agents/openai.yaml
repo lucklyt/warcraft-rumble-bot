@@ -1,0 +1,4 @@
+interface:
+  display_name: "魔兽大作战 · 布林顿"
+  short_description: "读取布林顿当前要求，复用魔兽大作战总入口进行配队、对战和进度核验"
+  default_prompt: "使用 $warcraft-rumble-blingtron 读取布林顿任务，按总入口规则完成并核验。"
