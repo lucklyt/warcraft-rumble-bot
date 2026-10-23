@@ -1,147 +1,159 @@
-# Python学习实践-简单游戏自动化脚本的实现
+# 魔兽大作战小助手
 
-## 基本框架
+原生 macOS 自动化助手，使用 SwiftUI 界面和 Swift 识别、部署引擎，通过 Android 模拟器运行《魔兽大作战》。默认使用 ADB 截图和输入，不占用 macOS 鼠标，运行应用不需要 Python。
 
-![framework](static/docs/framework.png)
+仓库同时提供 Agent SKILL：由 agent 读取活动每日要求、调整阵容、选择模式、核验进度和领奖，再把战斗交给小助手。
 
-### Adaptor
+## 安装
 
-适配层主要与系统App通信及自动化操控。
+### 使用安装包
 
-* 模拟器上的Android App: 使用ADB进行交互，推荐第三方客户端AdbShell，接口封装度高。如果用官方下载的adb工具，Python中需要通过子进程调用，比较麻烦。ADB协议本身就是跨平台的。
-* windows App: 比如想要打开或者关闭模拟器，使用Python子进程运行windows cmd来实现。
-* mac app: mac m芯片可原生运行大部分ios app，使用appscript来开启、全屏化及关闭App，使用pyautogui模拟鼠标和键盘自动化控制App。
+从 [GitHub Releases](https://github.com/lucklyt/warcraft-rumble-bot/releases) 下载适合设备的 macOS 安装包，打开 DMG，将“魔兽大作战小助手”拖入 Applications。
 
-### Detector
+**版本区别：**目前已发布的 `v0.2.0` 是较早的 Apple Silicon 安装包，尚未包含当前分支新增的独立弧光模式、视觉定位改进和完整 SKILL。体验本文所述当前功能，请使用下面的源码构建方式。
 
-识别层主要检测App当前的状态信息，供上层使用。
+应用要求 macOS 14 或更新版本，使用 ad-hoc 签名，尚未做 Developer ID 公证。模拟器、游戏和 ADB 均需另外准备，安装包不包含它们。
 
-* cnocr: 检测画面中的文本信息。
-* opencv: 提供图像匹配、图像比较等能力，检测画面是否存在目标图像。
-* yolo模型: 目标检测模型，通过数据集进行训练，可提供更精确的目标识别能力。
-* 其他诸如APP是否在运行等基础信息。
+### 从源码构建当前版本
 
-### Processor
+安装完整 Xcode 后，在仓库根目录执行：
 
-处理层主要根据识别层提供的数据，判断游戏当前的场景(或状态,下文场景状态混用，意思一样)并进行决策执行。
-
-* 游戏中的每个场景(状态)都有一个对应的processor。
-* processor会检测当前App是否处于其负责的场景。
-* processor运行自己的决策逻辑，最终输出操作指令给适配层执行。
-
-### Schedule
-
-调度层根据游戏流程来编排Processor执行顺序，并处理各种意外情况，保证程序稳定正确运行。
-
-### UI
-
-ui提供图形化的用户操作界面，可以修改配置并启动或关闭程序。
-
-### Config
-
-程序运行时依赖的配置项，可通过UI让用户修改。
-
-
-## 主要使用的仓库
-
-* [adb-shell](https://github.com/JeffLIrion/adb_shell) ADB的Python实现，和Android模拟器进行交互。
-* [PyAutoGUI](https://github.com/asweigart/pyautogui) 纯Python跨平台的GUI自动化工具，可用程序自动控制鼠标和键盘操作。
-* [appscript](https://github.com/hhas/appscript/blob/master/py-appscript/README.rst)  高层级用户友好的AppleEvent桥接器，使用Python控制 [AppleScriptable](https://developer.apple.com/documentation/scriptingbridge) Mac应用程序。
-* [cnocr](https://github.com/breezedeus/CnOCR) 使用非常便捷的开源ocr框架。
-* [opencv-python](https://github.com/opencv/opencv-python) 强大的计算机图像处理引擎的Python SDK。
-* [YOLOv8](https://github.com/ultralytics/ultralytics) 上手比较容易地识别模型训练引擎，速度和准确性都非常好。
-* [nicegui](https://github.com/zauberzeug/nicegui/) Python的GUI框架，没发现比这个使用更简单的了，基于web技术。
-* [pyinstaller](https://github.com/pyinstaller/pyinstaller) 将Python脚本构建成应用程序，支持多平台。
-* [pyyaml](https://github.com/yaml/pyyaml) Python读写yaml配置文件。
-
-## 使用方法
-### 从源码编译
-需要安装Python3.12,运行ps脚本构建GUI应用。
-#### windows
-构建windows应用程序依赖MSVC工具集，提前[下载](https://visualstudio.microsoft.com/zh-hans/visual-cpp-build-tools/)安装。
-
-在项目根目录下运行以下命令编译构建:
-```shell
-pip install -r requirements.win.txt
-./py_to_exe.ps1
-```
-编译好的应用在dist目录下，运行warcraft_rumble_bot.exe即可启动。
-
-#### MacOS
-
-原生应用的界面与自动化引擎均为 Swift，不需要 Python、NiceGUI、WebView、ONNX 或 PyInstaller。
-
-```shell
+```sh
 ./scripts/build_native_macos.sh
 open dist/RumbleNative.app
 ```
 
-需要 macOS 14+、Swift 工具链，以及运行中的 Android 模拟器。运行页可选择 ADB 或 macOS 后台（实验）。
-默认使用 BlueStacks 自带的 `/Applications/BlueStacks.app/Contents/MacOS/hd-adb`；
-其他模拟器可在应用“设置…”（⌘,）中选择 Android platform-tools 的 `adb`。
-只有一个在线设备时自动选择；多个设备时必须填写序列号。
-配置、日志和诊断截图保存在 `~/Library/Application Support/WarcraftRumbleBot/`。
-首次启动可读取旧 YAML 的游戏模式、端口和定时时间；之后独立保存为 `native-config.json`。
-切换模式后会按当前页面归属逐层返回地图，再进入目标入口；匹配、战斗和结算优先完成。
-登录和账号选择页面会等待用户处理，不自动选择游客账号。
+生成的应用显示名称为“魔兽大作战小助手”。构建脚本优先使用 `/Applications/Xcode.app/Contents/Developer` 下的工具链。
 
-⌘R 启动，⌘. 停止；开始任务时自动保存配置。关闭主窗口后可通过菜单栏图标管理任务。
-ADB 方式在设备内部截图和输入。macOS 后台方式通过 ScreenCaptureKit 截取指定窗口，
-通过 Accessibility 检查窗口、CGEventPostToPid 发送目标进程事件，不使用 ADB。
-原生方式需要辅助功能和屏幕录制权限，先手动打开游戏地图或竞技菜单；窗口可被遮挡，不能最小化。
-原生方式启动时只测试地图/竞技菜单切换，通过后才开始任务；不支持强制重启 Android 游戏。
-**BlueStacks Air 5.21.790.7505 实测：窗口截图正常，后台点击未响应，兼容性测试失败。当前建议使用 ADB。**
-失败不会切换成全局鼠标输入或自动退回 ADB。两种方式共用识别、页面导航与严格轮换部署。
-应用不内嵌 ADB；使用 ad-hoc 签名，未做 Developer ID 公证。
+需要 DMG 安装包时执行：
 
-当前原生引擎直接使用截图中的文字、手牌和能量徽章位置，不再将截图统一缩放到固定分辨率。ADB 部署会托起卡牌并识别当前蓝色部署区域；无可靠蓝区时优先选择敌方目标，没有目标则使用战场中部兜底。macOS 实验通道仍使用友方结构锚点。上述方案尚未实现完整地形分割，也不区分治疗与伤害法术。
-
-识别方案、样本对照、已验证功能与限制见 [原生迁移评估](native/MIGRATION.md)。
-
-```shell
-# 原生应用与 XCTest 使用完整 Xcode 工具链
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --package-path native
-# 复现能量与卡牌识别对照；结果逐行输出 JSON，不操作设备
-native/.build/release/RumbleDiagnostics audit-tray static native/Evaluation/Frames/*.png
-```
-
-### macOS 安装包
-
-```shell
+```sh
 ./scripts/build_installer_macos.sh
 open dist/魔兽大作战小助手.dmg
 ```
 
-生成与应用一致的石板、黄铜边框安装盘，将“魔兽大作战小助手”拖到 Applications 即可安装。
-应用使用深蓝满幅图标，避免系统添加白色底板；Applications 使用配套的黄铜文件夹图标。
-安装盘中使用本地 Finder 替身指向 `/Applications`，只定制替身图标，不修改系统文件夹。
-脚本使用 Swift 绘制安装背景、`dmgbuild 1.6.5` 写入 Finder 布局，最后校验镜像。
-首次构建安装盘需要 Python 3 和网络，在忽略的 `build/dmg-tools` 内创建独立构建环境；
-这些打包依赖不会进入 `.app` 或安装包，应用运行不需要 Python。
-本地应用使用 ad-hoc 签名，未做 Developer ID 公证。
+DMG 构建额外需要 Python 3 和网络，脚本会在 `build/dmg-tools` 创建环境并安装 `dmgbuild`。这些工具仅用于打包，不是应用运行依赖。
 
-以下为旧版 NiceGUI 构建方式：
+## 第一次运行
 
-在项目根目录下运行以下命令编译构建:
-```shell
-brew install powershell/tap/powershell
-pip install -r requirements.darwin.txt
-pwsh ./py_to_exe.ps1
+1. 启动 Android 模拟器，安装游戏，手动登录账号并进入游戏地图。本机主要使用 BlueStacks Air，助手不内置模拟器，也不代替用户登录。
+2. 开启模拟器的 ADB 连接。助手“控制方式”选择 **ADB**，“ADB 端口”填写模拟器的实际端口，默认 `5555`。
+3. 默认使用 BlueStacks 自带的 `/Applications/BlueStacks.app/Contents/MacOS/hd-adb`。使用其他模拟器时，在“设置…”（`⌘,`）中选择对应的 `adb` 可执行文件。
+4. 只有一个在线 Android 设备时会自动选择；有多个设备时，在设置中填写设备序列号。没有在线设备时，助手会尝试连接 `127.0.0.1:端口`。
+5. 在游戏中准备好主将、阵容及目标页面，再选择助手模式并开始。普通任务、竞技和万圣节建议从地图开始；弧光任务优先先打开目标区域的弧光关卡列表或详情。
+
+ADB 在 Android 设备内部截图和发送触摸，不使用桌面鼠标。运行期间可以使用电脑上的其他应用；手动换阵容、切换页面或操作游戏前，先停止助手，避免同时发送输入。
+
+## 选择任务模式
+
+| 界面选项 | 用途与行为 |
+| --- | --- |
+| 普通任务 | 进入普通“任务！”对战，**不做弧光任务**。 |
+| 弧光任务 | 只处理弧光关卡，不转刷普通任务；识别当前区域 `5/5` 后停止，不自动切到另一个区域。 |
+| 竞技 | 进入竞技对战并循环。 |
+| 万圣节 · 普通合作 | 选择万圣节普通难度合作。 |
+| 冬幕节 / 阿尔萨斯 | 保留的活动模式，当前开放情况和兼容性需在实际活动页面确认。 |
+| 自动 | 本次运行先进行 20 场普通任务，之后切到竞技；按结算场数计算，不是胜场，也不是自动完成所有活动每日。 |
+
+**弧光入口：**在地图找沿边界有青色光带、地块内有发光圆盘短柱的陆地区域，不是整块蓝色地面。镜头偏离时，可以点击弧光规则指示图钉归位，再点实际地块打开关卡。地图入口搜索次数有限，未找到会停止提示。当前区域 `5/5` 停止分支有回归测试，尚未通过完整区域通关的实机验证。
+
+切换模式后，助手会尝试逐层返回地图并进入目标页面。匹配、战斗和结算优先处理；登录和账号选择页面等待用户操作。
+
+## 开始、停止和定时
+
+- 点击右上角绿色播放图标开始，红色停止图标结束；快捷键为 `⌘R` / `⌘.`。
+- 开始时自动保存配置，没有单独的“保存配置”按钮。运行期间配置控件不可编辑。
+- 关闭主窗口不等于停止任务，可以从菜单栏图标停止任务、显示主窗口或退出应用。
+- 启用“定时运行”后，填写本地时间 `HH:mm`，支持跨午夜的运行时段。需要先启动助手进入运行状态；它不是关机后的系统计划任务，也不会替你启动模拟器。
+
+除弧光区域完成等专用停止条件外，助手会继续下一局。**目前没有按指定局数、胜场数自动停止或单局结算后暂停的通用选项。** 停止助手也不会取消游戏中已开始的战斗，结束后应核对当前游戏状态。
+
+## 用 Agent SKILL 做活动每日
+
+[魔兽大作战总入口](.agents/skills/warcraft-rumble/SKILL.md)维护共用配队规则、棋子资料、主将固定顺序、分享码工具和助手控制流程，按目标引用子技能：
+
+| SKILL | 负责的流程 |
+| --- | --- |
+| [暗月马戏团](.agents/skills/warcraft-rumble-darkmoon/SKILL.md) | 紫色眼睛门入口，读取每日要求并配队、对战、核验领奖。 |
+| [布林顿的奖赏](.agents/skills/warcraft-rumble-blingtron/SKILL.md) | 头顶迪斯科球的机器人入口，使用同一套每日任务工作流。 |
+| [万圣节](.agents/skills/warcraft-rumble-halloween/SKILL.md) | 区分每日要求与普通合作刷局。 |
+| [弧光任务](.agents/skills/warcraft-rumble-arclight/SKILL.md) | 定位弧光区域，交给独立弧光模式战斗，再核验进度和奖励。 |
+
+### 安装 SKILL
+
+支持项目技能发现的 agent 可直接读取本仓库的 `.agents/skills/`。需要全局使用时，将总入口与四个子技能**一起复制**到该 agent 的全局技能目录，保留五个目录的同级关系及全部子文件。
+
+例如安装到 `~/.agents/skills/`：
+
+```sh
+mkdir -p ~/.agents/skills
+for skill in warcraft-rumble warcraft-rumble-darkmoon warcraft-rumble-blingtron warcraft-rumble-halloween warcraft-rumble-arclight; do
+  cp -R ".agents/skills/$skill" ~/.agents/skills/
+done
 ```
-编译好的应用dmg安装包在当前目录下的warcraft_rumble_bot 0.0.0.dmg，打开拖动App图标到应用程序即可。
 
-原生小助手模式已分离：**普通任务**（`pve`）只做普通任务；**弧光任务**（`arclight`）只处理弧光区域，当前区域 5/5 后停止，不转刷普通任务。可先打开目标弧光关卡再启动；地图入口有限搜索未找到时停止并提示。
+也可以选择 `~/.codex/skills/`，具体以所用 agent 的发现规则为准。已有同名技能时先检查安装位置；如果已通过符号链接指向本仓库，无需重复复制。
 
+### 使用方式
 
-### Agent SKILL
+向能够读取 SKILL、查看模拟器画面并操作本机应用的 agent 提出任务，例如：
 
-[魔兽大作战总入口](.agents/skills/warcraft-rumble/SKILL.md)共用棋子资料、固定主将顺序、阵容分享码工具和助手控制流程，按目标引用四个子技能：
+> 使用 warcraft-rumble SKILL，帮我完成今天布林顿的奖赏每日任务。
 
-- [暗月马戏团每日](.agents/skills/warcraft-rumble-darkmoon/SKILL.md)
-- [布林顿的奖赏每日](.agents/skills/warcraft-rumble-blingtron/SKILL.md)
-- [万圣节](.agents/skills/warcraft-rumble-halloween/SKILL.md)
-- [弧光任务](.agents/skills/warcraft-rumble-arclight/SKILL.md)
+> 使用 warcraft-rumble SKILL，完成当前可用的弧光任务。
 
-支持项目技能发现的 agent 可直接读取仓库中的 `.agents/skills/`。安装到全局时，将上述五个同级目录一起复制到所用 agent 的技能目录（例如 `~/.agents/skills/` 或 `~/.codex/skills/`），保留相对引用和子目录。需要 Python 3 执行资料查询、分享码和只读日志脚本；原生小助手本身不依赖 Python。
+agent 需要具备本机截图、应用控制和 ADB 工具权限；只复制文档不会为 agent 增加这些能力。查询棋子、生成分享码及检查日志的脚本需要 Python 3，小助手应用本身仍不需要 Python。
 
-活动的任务解析、换阵容、进度核验及领奖由 agent 按 SKILL 执行，战斗交给原生助手。助手没有通用每日任务解析、自动换队或结算自动暂停；agent 必须监控并及时接管，仍可能多开一局。各子技能附实机证据及验证范围，不能把历史每日要求当成当前任务。
+默认流程是：读取当日原文和进度 → 先选主将 → 导入配装码并核对 → 选择模式 → 首场后核验增长 → 完成并领取对应每日奖励。任务没有明确阵容限制时，SKILL 使用约定的萨尔强力阵容；做完保留当前阵容，不自动恢复旧队。
+
+SKILL 不会让小助手凭空获得自动解析每日、自动换队或结算自动暂停的功能。agent 必须在结算时接管并回活动页面核验，响应延迟仍可能多开一局。每周任务和奖励商店不自动加入每日范围。实机记录和未验证部分见各子技能中的引用。
+
+## 识别与部署
+
+引擎直接使用原始截图中的文字框、手牌费用、能量徽章和界面元素定位，不要求统一缩放到固定分辨率。不同尺寸已有回归及部分实机验证，不代表所有设备、比例和地图均兼容。
+
+部署严格按槽位轮换：当前槽位费用不足时等待，不跳到下一张；发出部署后推进顺序，不依赖卡面变化确认，支持可重复出的卡牌。
+
+ADB 通道每次托起卡牌后重新截图：有可靠蓝色部署区域时选内部落点；没有可靠蓝区时优先选敌方目标，没有目标则使用战场中部兜底。当前不区分空投与法术，也不区分治疗与伤害法术，落点不是战术最优保证。macOS 实验通道仍使用友方结构锚点方案。
+
+实现、回归样本和实测边界见 [原生迁移评估](native/MIGRATION.md)。
+
+## macOS 后台控制（实验）
+
+设置中另有 macOS 后台通道，通过 ScreenCaptureKit 截取指定窗口，Accessibility 检查窗口，CGEventPostToPid 向目标进程发送事件。需要辅助功能和屏幕录制权限，手动打开游戏地图或竞技菜单，配置目标应用与窗口裁剪；窗口可被遮挡，不能最小化。
+
+**BlueStacks Air 5.21.790.7505 实测可截图，但后台点击没有响应。当前使用 BlueStacks 请选 ADB。** 实验通道启动时先测试地图与竞技菜单切换，失败不会启动任务，也不会自动改用全局鼠标或退回 ADB；它不能强制重启 Android 游戏。
+
+## 日志与排查
+
+配置、日志和诊断截图位于：
+
+```text
+~/Library/Application Support/WarcraftRumbleBot/
+├── native-config.json
+└── log/
+    └── native-时间戳.log
+```
+
+在“运行日志”中可筛选、复制或打开日志文件夹；设置中可切换信息/调试级别。每次启动重新计数，统计本轮任务时只看本次新日志。部署次数表示发出的部署指令，不等于已确认成功部署数；活动任务完成以游戏内进度为准。
+
+| 问题 | 检查与处理 |
+| --- | --- |
+| 无法连接设备 | 检查模拟器是否运行、ADB 是否开启、端口和可执行文件路径是否正确；多个设备时填写序列号。 |
+| 启动后一直等待 | 检查定时时段、登录弹窗和游戏当前页面；停止助手后手动回地图，弧光则打开目标弧光关卡，再开始。 |
+| 结算后卡在经验书二选一 | 停止助手，手动选择并处理完奖励弹窗，再回目标页面继续。 |
+| 找不到活动或模式不对 | 停止后核对活动标题、开放状态和所选模式，不把普通任务当作活动完成。 |
+| 获胜但每日进度不增加 | 核对任务原文、主将阵营、实际阵容和模式；助手胜场不能代替活动进度。 |
+
+## 开发与验证
+
+需要完整 Xcode 工具链。在仓库根目录运行：
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --package-path native -c release
+python3 -m unittest discover -s .agents/skills/warcraft-rumble/tests -v
+```
+
+Swift 测试覆盖导航、能量与手牌识别、开战按钮、部署选点等；分享码测试覆盖编解码、槽位和天赋索引。图像回归不等于真实设备完整流程验收。
+
+仓库中的 Python/NiceGUI、Windows 打包等文件是旧实现，保留作历史参考；当前使用入口为原生 macOS 应用和上述 SKILL。
