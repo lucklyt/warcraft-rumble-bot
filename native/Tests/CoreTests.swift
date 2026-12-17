@@ -83,6 +83,22 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(AutomationEngine.normalDetail(detail))
         let heroic = snapshot(tokens: [token("英雄难度合作",1220),token("解锁要求：普通难度合作",1420),token("开始!",1720),token("返回",1720)])
         XCTAssertFalse(AutomationEngine.normalDetail(heroic))
+        let winter = snapshot(tokens: [token("里维加兹的火箭树（英雄）",1100),token("开始！",1720),token("返回",1720)])
+        XCTAssertTrue(AutomationEngine.seasonalDetailMatches(winter,difficulty: "英雄难度合作",selectedCooperativeRow: true))
+        XCTAssertFalse(AutomationEngine.seasonalDetailMatches(winter,difficulty: "英雄难度合作",selectedCooperativeRow: false))
+        XCTAssertFalse(AutomationEngine.seasonalDetailMatches(winter,difficulty: "普通难度合作",selectedCooperativeRow: true))
+        XCTAssertFalse(AutomationEngine.seasonalDetailMatches(heroic,difficulty: "普通难度合作",selectedCooperativeRow: true))
+    }
+    func testWinterNormalDetailIsAcceptedWithoutHeroicTitle() {
+        func token(_ text: String,_ y: Double) -> TextToken {
+            TextToken(text: text,confidence: 1,rect: CGRect(x: 350,y: y,width: 200,height: 40))
+        }
+        let normal = snapshot(tokens: [token("里维加兹的火箭树",1100),token("开始！",1720),token("返回",1720)])
+        XCTAssertTrue(AutomationEngine.seasonalDetailMatches(normal,difficulty: "普通难度合作",selectedCooperativeRow: true))
+        XCTAssertFalse(AutomationEngine.seasonalDetailMatches(normal,difficulty: "英雄难度合作",selectedCooperativeRow: true))
+        XCTAssertFalse(AutomationEngine.seasonalDetailMatches(normal,difficulty: "普通难度合作",selectedCooperativeRow: false))
+        let heroic = snapshot(tokens: [token("里维加兹的火箭树（英雄）",1100),token("开始！",1720),token("返回",1720)])
+        XCTAssertFalse(AutomationEngine.seasonalDetailMatches(heroic,difficulty: "普通难度合作",selectedCooperativeRow: true))
     }
     func testMapSearchReversesAndStopsInsteadOfDraggingForever() {
         var search = MapSearchPolicy()

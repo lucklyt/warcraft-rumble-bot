@@ -4,6 +4,10 @@ description: 魔兽大作战子技能：暗月马戏团每日挑战。识别紫�
 ---
 
 # 暗月马戏团
+## CLI 优先入口
+
+从仓库执行时，先读 [共用 CLI 操作](../warcraft-rumble/references/cli.md)。以下历史 GUI 启停步骤用 `./rumble run --mode 对应模式 --battles 1` 替代，结算后由 agent 查看活动进度；不要求 CUA 或图形小助手。活动入口识别和任务条件仍以本技能为准。
+
 
 属于 [魔兽大作战总入口](../warcraft-rumble/SKILL.md)，配队、棋子查询、助手启停和日志工具共用总入口的一份。读本页后即可检查环境和当前每日要求，不必先通读全部参考资料；按执行阶段查 [共用任务工作流](../warcraft-rumble/references/task-workflow.md)，首次使用时查 [环境与助手控制](../warcraft-rumble/references/first-run.md)对应段落。
 

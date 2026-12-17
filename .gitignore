@@ -28,3 +28,6 @@ screen.png
 
 
 .DS_Store
+
+# WorkBuddy media/viewing caches
+*.miora

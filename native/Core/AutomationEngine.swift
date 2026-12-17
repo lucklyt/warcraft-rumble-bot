@@ -18,6 +18,7 @@ public struct MapSearchPolicy: Sendable {
 }
 
 public actor AutomationEngine {
+    private let limits: RunLimits
     private let config: EngineConfig
     private let assets: URL
     private let directory: URL
@@ -45,9 +46,11 @@ public actor AutomationEngine {
     private(set) var objectiveCompleted = false
     private var navigation = NavigationReconciler()
     private var normalListCandidate: CGPoint?
+    private var winterTaskTabRequested = false
     public nonisolated func cancelRecognition() { text.cancel(); energy.cancel(); cards.cancel() }
 
-    public init(config: EngineConfig, assets: URL, directory: URL, device: (any GameDevice)? = nil, event: @escaping @Sendable (EngineEvent) -> Void) {
+    public init(config: EngineConfig, assets: URL, directory: URL, device: (any GameDevice)? = nil, limits: RunLimits = RunLimits(), event: @escaping @Sendable (EngineEvent) -> Void) {
+        self.limits = limits
         self.config = config; self.assets = assets; self.directory = directory; self.event = event
         self.device = device ?? GameDeviceFactory.make(config: config)
         let glyphs = EnergyRecognizer(assets: assets); energy = glyphs; cards = CardRecognizer(glyphs: glyphs)
@@ -90,6 +93,16 @@ public actor AutomationEngine {
         }
         event(.status(config.controlMethod == "macos" ? "正在连接 macOS 后台控制" : "正在连接 ADB")); try await device.connect()
         try await device.openGame()
+        // A fresh bounded CLI invocation must not recount the settlement left by
+        // the preceding invocation. Clear that page before starting this run.
+        if limits.battles != nil || limits.wins != nil {
+            let initial = try await device.capture()
+            let snapshot = try text.recognize(initial)
+            if let button = Self.startupSettlementButton(snapshot) {
+                emit("INFO","离开启动前已有的结算页，不计入本次场数")
+                try await tap(button,wait: 1.5)
+            }
+        }
         started = now; lastAction = now
         emit("INFO","Swift 引擎已连接；Vision OCR、数字模板均在本机运行；部署按槽位顺序发送")
         while true {
@@ -179,9 +192,16 @@ public actor AutomationEngine {
         try Task.checkCancellation(); try await device.tap(point); lastAction = now
         try await pause(wait)
     }
-    private func template(_ names: [String], _ frame: Frame, region: CGRect, threshold: Double = 0.82) -> TemplateMatch? {
-        for name in names { if let match = templates.match(name,frame: frame,region: region,threshold: threshold) { return match } }
+    private func template(_ names: [String], _ frame: Frame, region: CGRect, threshold: Double = 0.82,
+                          objectWidth: ClosedRange<Double>? = nil) -> TemplateMatch? {
+        for name in names { if let match = templates.match(name,frame: frame,region: region,threshold: threshold,
+                                                           objectWidth: objectWidth) { return match } }
         return nil
+    }
+
+    static func startupSettlementButton(_ snapshot: TextSnapshot) -> TextToken? {
+        guard !eventList(snapshot), !NavigationPage.isAuthentication(snapshot) else { return nil }
+        return snapshot.find("继续",zone: .lower) ?? snapshot.find("世界地图",zone: .lower)
     }
 
     public static func eventList(_ t: TextSnapshot) -> Bool {
@@ -196,6 +216,20 @@ public actor AutomationEngine {
             $0.confidence >= 0.25 && $0.center.y < start.center.y &&
             ["普通难度合作","英雄难度合作"].contains(TextSnapshot.cleaned($0.text))
         }.min(by: { $0.center.y < $1.center.y }).map { TextSnapshot.cleaned($0.text) }
+    }
+    public static func seasonalDetailMatches(_ t: TextSnapshot, difficulty: String, selectedCooperativeRow: Bool) -> Bool {
+        if let detected = detailDifficulty(t) { return detected == difficulty }
+        guard selectedCooperativeRow, !eventList(t), t.has("开始",zone: .footer),
+              t.has("返回",zone: .footer) else { return false }
+        // Winter details omit the cooperative label: the heroic stage title
+        // carries a "(英雄)" suffix while the normal one does not. Only infer
+        // the difficulty from that title after selecting the labelled row.
+        let heroicTitle = t.tokens.contains {
+            let text = TextSnapshot.cleaned($0.text)
+            return $0.confidence >= 0.25 && $0.center.y < t.viewport.midY * 1.2 &&
+                (text.hasSuffix("（英雄）") || text.hasSuffix("(英雄)"))
+        }
+        return heroicTitle ? difficulty == "英雄难度合作" : difficulty == "普通难度合作"
     }
     public static func normalDetail(_ t: TextSnapshot) -> Bool {
         detailDifficulty(t) == "普通难度合作" && t.has("返回",zone: .footer)
@@ -258,6 +292,11 @@ public actor AutomationEngine {
                 event(.statistics(statistics)); countedSettlement = true
                 emit("INFO","结算：\(statistics.total) 场，胜 \(statistics.wins)，负 \(statistics.losses)，结果未知 \(statistics.unknown)；经验 \(statistics.experience)")
             }
+            if limits.reached(statistics) {
+                objectiveCompleted = true
+                emit("INFO","达到运行上限，停留结算页供 agent 核验")
+                return true
+            }
             try await tap(button,wait: 1.5); verifiedEventDifficulty = false; return true
         }
         if phase == .battle {
@@ -312,6 +351,7 @@ public actor AutomationEngine {
             return try await standard(frame,t)
         case .back:
             verifiedEventDifficulty = false; normalListCandidate = nil; mapSearch = MapSearchPolicy()
+            winterTaskTabRequested = false
             transition(.preparing)
             emit("INFO","页面归位：\(page.title) → 返回上一级，目标\(navigationTarget.title)")
             if let back = t.find("返回",zone: .footer) ?? t.find("关闭",zone: .any) {
@@ -401,10 +441,20 @@ public actor AutomationEngine {
 
     private func seasonal(_ frame: Frame, _ t: TextSnapshot) async throws -> Bool {
         let halloween = config.mode == "halloween"
-        let difficulty = config.mode == "winter" ? "英雄难度合作" : "普通难度合作"
+        let winter = config.mode == "winter"
+        let difficulty = "普通难度合作"
         if Self.eventList(t) {
             mapSearch = MapSearchPolicy()
             transition(.preparing); verifiedEventDifficulty = false
+            // The winter entrance opens on the challenge tab. Switch once to the
+            // task tab before looking for the cooperative difficulty row.
+            if winter && !winterTaskTabRequested {
+                winterTaskTabRequested = true
+                if let tab = t.find("任务",exact: true,zone: .tabs) {
+                    emit("INFO","切换到冬幕节任务标签")
+                    try await tap(tab); return true
+                }
+            }
             if t.has("活动挑战") || t.has("制作南瓜灯") || t.has("使用万圣节棋子") {
                 if let tab = t.find("任务",exact: true,zone: .tabs) { try await tap(tab); return true }
             }
@@ -414,6 +464,7 @@ public actor AutomationEngine {
                 if let previous = normalListCandidate, abs(previous.y-candidate.y) < normal.rect.height*0.3 {
                     emit("INFO","选择\(difficulty)")
                     try await tapPoint(candidate,wait: 1.2); normalListCandidate = nil
+                    verifiedEventDifficulty = true
                 } else { normalListCandidate = candidate }
                 return true
             }
@@ -424,7 +475,7 @@ public actor AutomationEngine {
             lastAction = now; try await pause(1); return true
         }
         if t.has("开始",zone: .footer) && t.has("返回",zone: .footer) {
-            if Self.detailDifficulty(t) == difficulty,
+            if Self.seasonalDetailMatches(t,difficulty: difficulty,selectedCooperativeRow: verifiedEventDifficulty),
                let start = t.find("开始",zone: .footer) {
                 verifiedEventDifficulty = true
                 emit("INFO","详情页已确认\(difficulty)，开始任务")
@@ -454,6 +505,42 @@ public actor AutomationEngine {
                     throw EngineError.message("双向搜索后仍未找到万圣节入口，已停止拖动。请将活动入口移入屏幕后重试。")
                 }
                 emit("INFO","搜索万圣节入口：向\(direction < 0 ? "左" : "右")拖动地图")
+                let area = frame.contentBounds, dx = area.width*0.23*Double(direction)
+                try await device.swipe(from: CGPoint(x: area.midX-dx,y: area.midY),
+                                       to: CGPoint(x: area.midX+dx,y: area.midY),duration: 450)
+                lastAction = now; try await pause(1.2); return true
+            }
+        } else if winter {
+            if t.has("竞技",zone: .footer) {
+                if let label = t.find("冬幕节",zone: .content) {
+                    emit("INFO","打开冬幕节入口"); try await tapPoint(label.center,wait: 1.5)
+                    navigation.didOpen(navigationTarget); winterTaskTabRequested = false; return true
+                }
+                // The snow-globe icon is a fixed share of the map width at this emulator
+                // resolution; bounding the scale keeps a single match under ~2s.
+                if let entry = template(["winter/winter_entry_native.png","winter/winter_entry.png","winter/winter_entry_orig.png"],frame,
+                                        region: frame.contentBounds,threshold: 0.77,
+                                        objectWidth: frame.contentBounds.width*0.15...frame.contentBounds.width*0.35) {
+                    emit("INFO","打开冬幕节入口")
+                    // The globe itself is decorative. Its countdown plate is the hit target,
+                    // so prefer that OCR token and fall back to a measured offset below the globe.
+                    let plate = t.tokens.filter { token in
+                        let text = TextSnapshot.cleaned(token.text)
+                        return token.confidence >= 0.25 && text.contains("小时") &&
+                            abs(token.center.x-entry.center.x) < frame.contentBounds.width*0.16 &&
+                            token.center.y > entry.center.y &&
+                            token.center.y < entry.center.y+frame.contentBounds.height*0.2
+                    }.min { abs($0.center.x-entry.center.x) < abs($1.center.x-entry.center.x) }
+                    let target = plate?.center ?? CGPoint(x: entry.center.x,
+                                                          y: entry.center.y+frame.contentBounds.height*0.106)
+                    try await tapPoint(target,wait: 1.5)
+                    navigation.didOpen(navigationTarget); winterTaskTabRequested = false; return true
+                }
+                guard let direction = mapSearch.nextDirection() else {
+                    try saveDiagnostic(frame,reason: "event-map-search-exhausted")
+                    throw EngineError.message("双向搜索后仍未找到冬幕节入口，已停止拖动。请将活动入口移入屏幕后重试。")
+                }
+                emit("INFO","搜索冬幕节入口：向\(direction < 0 ? "左" : "右")拖动地图")
                 let area = frame.contentBounds, dx = area.width*0.23*Double(direction)
                 try await device.swipe(from: CGPoint(x: area.midX-dx,y: area.midY),
                                        to: CGPoint(x: area.midX+dx,y: area.midY),duration: 450)
