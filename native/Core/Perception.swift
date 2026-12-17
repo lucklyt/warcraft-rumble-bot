@@ -151,7 +151,7 @@ public final class TextRecognizer: @unchecked Sendable {
         request.recognitionLanguages = numeric ? ["en-US"] : ["zh-Hans", "en-US"]
         request.usesLanguageCorrection = false
         request.minimumTextHeight = numeric ? 0.1 : 0.008
-        request.customWords = numeric ? [] : ["弧光涌动", "弧光", "万圣节", "普通难度合作", "英雄难度合作", "万圣节坚守", "加入队列", "夜色镇", "火箭树"]
+        request.customWords = numeric ? [] : ["弧光涌动", "弧光", "万圣节", "冬幕节", "普通难度合作", "英雄难度合作", "万圣节坚守", "加入队列", "夜色镇", "火箭树"]
         try VNImageRequestHandler(cgImage: image).perform([request])
         let tokens = (request.results ?? []).compactMap { observation -> TextToken? in
             guard let best = observation.topCandidates(1).first else { return nil }

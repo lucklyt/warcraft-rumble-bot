@@ -1,159 +1,84 @@
-# 魔兽大作战小助手
+# 魔兽大作战：Agent Skill + Swift CLI
 
-原生 macOS 自动化助手，使用 SwiftUI 界面和 Swift 识别、部署引擎，通过 Android 模拟器运行《魔兽大作战》。默认使用 ADB 截图和输入，不占用 macOS 鼠标，运行应用不需要 Python。
+把这个仓库交给 AI 助手，然后告诉它：
 
-仓库同时提供 Agent SKILL：由 agent 读取活动每日要求、调整阵容、选择模式、核验进度和领奖，再把战斗交给小助手。
+> 阅读仓库 AGENTS.md，帮我完成布林顿每日任务，再做弧光任务。
 
-## 安装
+Agent 负责读取当前任务、选主将和阵容、操作游戏、核验进度与领奖。CLI 负责截图、OCR、ADB 输入和战斗运行。**不需要安装或打开图形小助手，也不需要把 skill 安装到全局。** 仓库入口是 [AGENTS.md](AGENTS.md)，活动知识在 [.agents/skills/warcraft-rumble](.agents/skills/warcraft-rumble/SKILL.md)。
 
-### 使用安装包
+## 环境准备
 
-从 [GitHub Releases](https://github.com/lucklyt/warcraft-rumble-bot/releases) 下载适合设备的 macOS 安装包，打开 DMG，将“魔兽大作战小助手”拖入 Applications。
-
-**版本区别：**目前已发布的 `v0.2.0` 是较早的 Apple Silicon 安装包，尚未包含当前分支新增的独立弧光模式、视觉定位改进和完整 SKILL。体验本文所述当前功能，请使用下面的源码构建方式。
-
-应用要求 macOS 14 或更新版本，使用 ad-hoc 签名，尚未做 Developer ID 公证。模拟器、游戏和 ADB 均需另外准备，安装包不包含它们。
-
-### 从源码构建当前版本
-
-安装完整 Xcode 后，在仓库根目录执行：
+- macOS 14 或更高版本，Swift 5.9+ 工具链（Xcode 或 Command Line Tools）。
+- 已安装的安卓模拟器，游戏已安装并登录，ADB 可连接。当前默认是 BlueStacks 的 hd-adb。
+- 能读取图片、执行终端命令的 AI 助手。模型理解任务；CLI 本身不包含大模型，不会仅凭自然语言自动换队。
 
 ```sh
-./scripts/build_native_macos.sh
-open dist/RumbleNative.app
+git clone https://github.com/lucklyt/warcraft-rumble-bot.git
+cd warcraft-rumble-bot
+./rumble help
+./rumble doctor
 ```
 
-生成的应用显示名称为“魔兽大作战小助手”。构建脚本优先使用 `/Applications/Xcode.app/Contents/Developer` 下的工具链。
+`./rumble` 自动编译 Swift CLI，后续使用增量构建。构建日志输出到 stderr，命令结果输出为 JSON Lines。无需 Python 战斗引擎；本地卡牌查询及分享码脚本使用 Python 3 标准库。
 
-需要 DMG 安装包时执行：
+其他 ADB/设备可显式指定：
 
 ```sh
-./scripts/build_installer_macos.sh
-open dist/魔兽大作战小助手.dmg
+./rumble doctor --adb /path/to/adb
+./rumble observe --adb /path/to/adb --serial emulator-5554 --output /tmp/rumble.png
 ```
 
-DMG 构建额外需要 Python 3 和网络，脚本会在 `build/dmg-tools` 创建环境并安装 `dmgbuild`。这些工具仅用于打包，不是应用运行依赖。
+模拟器安装、游戏登录仍由用户准备；项目不会自动下载游戏或登录账号。
 
-## 第一次运行
+## Agent 工作方式
 
-1. 启动 Android 模拟器，安装游戏，手动登录账号并进入游戏地图。本机主要使用 BlueStacks Air，助手不内置模拟器，也不代替用户登录。
-2. 开启模拟器的 ADB 连接。助手“控制方式”选择 **ADB**，“ADB 端口”填写模拟器的实际端口，默认 `5555`。
-3. 默认使用 BlueStacks 自带的 `/Applications/BlueStacks.app/Contents/MacOS/hd-adb`。使用其他模拟器时，在“设置…”（`⌘,`）中选择对应的 `adb` 可执行文件。
-4. 只有一个在线 Android 设备时会自动选择；有多个设备时，在设置中填写设备序列号。没有在线设备时，助手会尝试连接 `127.0.0.1:端口`。
-5. 在游戏中准备好主将、阵容及目标页面，再选择助手模式并开始。普通任务、竞技和万圣节建议从地图开始；弧光任务优先先打开目标区域的弧光关卡列表或详情。
+1. 读取总 skill，按目标选择布林顿、暗月马戏团、万圣节或弧光子 skill。
+2. 截图读当日真实要求，合并可同时完成的条件。
+3. 先选主将，再导入阵容。无明确阵容限制时使用用户指定的萨尔强力阵容。
+4. 运行一场，停在结算页；返回活动核验计数，决定下一场。
+5. 完成后领取已赚取的任务奖励，保留当前阵容。购买、升级及消费活动货币需要用户授权。
 
-ADB 在 Android 设备内部截图和发送触摸，不使用桌面鼠标。运行期间可以使用电脑上的其他应用；手动换阵容、切换页面或操作游戏前，先停止助手，避免同时发送输入。
-
-## 选择任务模式
-
-| 界面选项 | 用途与行为 |
-| --- | --- |
-| 普通任务 | 进入普通“任务！”对战，**不做弧光任务**。 |
-| 弧光任务 | 只处理弧光关卡，不转刷普通任务；识别当前区域 `5/5` 后停止，不自动切到另一个区域。 |
-| 竞技 | 进入竞技对战并循环。 |
-| 万圣节 · 普通合作 | 选择万圣节普通难度合作。 |
-| 冬幕节 / 阿尔萨斯 | 保留的活动模式，当前开放情况和兼容性需在实际活动页面确认。 |
-| 自动 | 本次运行先进行 20 场普通任务，之后切到竞技；按结算场数计算，不是胜场，也不是自动完成所有活动每日。 |
-
-**弧光入口：**在地图找沿边界有青色光带、地块内有发光圆盘短柱的陆地区域，不是整块蓝色地面。镜头偏离时，可以点击弧光规则指示图钉归位，再点实际地块打开关卡。地图入口搜索次数有限，未找到会停止提示。当前区域 `5/5` 停止分支有回归测试，尚未通过完整区域通关的实机验证。
-
-切换模式后，助手会尝试逐层返回地图并进入目标页面。匹配、战斗和结算优先处理；登录和账号选择页面等待用户操作。
-
-## 开始、停止和定时
-
-- 点击右上角绿色播放图标开始，红色停止图标结束；快捷键为 `⌘R` / `⌘.`。
-- 开始时自动保存配置，没有单独的“保存配置”按钮。运行期间配置控件不可编辑。
-- 关闭主窗口不等于停止任务，可以从菜单栏图标停止任务、显示主窗口或退出应用。
-- 启用“定时运行”后，填写本地时间 `HH:mm`，支持跨午夜的运行时段。需要先启动助手进入运行状态；它不是关机后的系统计划任务，也不会替你启动模拟器。
-
-除弧光区域完成等专用停止条件外，助手会继续下一局。**目前没有按指定局数、胜场数自动停止或单局结算后暂停的通用选项。** 停止助手也不会取消游戏中已开始的战斗，结束后应核对当前游戏状态。
-
-## 用 Agent SKILL 做活动每日
-
-[魔兽大作战总入口](.agents/skills/warcraft-rumble/SKILL.md)维护共用配队规则、棋子资料、主将固定顺序、分享码工具和助手控制流程，按目标引用子技能：
-
-| SKILL | 负责的流程 |
-| --- | --- |
-| [暗月马戏团](.agents/skills/warcraft-rumble-darkmoon/SKILL.md) | 紫色眼睛门入口，读取每日要求并配队、对战、核验领奖。 |
-| [布林顿的奖赏](.agents/skills/warcraft-rumble-blingtron/SKILL.md) | 头顶迪斯科球的机器人入口，使用同一套每日任务工作流。 |
-| [万圣节](.agents/skills/warcraft-rumble-halloween/SKILL.md) | 区分每日要求与普通合作刷局。 |
-| [弧光任务](.agents/skills/warcraft-rumble-arclight/SKILL.md) | 定位弧光区域，交给独立弧光模式战斗，再核验进度和奖励。 |
-
-### 安装 SKILL
-
-支持项目技能发现的 agent 可直接读取本仓库的 `.agents/skills/`。需要全局使用时，将总入口与四个子技能**一起复制**到该 agent 的全局技能目录，保留五个目录的同级关系及全部子文件。
-
-例如安装到 `~/.agents/skills/`：
+详细 CLI 契约见 [CLI 操作说明](.agents/skills/warcraft-rumble/references/cli.md)。历史 GUI 操作说明以该文档为优先。
 
 ```sh
-mkdir -p ~/.agents/skills
-for skill in warcraft-rumble warcraft-rumble-darkmoon warcraft-rumble-blingtron warcraft-rumble-halloween warcraft-rumble-arclight; do
-  cp -R ".agents/skills/$skill" ~/.agents/skills/
-done
+./rumble open
+./rumble observe --output /tmp/rumble/current.png
+./rumble tap --x 300 --y 600
+./rumble swipe --x 300 --y 800 --to-x 300 --to-y 400 --duration 350
+./rumble back
+./rumble run --mode pve --battles 1 --timeout 900
 ```
 
-也可以选择 `~/.codex/skills/`，具体以所用 agent 的发现规则为准。已有同名技能时先检查安装位置；如果已通过符号链接指向本仓库，无需重复复制。
+截图和 OCR 坐标保持原始像素，左上角为原点，不需要固定模拟器分辨率。每次换页或滚动后重新观察，不照抄示例坐标。
 
-### 使用方式
+模式：`pve` 普通任务、`arclight` 仅弧光、`pvp` 竞技、`halloween` 万圣节普通合作、`winter` 冬幕节普通难度合作；另保留 `arthas` 既有引擎模式。活动每日要求由 agent 解读，不能把模式运行成功等同于任务完成。
 
-向能够读取 SKILL、查看模拟器画面并操作本机应用的 agent 提出任务，例如：
+## 有界运行与停止
 
-> 使用 warcraft-rumble SKILL，帮我完成今天布林顿的奖赏每日任务。
+`run` 默认一场结算、900 秒上限，达到目标后在点击“继续”之前返回。支持 `--battles N` 或 `--wins N`，两者同时给出时任一满足便停止。弧光关卡列表显示完成时也会停止。启动时已有的结算页先退出、不计入本轮，避免重复计算同一局。统计只属于当前进程，任务进度以游戏活动页为准。
 
-> 使用 warcraft-rumble SKILL，完成当前可用的弧光任务。
+Agent 应保留终端会话或启动进程 PID，用 Ctrl-C、SIGINT 或 SIGTERM 停止，并等待退出后再操作。退出码：成功 0，错误 1，取消/超时 130。输出包括 started、status、statistics、log、perception、stopped、error，均带 schemaVersion=1。没有后台 daemon，也没有自动关闭模拟器的隐式行为。
 
-agent 需要具备本机截图、应用控制和 ADB 工具权限；只复制文档不会为 agent 增加这些能力。查询棋子、生成分享码及检查日志的脚本需要 Python 3，小助手应用本身仍不需要 Python。
+CLI 不读取或修改 GUI 配置。默认使用 `~/Library/Application Support/WarcraftRumbleBot` 存放日志、诊断截图及共用引擎锁；GUI 和 CLI 不可同时控制。`--data-dir` 可指定存储目录，但不要以此绕开设备互斥。
 
-默认流程是：读取当日原文和进度 → 先选主将 → 导入配装码并核对 → 选择模式 → 首场后核验增长 → 完成并领取对应每日奖励。任务没有明确阵容限制时，SKILL 使用约定的萨尔强力阵容；做完保留当前阵容，不自动恢复旧队。
+## 阵容与任务知识
 
-SKILL 不会让小助手凭空获得自动解析每日、自动换队或结算自动暂停的功能。agent 必须在结算时接管并回活动页面核验，响应延迟仍可能多开一局。每周任务和奖励商店不自动加入每日范围。实机记录和未验证部分见各子技能中的引用。
+- [主将固定排列](.agents/skills/warcraft-rumble/references/leader-navigation.md)
+- [分享码生成、导入和默认阵容](.agents/skills/warcraft-rumble/references/deck-sharing.md)
+- [任务解析和完成核验](.agents/skills/warcraft-rumble/references/task-workflow.md)
+- [棋子资料与 PvE 排名](.agents/skills/warcraft-rumble/references/catalog.md)
 
-## 识别与部署
+Agent 使用这些资料做决策，CLI 当前不自动执行分享码导入或单局特定棋子的成功部署计数。原生战斗复用严格槽位轮换、当前槽等待能量、拖起后识别部署区域及无蓝框时选择敌方目标的逻辑。
 
-引擎直接使用原始截图中的文字框、手牌费用、能量徽章和界面元素定位，不要求统一缩放到固定分辨率。不同尺寸已有回归及部分实机验证，不代表所有设备、比例和地图均兼容。
-
-部署严格按槽位轮换：当前槽位费用不足时等待，不跳到下一张；发出部署后推进顺序，不依赖卡面变化确认，支持可重复出的卡牌。
-
-ADB 通道每次托起卡牌后重新截图：有可靠蓝色部署区域时选内部落点；没有可靠蓝区时优先选敌方目标，没有目标则使用战场中部兜底。当前不区分空投与法术，也不区分治疗与伤害法术，落点不是战术最优保证。macOS 实验通道仍使用友方结构锚点方案。
-
-实现、回归样本和实测边界见 [原生迁移评估](native/MIGRATION.md)。
-
-## macOS 后台控制（实验）
-
-设置中另有 macOS 后台通道，通过 ScreenCaptureKit 截取指定窗口，Accessibility 检查窗口，CGEventPostToPid 向目标进程发送事件。需要辅助功能和屏幕录制权限，手动打开游戏地图或竞技菜单，配置目标应用与窗口裁剪；窗口可被遮挡，不能最小化。
-
-**BlueStacks Air 5.21.790.7505 实测可截图，但后台点击没有响应。当前使用 BlueStacks 请选 ADB。** 实验通道启动时先测试地图与竞技菜单切换，失败不会启动任务，也不会自动改用全局鼠标或退回 ADB；它不能强制重启 Android 游戏。
-
-## 日志与排查
-
-配置、日志和诊断截图位于：
-
-```text
-~/Library/Application Support/WarcraftRumbleBot/
-├── native-config.json
-└── log/
-    └── native-时间戳.log
-```
-
-在“运行日志”中可筛选、复制或打开日志文件夹；设置中可切换信息/调试级别。每次启动重新计数，统计本轮任务时只看本次新日志。部署次数表示发出的部署指令，不等于已确认成功部署数；活动任务完成以游戏内进度为准。
-
-| 问题 | 检查与处理 |
-| --- | --- |
-| 无法连接设备 | 检查模拟器是否运行、ADB 是否开启、端口和可执行文件路径是否正确；多个设备时填写序列号。 |
-| 启动后一直等待 | 检查定时时段、登录弹窗和游戏当前页面；停止助手后手动回地图，弧光则打开目标弧光关卡，再开始。 |
-| 结算后卡在经验书二选一 | 停止助手，手动选择并处理完奖励弹窗，再回目标页面继续。 |
-| 找不到活动或模式不对 | 停止后核对活动标题、开放状态和所选模式，不把普通任务当作活动完成。 |
-| 获胜但每日进度不增加 | 核对任务原文、主将阵营、实际阵容和模式；助手胜场不能代替活动进度。 |
-
-## 开发与验证
-
-需要完整 Xcode 工具链。在仓库根目录运行：
+## 开发与可选界面
 
 ```sh
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --package-path native -c release
-python3 -m unittest discover -s .agents/skills/warcraft-rumble/tests -v
+swift test --package-path native -c release
+python3 scripts/test_cli.py
+./rumble observe --image native/Tests/Fixtures/arclight-map.png --output /tmp/offline.png
+bash scripts/build_native_macos.sh
 ```
 
-Swift 测试覆盖导航、能量与手牌识别、开战按钮、部署选点等；分享码测试覆盖编解码、槽位和天赋索引。图像回归不等于真实设备完整流程验收。
+`native/Core` 是共用 Swift 引擎，`native/CLI` 是 agent 接口，`native/Sources` 是可选 SwiftUI 界面，`static` 是引擎的模板与模型资源。图形应用与安装包构建脚本继续保留；旧 Python FSM 自动化代码已移除，战斗逻辑统一在 RumbleCore。
 
-仓库中的 Python/NiceGUI、Windows 打包等文件是旧实现，保留作历史参考；当前使用入口为原生 macOS 应用和上述 SKILL。
+新增活动优先扩展子 skill，稳定且高频的机械操作再沉淀为 CLI 能力。不要把每日任务文本或账号状态写死进战斗引擎。

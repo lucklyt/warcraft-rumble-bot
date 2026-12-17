@@ -175,6 +175,36 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(actions,["back","swipe"])
     }
 
+    func testWinterOpensEntranceFromMapThenSwitchesToTaskTab() async throws {
+        let device = NavigationTestDevice(), engine = engine("winter",device), f = try frame()
+        let screen = snapshot(tokens: map.tokens + [token("冬幕节",500)])
+        XCTAssertEqual(NavigationPage.recognize(screen),.map)
+        _ = try await engine.navigate(f,screen)
+        let tabs = snapshot(tokens: [token("冬幕节",350),token("挑战",550),token("任务",550),
+                                     token("奖励",550),token("普通难度合作",1220)])
+        _ = try await engine.navigate(f,tabs)
+        let actions = await device.actions, taps = await device.taps
+        XCTAssertEqual(actions,["tap","tap"],"先打开冬幕节入口，再切换到任务标签")
+        XCTAssertEqual(taps.count,2)
+        XCTAssertEqual(taps[0].y,520,"入口点击使用检测到的文字坐标")
+        XCTAssertEqual(taps[1].y,570,"任务标签点击使用检测到的标签坐标")
+        // A further list frame must not keep re-tapping the tab: the difficulty
+        // row is only recorded as a candidate on its first sighting.
+        _ = try await engine.navigate(f,tabs)
+        let repeated = await device.actions
+        XCTAssertEqual(repeated,["tap","tap"])
+    }
+    func testWinterEntranceSearchIsBoundedWithoutOrdinaryTaskFallback() async throws {
+        let device = NavigationTestDevice(), engine = engine("winter",device), f = try frame()
+        for _ in 0..<10 { _ = try await engine.navigate(f,map) }
+        do {
+            _ = try await engine.navigate(f,map)
+            XCTFail("冬幕节入口搜索耗尽应停止")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("冬幕节")) }
+        let actions = await device.actions
+        XCTAssertEqual(actions,Array(repeating: "swipe",count: 10))
+    }
+
     func testMultipleForeignLayersReturnBeforeAnyStartOrQueueInput() async throws {
         let device = NavigationTestDevice(), engine = engine("pvp",device), f = try frame()
         let detail = snapshot(tokens: [token("万圣节坚守",600),token("普通难度合作",1220),token("开始!",1720,x: 700),token("返回",1720,x: 100)])

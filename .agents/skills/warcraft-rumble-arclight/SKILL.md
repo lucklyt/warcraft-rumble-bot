@@ -4,6 +4,10 @@ description: 魔兽大作战子技能：弧光任务、弧光涌动、Arclight S
 ---
 
 # 弧光任务
+## CLI 优先入口
+
+从仓库执行时，先读 [共用 CLI 操作](../warcraft-rumble/references/cli.md)。以下历史 GUI 启停步骤用 `./rumble run --mode 对应模式 --battles 1` 替代，结算后由 agent 查看活动进度；不要求 CUA 或图形小助手。活动入口识别和任务条件仍以本技能为准。
+
 
 属于 [魔兽大作战总入口](../warcraft-rumble/SKILL.md)，共用 [助手控制](../warcraft-rumble/references/first-run.md)、[配队规则](../warcraft-rumble/references/task-workflow.md)与 [分享码导入](../warcraft-rumble/references/deck-sharing.md)。
 
