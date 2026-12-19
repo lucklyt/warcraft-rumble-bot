@@ -234,7 +234,55 @@ public actor AutomationEngine {
     public static func normalDetail(_ t: TextSnapshot) -> Bool {
         detailDifficulty(t) == "普通难度合作" && t.has("返回",zone: .footer)
     }
+    public struct ExperienceTomeChoice: Equatable, Sendable {
+        public let target: CGPoint
+        public let page: String
+    }
+    /// Level-up tomes ("经验书") present two candidate cards over the blurred
+    /// map with a bottom row: gained XP ("+1200") left of the paw button and
+    /// an "N/M" page counter to its right. A "最大" plate only marks an
+    /// already-maxed candidate, so it must never be required. Tap the left
+    /// candidate: the game applies it and advances to the next tome, or
+    /// returns to the map once the counter is gone.
+    public static func experienceTomeChoice(_ t: TextSnapshot, contentBounds: CGRect) -> ExperienceTomeChoice? {
+        let lower = t.tokens.filter {
+            $0.confidence >= 0.25 && TextZone.lower.contains($0.rect.midY,in: t.viewport)
+        }
+        let page = lower.first {
+            TextSnapshot.cleaned($0.text).range(of: #"^[0-9]+\s*[/／]\s*[0-9]+$"#,options: .regularExpression) != nil
+        }
+        guard let page else { return nil }
+        let rowTolerance = max(30, contentBounds.height * 0.03)
+        let gain = lower.filter {
+            let text = TextSnapshot.cleaned($0.text)
+            return text.range(of: #"^[+＋][0-9][0-9,]*$"#,options: .regularExpression) != nil &&
+                abs($0.center.y - page.center.y) <= rowTolerance && $0.center.x < page.center.x
+        }.max { $0.center.x < $1.center.x }
+        guard let gain else { return nil }
+        // The gained-XP label sits under the left candidate card at the card's
+        // centre x, ~0.21 of the content width below the card's centre.
+        let target = CGPoint(x: gain.center.x, y: gain.center.y - contentBounds.width * 0.21)
+        return ExperienceTomeChoice(target: target, page: TextSnapshot.cleaned(page.text))
+    }
     func handle(_ frame: Frame, _ t: TextSnapshot) async throws -> Bool {
+        // The event "挑战步骤" reward popup covers the modal tabs. OCR then sees
+        // only reward rows, page recognition returns .unknown, and the
+        // reconciler bounces back until it restarts the game. Close its red X.
+        if t.has("挑战步骤") || (t.has("领取每日好物") && t.has("已获取")) {
+            let area = frame.contentBounds
+            let close = template(["winter/challenge_steps_close.png"],frame,region: area,threshold: 0.82,
+                                 objectWidth: area.width*0.07...area.width*0.11)?.center
+                ?? CGPoint(x: area.midX,y: area.minY+area.height*0.95)
+            emit("INFO","关闭活动挑战步骤弹窗")
+            try await tapPoint(close,wait: 1.0); return true
+        }
+        // Level-up tomes are also .unknown to page recognition, so the
+        // reconciler would bounce back and restart the game instead of
+        // choosing a candidate. Do it explicitly until the counter is gone.
+        if let tome = Self.experienceTomeChoice(t,contentBounds: frame.contentBounds) {
+            emit("INFO","领取任务经验书：选择候选（\(tome.page)）")
+            try await tapPoint(tome.target,wait: 2.2); return true
+        }
         // A visitor's Continue button is not battle settlement or navigation.
         if NavigationPage.isAuthentication(t) {
             navigation.reset(); lastAction = now; phaseStarted = now

@@ -194,6 +194,45 @@ final class NavigationTests: XCTestCase {
         let repeated = await device.actions
         XCTAssertEqual(repeated,["tap","tap"])
     }
+    func testWinterChallengeStepsPopupIsClosedWithoutRestart() async throws {
+        let device = NavigationTestDevice(), engine = engine("winter",device), f = try frame()
+        let popup = snapshot(tokens: [token("挑战步骤",476),token("领取每日好物（包括免费赠礼）",666),
+                                      token("已获取",881,x: 1197)])
+        XCTAssertEqual(NavigationPage.recognize(popup),.unknown)
+        _ = try await engine.handle(f,popup)
+        let actions = await device.actions, taps = await device.taps
+        XCTAssertEqual(actions,["tap"],"弹窗应直接关闭，不触发返回或重启")
+        XCTAssertEqual(taps.count,1)
+        XCTAssertEqual(taps[0].x,540,accuracy: 1)
+        XCTAssertTrue(taps[0].y > 1750,"关闭按钮位于弹窗底部中央")
+    }
+    func testExperienceTomeChoiceTapsLeftCandidateUntilDone() async throws {
+        let device = NavigationTestDevice(), engine = engine("winter",device), f = try frame()
+        // Uncapped candidates have no "最大" plate at all: only the bottom row
+        // (gained XP left of the paw, page counter right) identifies the screen.
+        let tome = snapshot(tokens: [token("+1200",1509,x: 550),token("1/3",1512,x: 1037)])
+        XCTAssertNotEqual(NavigationPage.recognize(tome),.map)
+        let choice = try XCTUnwrap(AutomationEngine.experienceTomeChoice(tome,contentBounds: f.contentBounds))
+        XCTAssertEqual(choice.page,"1/3")
+        XCTAssertEqual(choice.target.x,650,accuracy: 1)
+        XCTAssertEqual(choice.target.y,1529-1080*0.21,accuracy: 1)
+        _ = try await engine.handle(f,tome)
+        let actions = await device.actions, taps = await device.taps
+        XCTAssertEqual(actions,["tap"],"应直接选择候选而不是返回/重启")
+        XCTAssertEqual(taps.count,1)
+        XCTAssertEqual(taps[0].x,650,accuracy: 1)
+        // A maxed candidate still resolves to the same left card.
+        let capped = snapshot(tokens: [token("最大",1319,x: 537),token("最大",1319,x: 1133),
+                                       token("+1200",1509,x: 550),token("1/3",1512,x: 1037)])
+        XCTAssertEqual(try XCTUnwrap(AutomationEngine.experienceTomeChoice(capped,contentBounds: f.contentBounds)),choice)
+        // Soldier-choice and battle-result screens share page counters or "+N"
+        // rewards but must not be mistaken for a tome choice.
+        let soldiers = snapshot(tokens: [token("士兵选择!",449),token("7/25",1425,x: 484),token("+1★",1771,x: 500)])
+        XCTAssertNil(AutomationEngine.experienceTomeChoice(soldiers,contentBounds: f.contentBounds),
+                     "士兵选择界面不得误判为经验书")
+        XCTAssertNil(AutomationEngine.experienceTomeChoice(map,contentBounds: f.contentBounds),
+                     "地图不得误判为经验书界面")
+    }
     func testWinterEntranceSearchIsBoundedWithoutOrdinaryTaskFallback() async throws {
         let device = NavigationTestDevice(), engine = engine("winter",device), f = try frame()
         for _ in 0..<10 { _ = try await engine.navigate(f,map) }
