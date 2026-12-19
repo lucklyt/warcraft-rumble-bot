@@ -46,7 +46,10 @@ public enum NavigationPage: Equatable, Sendable {
             t.has("继续",zone: .lower) || t.find("胜利",exact: true,zone: .content) != nil || t.find("失败",exact: true,zone: .content) != nil || t.find("平局",exact: true,zone: .content) != nil {
             return .protected
         }
-        let event = SeasonalEvent.allCases.first { t.has($0.rawValue,zone: .content) }
+        // Seasonal ownership comes from the event title in the header. A task
+        // card on the ordinary quest picker may also carry an event name
+        // (e.g. "阿尔萨斯-米奈希尔") and must not claim the whole page.
+        let event = SeasonalEvent.allCases.first { t.has($0.rawValue,zone: .header) }
         let detail = t.has("开始",zone: .lower) && t.has("返回",zone: .footer)
         let queue = t.has("队列",zone: .lower)
         let cooperative = t.has("普通难度合作") || t.has("英雄难度合作")

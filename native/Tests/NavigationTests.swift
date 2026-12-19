@@ -21,6 +21,21 @@ final class NavigationTests: XCTestCase {
         return AutomationEngine(config: config,assets: assets,directory: FileManager.default.temporaryDirectory,device: device,event: { _ in })
     }
 
+    func testQuestPickerWithArthasCardNameStaysQuests() async throws {
+        // Captured from the ordinary task picker: one of the three cards is
+        // named "阿尔萨斯-米奈希尔" and the reward row uses the "奖励：" label.
+        // The event name on a card must not turn the page into an event page.
+        let picker = snapshot(tokens: [token("任务",438,x: 774),token("时间剩余：27分14秒",609,x: 700),
+                                       token("奖励：",715,x: 665),token("+1080",713,x: 939),
+                                       token("炎术士",1507,x: 398),token("暗矛巨魔",1507,x: 804),
+                                       token("阿尔萨斯-",1471,x: 1205),token("米奈希尔",1545,x: 1205),
+                                       token("开始",1703,x: 395),token("开始",1703,x: 803),token("开始",1703,x: 1208)])
+        XCTAssertEqual(NavigationPage.recognize(picker),.quests)
+        let device = NavigationTestDevice(), engine = engine("pve",device), f = try frame()
+        _ = try await engine.navigate(f,picker)
+        let actions = await device.actions
+        XCTAssertFalse(actions.contains("back"),"普通任务选择页不得当作阿尔萨斯活动返回")
+    }
     func testPageRecognitionUsesForegroundContextAndScopedLandmarks() {
         XCTAssertEqual(NavigationPage.recognize(map),.map)
         XCTAssertEqual(NavigationPage.recognize(snapshot(tokens: map.tokens + [token("万圣节",500)])),.map)
