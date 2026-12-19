@@ -248,6 +248,44 @@ final class NavigationTests: XCTestCase {
         XCTAssertNil(AutomationEngine.experienceTomeChoice(map,contentBounds: f.contentBounds),
                      "地图不得误判为经验书界面")
     }
+    func testSettlementCountsArcEnergyEachBattle() throws {
+        // Captured settlement layout: maxed unit shows "最大" and the reward
+        // bolt makes OCR read "+6X" / "+6~"; XP rewards are plain "+1200".
+        let arcOCR = snapshot(tokens: [token("胜利",350,x: 800),token("最大",1300,x: 700),
+                                       token("战斗奖励",1460,x: 800),token("+6X",1520,x: 800),
+                                       token("继续",1720,x: 800)])
+        XCTAssertEqual(AutomationEngine.settlementReward(arcOCR),.init(amount: 6,isArcEnergy: true))
+        var stats = RunStatistics()
+        AutomationEngine.record(AutomationEngine.settlementReward(arcOCR)!,into: &stats)
+        let arcTilde = snapshot(tokens: [token("最大",1300,x: 700),token("+6~",1520,x: 800)])
+        AutomationEngine.record(AutomationEngine.settlementReward(arcTilde)!,into: &stats)
+        let arcClean = snapshot(tokens: [token("最大",1300,x: 700),token("+6",1520,x: 800)])
+        AutomationEngine.record(AutomationEngine.settlementReward(arcClean)!,into: &stats)
+        XCTAssertEqual(stats.arcEnergy,18,"每次结算的弧光都要累加")
+        XCTAssertTrue(stats.arcRewarded)
+        XCTAssertEqual(stats.rewardLabel,"弧光")
+        XCTAssertEqual(stats.rewardValue,18)
+        let xp = snapshot(tokens: [token("战斗奖励",1460,x: 800),token("+1200",1520,x: 800)])
+        XCTAssertEqual(AutomationEngine.settlementReward(xp),.init(amount: 1200,isArcEnergy: false))
+        var xpStats = RunStatistics()
+        AutomationEngine.record(AutomationEngine.settlementReward(xp)!,into: &xpStats)
+        XCTAssertEqual(xpStats.experience,1200)
+        XCTAssertFalse(xpStats.arcRewarded)
+        XCTAssertEqual(xpStats.rewardLabel,"经验")
+        XCTAssertEqual(xpStats.rewardValue,1200)
+        XCTAssertNil(AutomationEngine.settlementReward(map))
+        // Post-quest reward card: "任务" header, "+54" bolt near the bottom and
+        // footer "领取"; claim adds its arc energy on top of battle rewards.
+        let claim = snapshot(tokens: [token("任务",463,x: 779),token("奖励：",652,x: 664),
+                                      token("+1080",649,x: 939),token("+54~",1488,x: 798),
+                                      token("领取",1686,x: 803)])
+        XCTAssertEqual(AutomationEngine.taskRewardClaim(claim),.init(amount: 54,isArcEnergy: true))
+        var claimStats = stats
+        AutomationEngine.record(AutomationEngine.taskRewardClaim(claim)!,into: &claimStats)
+        XCTAssertEqual(claimStats.arcEnergy,72)
+        XCTAssertEqual(claimStats.rewardLabel,"弧光")
+        XCTAssertNil(AutomationEngine.taskRewardClaim(arcOCR),"战斗结算页不是任务领奖页")
+    }
     func testWinterEntranceSearchIsBoundedWithoutOrdinaryTaskFallback() async throws {
         let device = NavigationTestDevice(), engine = engine("winter",device), f = try frame()
         for _ in 0..<10 { _ = try await engine.navigate(f,map) }

@@ -14,6 +14,8 @@ import RumbleCore
     @Published var wins = 0
     @Published var losses = 0
     @Published var experience = 0
+    @Published var arcEnergy = 0
+    @Published var arcRewarded = false
     @Published var elapsed = 0
     @Published var deployments = 0
     @Published var perception = ""
@@ -41,7 +43,7 @@ import RumbleCore
         guard !running else { return }
         do {
             try store.save(config); error = nil; running = true; stopping = false; status = "启动中"
-            total = 0; wins = 0; losses = 0; experience = 0; elapsed = 0; deployments = 0
+            total = 0; wins = 0; losses = 0; experience = 0; arcEnergy = 0; arcRewarded = false; elapsed = 0; deployments = 0
             let engine = AutomationEngine(config: config,
                 assets: Bundle.main.resourceURL!.appendingPathComponent("static"),directory: dataDirectory) { [weak self] event in
                     Task { @MainActor in self?.receive(event) }
@@ -69,6 +71,7 @@ import RumbleCore
         case let .perception(message): perception = message
         case let .statistics(s):
             total = s.total; wins = s.wins; losses = s.losses; experience = s.experience
+            arcEnergy = s.arcEnergy; arcRewarded = s.arcRewarded
             elapsed = s.elapsed; deployments = s.deployments
         }
     }

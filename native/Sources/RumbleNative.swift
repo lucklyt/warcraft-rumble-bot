@@ -34,7 +34,9 @@ struct ControlView: View {
                     ForgedDivider()
                     HStack(spacing: 12) {
                         metric("场次", model.total); metric("胜利", model.wins)
-                        metric("失败", model.losses); metric("经验", model.experience)
+                        metric("失败", model.losses)
+                        if model.arcRewarded { metric("弧光", model.arcEnergy) }
+                        else { metric("经验", model.experience) }
                     }.padding(.vertical, 4)
                     ForgedDivider()
                     LabeledContent("部署次数", value: "\(model.deployments)")

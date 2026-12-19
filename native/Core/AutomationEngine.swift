@@ -38,7 +38,7 @@ public actor AutomationEngine {
     private var lastAction = ProcessInfo.processInfo.systemUptime
     private var started = ProcessInfo.processInfo.systemUptime
     private var unknownFrames = 0, missingBattleFrames = 0, captureFailures = 0
-    private var verifiedEventDifficulty = false, countedSettlement = false
+    private var verifiedEventDifficulty = false, countedSettlement = false, countedTaskClaim = false
     private var firstDeploymentSent = false
     private var output: FileHandle?
     private var lockFD: Int32 = -1
@@ -234,6 +234,43 @@ public actor AutomationEngine {
     public static func normalDetail(_ t: TextSnapshot) -> Bool {
         detailDifficulty(t) == "普通难度合作" && t.has("返回",zone: .footer)
     }
+    public struct SettlementReward: Equatable, Sendable {
+        public let amount: Int
+        public let isArcEnergy: Bool
+    }
+    /// Settlement "战斗奖励" shows "+1200" for unit XP, or "+6" followed by
+    /// the arc-energy bolt glyph (OCR often reads it as a trailing symbol
+    /// such as "X"/"~") once the unit is maxed ("最大"). Parse the number and
+    /// classify the reward so arc energy is counted instead of lost.
+    public static func settlementReward(_ t: TextSnapshot) -> SettlementReward? {
+        for token in t.tokens where TextZone.lower.contains(token.rect.midY,in: t.viewport) {
+            let raw = token.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard raw.hasPrefix("+") || raw.hasPrefix("＋") else { continue }
+            let body = raw.dropFirst()
+            let digits = body.prefix { ($0.isASCII && $0.isNumber) || $0 == "," || $0 == "，" }
+            let number = digits.filter { $0 != "," && $0 != "，" }
+            guard let amount = Int(number), amount > 0 else { continue }
+            let suffix = body.dropFirst(digits.count).trimmingCharacters(in: .whitespacesAndNewlines)
+            let isArcEnergy = !suffix.isEmpty || t.has("最大")
+            return SettlementReward(amount: amount, isArcEnergy: isArcEnergy)
+        }
+        return nil
+    }
+    public static func record(_ reward: SettlementReward, into statistics: inout RunStatistics) {
+        if reward.isArcEnergy {
+            statistics.arcEnergy += reward.amount
+            statistics.arcRewarded = true
+        } else {
+            statistics.experience += reward.amount
+        }
+    }
+    /// The post-quest "任务" reward card shows "+54" plus the arc-energy bolt
+    /// and a footer "领取" button. It appears after a battle settlement and
+    /// must be claimed before returning to the map.
+    public static func taskRewardClaim(_ t: TextSnapshot) -> SettlementReward? {
+        guard t.has("领取",zone: .footer), t.has("任务",zone: .content) else { return nil }
+        return settlementReward(t)
+    }
     public struct ExperienceTomeChoice: Equatable, Sendable {
         public let target: CGPoint
         public let page: String
@@ -332,13 +369,11 @@ public actor AutomationEngine {
                 else if t.has("失败") || t.has("战败") { statistics.losses += 1 }
                 else if t.has("平局") { statistics.draws += 1 }
                 else { statistics.unknown += 1 }
-                if let xp = t.tokens.compactMap({ token -> Int? in
-                    let raw = token.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard raw.hasPrefix("+"), TextZone.lower.contains(token.rect.midY,in: t.viewport) else { return nil }
-                    return Int(raw.dropFirst())
-                }).first { statistics.experience += xp }
+                if let reward = Self.settlementReward(t) {
+                    Self.record(reward, into: &statistics)
+                }
                 event(.statistics(statistics)); countedSettlement = true
-                emit("INFO","结算：\(statistics.total) 场，胜 \(statistics.wins)，负 \(statistics.losses)，结果未知 \(statistics.unknown)；经验 \(statistics.experience)")
+                emit("INFO","结算：\(statistics.total) 场，胜 \(statistics.wins)，负 \(statistics.losses)，结果未知 \(statistics.unknown)；\(statistics.rewardLabel) \(statistics.rewardValue)")
             }
             if limits.reached(statistics) {
                 objectiveCompleted = true
@@ -357,6 +392,16 @@ public actor AutomationEngine {
             }
             if missingBattleFrames < 3 { return true }
             transition(.recovery)
+        }
+        if let claim = Self.taskRewardClaim(t), let button = t.find("领取",zone: .footer) {
+            if !countedTaskClaim {
+                Self.record(claim, into: &statistics)
+                event(.statistics(statistics)); countedTaskClaim = true
+                let label = claim.isArcEnergy ? "弧光" : "经验"
+                let total = claim.isArcEnergy ? statistics.arcEnergy : statistics.experience
+                emit("INFO","领取任务奖励：\(label) \(claim.amount)（累计 \(total)）")
+            }
+            try await tap(button,wait: 1.3); return true
         }
         if let button = t.find("领取奖励",zone: .lower) ?? t.find("领取",zone: .footer) {
             try await tap(button,wait: 1.3); return true
@@ -429,7 +474,7 @@ public actor AutomationEngine {
 
     private func beginBattle() {
         navigation.reset()
-        transition(.battle); countedSettlement = false; previousCards = []
+        transition(.battle); countedSettlement = false; countedTaskClaim = false; previousCards = []
         policy = DeploymentPolicy(); placement = PlacementTracker(); missingBattleFrames = 0
     }
     private func recordBattleClock(_ t: TextSnapshot) {

@@ -108,9 +108,13 @@ public struct ConfigurationStore: Sendable {
 
 public struct RunStatistics: Codable, Sendable {
     public var total = 0, wins = 0, losses = 0, draws = 0, unknown = 0, experience = 0
+    public var arcEnergy = 0
+    public var arcRewarded = false
     public var deployments = 0
     public var elapsed = 0
     public init() {}
+    public var rewardLabel: String { arcRewarded ? "弧光" : "经验" }
+    public var rewardValue: Int { arcRewarded ? arcEnergy : experience }
 }
 
 public enum EngineEvent: Sendable {
