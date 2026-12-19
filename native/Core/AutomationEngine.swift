@@ -266,10 +266,17 @@ public actor AutomationEngine {
     }
     /// The post-quest "任务" reward card shows "+54" plus the arc-energy bolt
     /// and a footer "领取" button. It appears after a battle settlement and
-    /// must be claimed before returning to the map.
-    public static func taskRewardClaim(_ t: TextSnapshot) -> SettlementReward? {
-        guard t.has("领取",zone: .footer), t.has("任务",zone: .content) else { return nil }
-        return settlementReward(t)
+    /// must be claimed before returning to the map. OCR frequently drops the
+    /// tiny bolt after the number and the card has no "最大" plate, so when
+    /// this run has already observed arc-energy settlement rewards (maxed
+    /// roster), the quest reward is arc energy too.
+    public static func taskRewardClaim(_ t: TextSnapshot, arcEnergyKnown: Bool = false) -> SettlementReward? {
+        guard t.has("领取",zone: .footer), t.has("任务",zone: .content),
+              let reward = settlementReward(t) else { return nil }
+        if arcEnergyKnown || t.has("弧光") {
+            return SettlementReward(amount: reward.amount, isArcEnergy: true)
+        }
+        return reward
     }
     public struct ExperienceTomeChoice: Equatable, Sendable {
         public let target: CGPoint
@@ -393,7 +400,7 @@ public actor AutomationEngine {
             if missingBattleFrames < 3 { return true }
             transition(.recovery)
         }
-        if let claim = Self.taskRewardClaim(t), let button = t.find("领取",zone: .footer) {
+        if let claim = Self.taskRewardClaim(t, arcEnergyKnown: statistics.arcRewarded), let button = t.find("领取",zone: .footer) {
             if !countedTaskClaim {
                 Self.record(claim, into: &statistics)
                 event(.statistics(statistics)); countedTaskClaim = true

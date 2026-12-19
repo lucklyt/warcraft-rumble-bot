@@ -284,6 +284,13 @@ final class NavigationTests: XCTestCase {
         AutomationEngine.record(AutomationEngine.taskRewardClaim(claim)!,into: &claimStats)
         XCTAssertEqual(claimStats.arcEnergy,72)
         XCTAssertEqual(claimStats.rewardLabel,"弧光")
+        // OCR often drops the bolt glyph on the quest card ("+54" instead of
+        // "+54~"); once this run saw arc-energy settlement, count it as arc.
+        let cleanClaim = snapshot(tokens: [token("任务",463,x: 779),token("奖励：",652,x: 664),
+                                           token("+1080",649,x: 939),token("+54",1488,x: 798),
+                                           token("领取",1686,x: 803)])
+        XCTAssertEqual(AutomationEngine.taskRewardClaim(cleanClaim,arcEnergyKnown: true),.init(amount: 54,isArcEnergy: true))
+        XCTAssertEqual(AutomationEngine.taskRewardClaim(cleanClaim),.init(amount: 54,isArcEnergy: false))
         XCTAssertNil(AutomationEngine.taskRewardClaim(arcOCR),"战斗结算页不是任务领奖页")
     }
     func testWinterEntranceSearchIsBoundedWithoutOrdinaryTaskFallback() async throws {
