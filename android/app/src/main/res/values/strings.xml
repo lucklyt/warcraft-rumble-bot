@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">魔兽大作战小助手</string>
+    <string name="accessibility_service_label">Rumble 手势控制服务</string>
+    <string name="accessibility_service_description">用于在《魔兽大作战》中执行点击和拖拽出牌手势，不读取界面文本或敏感信息。</string>
+    <string name="notification_channel_name">屏幕捕获与自动战斗</string>
+    <string name="notification_title">Rumble 助手运行中</string>
+    <string name="notification_text">点击悬浮球可开始、暂停或停止自动出牌</string>
+</resources>

@@ -31,3 +31,12 @@ screen.png
 
 # WorkBuddy media/viewing caches
 *.miora
+
+# Android build outputs and local SDK config
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/captures/
+/android/*.iml
+/android/.idea/

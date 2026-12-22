@@ -1,0 +1,1071 @@
+package com.rumblebot.android.core
+
+import android.util.Log
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/**
+ * Full platform abstraction for screen capture, gestures, and system back/game launch.
+ */
+interface FullGameDevice {
+    suspend fun capture(): Frame?
+    suspend fun tap(point: PointD): Boolean
+    suspend fun swipe(from: PointD, to: PointD, durationMs: Long = 260L): Boolean
+    suspend fun deployUsingOverlay(
+        from: PointD,
+        before: Frame,
+        hud: CombatHUD,
+        fallback: PointD
+    ): Pair<PointD, String>
+    suspend fun back(): Boolean
+    suspend fun openGame(): Boolean
+    suspend fun restartGame(): Boolean
+}
+
+/**
+ * Full Android port of `native/Core/AutomationEngine.swift`.
+ * Supports all modes (auto/pve/arclight/pvp/halloween/winter/arthas),
+ * navigation reconciliation, map search, settlement & reward statistics,
+ * experience tome picking, scheduling, run limits, and bounded recovery.
+ */
+class AutomationEngine(
+    private val config: EngineConfig,
+    private val device: FullGameDevice,
+    private val textRecognizer: TextRecognizer,
+    private val energyRecognizer: EnergyRecognizer,
+    private val templates: TemplateLibrary,
+    private val initialStatistics: RunStatistics = RunStatistics(),
+    private val onSnapshot: (EngineSnapshot) -> Unit
+) {
+    private val cardRecognizer = CardRecognizer(energyRecognizer)
+    private val battleStartDetector = BattleStartDetector()
+    private val placementPlanner = PlacementPlanner()
+    private val placementTracker = PlacementTracker()
+    private val navigation = NavigationReconciler()
+    private val limits = RunLimits.fromConfig(config)
+
+    private var policy = DeploymentPolicy()
+    private var statistics = initialStatistics.copyImmutable()
+    private var baseElapsedSeconds = initialStatistics.elapsedSeconds
+    private var phase = AutomationPhase.PREPARING
+    private var statusText = "启动中…"
+    private var lastLog = ""
+    private var lastEnergy: Int? = null
+    private var previousCards: List<CardReading> = emptyList()
+
+    private var startedMs = 0L
+    private var phaseStartedMs = 0L
+    private var lastActionMs = 0L
+    private var lastBattleOcrMs = 0L
+
+    private var unknownFrames = 0
+    private var missingBattleFrames = 0
+    private var captureFailures = 0
+    private var verifiedEventDifficulty = false
+    private var countedSettlement = false
+    private var countedTaskClaim = false
+    private var firstDeploymentSent = false
+    private var objectiveCompleted = false
+    private var winterTaskTabRequested = false
+    private var normalListCandidate: PointD? = null
+    private var mapSearch = MapSearchPolicy()
+
+    private val navigationTarget: NavigationOwner
+        get() = NavigationOwner.target(config.mode, statistics.total)
+
+    private fun emit(level: String, message: String) {
+        if (level == "W" || level == "WARN") Log.w(TAG, message)
+        else Log.i(TAG, message)
+        lastLog = message
+        publishSnapshot(running = true)
+    }
+
+    private fun publishSnapshot(running: Boolean) {
+        if (startedMs > 0L) {
+            statistics.elapsedSeconds = baseElapsedSeconds + ((System.currentTimeMillis() - startedMs) / 1000L).toInt()
+        }
+        onSnapshot(
+            EngineSnapshot(
+                running = running,
+                phase = phase,
+                status = statusText,
+                energy = lastEnergy,
+                nextSlot = policy.currentSlot,
+                statistics = statistics.copyImmutable(),
+                lastLog = lastLog
+            )
+        )
+    }
+
+    private fun transition(next: AutomationPhase) {
+        if (next != phase) {
+            phase = next
+            phaseStartedMs = System.currentTimeMillis()
+            if (next == AutomationPhase.BATTLE) firstDeploymentSent = false
+            emit("I", "进入${next.title}阶段")
+        }
+        statusText = "运行中 · ${next.title}"
+        publishSnapshot(running = true)
+    }
+
+    private suspend fun tap(token: TextToken, waitMs: Long = 800L) {
+        device.tap(token.center)
+        lastActionMs = System.currentTimeMillis()
+        normalListCandidate = null
+        delay(waitMs)
+    }
+
+    private suspend fun tapPoint(point: PointD, waitMs: Long = 800L) {
+        device.tap(point)
+        lastActionMs = System.currentTimeMillis()
+        delay(waitMs)
+    }
+
+    private fun matchTemplate(
+        names: List<String>,
+        frame: Frame,
+        region: RectD,
+        threshold: Double = 0.82,
+        objectWidth: ClosedFloatingPointRange<Double>? = null
+    ): TemplateMatch? {
+        for (name in names) {
+            val hit = templates.match(name, frame, region, threshold, objectWidth)
+            if (hit != null) return hit
+        }
+        return null
+    }
+
+    suspend fun run(isRunning: () -> Boolean) {
+        startedMs = System.currentTimeMillis()
+        phaseStartedMs = startedMs
+        lastActionMs = startedMs
+        objectiveCompleted = false
+        statistics = initialStatistics.copyImmutable()
+        baseElapsedSeconds = initialStatistics.elapsedSeconds
+        navigation.reset()
+        policy.reset()
+        mapSearch = MapSearchPolicy()
+
+        statusText = "正在识别画面…"
+        emit("I", "模式：${config.botMode.label}（本机 ML Kit OCR + 模板匹配）")
+
+        while (isRunning()) {
+            val nowMs = System.currentTimeMillis()
+            statistics.elapsedSeconds = baseElapsedSeconds + ((nowMs - startedMs) / 1000L).toInt()
+            publishSnapshot(running = true)
+
+            if (!config.permitsRun() &&
+                (phase == AutomationPhase.PREPARING || phase == AutomationPhase.RECOVERY)
+            ) {
+                statusText = "等待定时开始（${config.startTime}–${config.endTime}）"
+                publishSnapshot(running = true)
+                delay(1000L)
+                continue
+            }
+
+            val frame = device.capture()
+            if (frame == null) {
+                captureFailures++
+                if (captureFailures >= 3) {
+                    statusText = "等待截图画面（#$captureFailures）…"
+                    publishSnapshot(running = true)
+                }
+                delay(400L)
+                continue
+            }
+            captureFailures = 0
+
+            // Phase timeouts
+            if ((phase == AutomationPhase.BATTLE && nowMs - phaseStartedMs > 390_000L) ||
+                (phase == AutomationPhase.QUEUE && nowMs - phaseStartedMs > 120_000L)
+            ) {
+                emit("W", "${phase.title}阶段超时，尝试返回/重启恢复")
+                device.restartGame()
+                navigation.reset()
+                lastActionMs = System.currentTimeMillis()
+                transition(AutomationPhase.RECOVERY)
+                delay(8000L)
+                continue
+            }
+
+            var handled = false
+
+            // Fast path for the pre-battle yellow circular "开始" button:
+            // pixel pre-screen (<1ms) + tiny cropped OCR instead of full-screen OCR.
+            if (phase == AutomationPhase.QUEUE || phase == AutomationPhase.PREPARING) {
+                val disc = battleStartDetector.findCandidateDisc(frame)
+                if (disc != null) {
+                    val cropRegion = disc.insetBy(-disc.width * 0.15, -disc.height * 0.15)
+                        .intersection(frame.contentBounds)
+                    val localText = textRecognizer.recognize(frame, region = cropRegion)
+                    val startToken = localText.tokens.firstOrNull {
+                        TextSnapshot.cleaned(it.text).contains("开始")
+                    }
+                    if (startToken != null) {
+                        emit("I", "快检命中黄色开始按钮，立即开战")
+                        tapPoint(startToken.center, 400L)
+                        handled = true
+                    }
+                }
+            }
+
+            // Fast path when queuing: check for HUD before invoking OCR.
+            if (!handled && phase == AutomationPhase.QUEUE) {
+                val reading = energyRecognizer.read(frame)
+                lastEnergy = reading.value
+                if (reading.value != null && frame.combatHUD != null) {
+                    val snapshot = textRecognizer.recognize(frame)
+                    lastBattleOcrMs = System.currentTimeMillis()
+                    handled = handle(frame, snapshot)
+                }
+            }
+
+            // Fast battle loop: skip OCR for up to 2s while HUD + energy are readable.
+            if (!handled && phase == AutomationPhase.BATTLE && nowMs - lastBattleOcrMs < 2000L) {
+                val reading = energyRecognizer.read(frame)
+                lastEnergy = reading.value
+                if (reading.value != null && frame.combatHUD != null) {
+                    missingBattleFrames = 0
+                    battle(frame, reading)
+                    handled = true
+                }
+            }
+
+            if (!handled) {
+                val snapshot = textRecognizer.recognize(frame)
+                lastBattleOcrMs = System.currentTimeMillis()
+                handled = handle(frame, snapshot)
+            }
+
+            if (objectiveCompleted) {
+                publishSnapshot(running = false)
+                break
+            }
+
+            if (handled) {
+                unknownFrames = 0
+            } else {
+                unknownFrames++
+                if (unknownFrames == 6) {
+                    emit("W", "当前界面暂未识别，不会盲点")
+                }
+            }
+
+            if ((nowMs - lastActionMs > 180_000L || nowMs - phaseStartedMs > 180_000L) &&
+                phase != AutomationPhase.BATTLE && phase != AutomationPhase.QUEUE
+            ) {
+                transition(AutomationPhase.RECOVERY)
+                emit("W", "导航超过 180 秒无进展，重启游戏恢复")
+                device.restartGame()
+                navigation.reset()
+                lastActionMs = System.currentTimeMillis()
+                phaseStartedMs = lastActionMs
+                delay(8000L)
+            }
+
+            delay(if (phase == AutomationPhase.BATTLE) 220L else 550L)
+        }
+
+        statusText = if (objectiveCompleted) statusText else "已停止"
+        publishSnapshot(running = false)
+    }
+
+    private suspend fun handle(frame: Frame, t: TextSnapshot): Boolean {
+        // 1. Event challenge-steps popup
+        if (t.has("挑战步骤") || (t.has("领取每日好物") && t.has("已获取"))) {
+            val area = frame.contentBounds
+            val close = matchTemplate(
+                listOf("winter/challenge_steps_close.png"),
+                frame,
+                area,
+                threshold = 0.82,
+                objectWidth = (area.width * 0.07)..(area.width * 0.11)
+            )?.center ?: PointD(area.midX, area.minY + area.height * 0.95)
+            emit("I", "关闭活动挑战步骤弹窗")
+            tapPoint(close, 1000L)
+            return true
+        }
+
+        // 2. Experience tome selection ("经验书")
+        experienceTomeChoice(t, frame.contentBounds)?.let { tome ->
+            emit("I", "领取经验书：选择候选（${tome.page}）")
+            tapPoint(tome.target, 2200L)
+            return true
+        }
+
+        // 3. Login / account picker
+        if (NavigationPage.isAuthentication(t)) {
+            navigation.reset()
+            lastActionMs = System.currentTimeMillis()
+            phaseStartedMs = lastActionMs
+            statusText = "请在游戏内完成登录/选择账号"
+            publishSnapshot(running = true)
+            return true
+        }
+
+        // 4. Connection / reward-claim failure / error dialogs
+        val isErrorOrClaimFail = t.has("连接错误") ||
+            t.has("会话错误") ||
+            t.has("发生错误") ||
+            t.has("网络错误") ||
+            t.has("服务器错误") ||
+            t.has("领取任务奖励失败") ||
+            t.has("领取失败") ||
+            t.has("奖励失败") ||
+            t.has("获取失败") ||
+            t.has("请求失败") ||
+            t.has("操作失败") ||
+            (t.has("失败") && !t.has("再试一次") && !t.has("世界地图") && !t.has("继续", zone = TextZone.LOWER) && t.has("确定"))
+        if (isErrorOrClaimFail) {
+            if (!t.has("领取")) {
+                transition(AutomationPhase.RECOVERY)
+            }
+            for (key in listOf("重试", "确定", "重新连接", "好的", "知道了")) {
+                val btn = t.find(key, zone = TextZone.CONTENT) ?: t.find(key, zone = TextZone.LOWER)
+                if (btn != null) {
+                    emit("W", "点击错误/失败弹窗：$key")
+                    tap(btn, 1500L)
+                    return true
+                }
+            }
+        }
+
+        // 5. Cutscene / pause dialogs
+        t.find("点击跳")?.let { tap(it); return true }
+        t.find("Done", zone = TextZone.HEADER)?.let { tap(it); return true }
+        if (t.has("暂停")) {
+            val resume = t.find("继续", zone = TextZone.CONTENT)
+                ?: t.find("返回战斗", zone = TextZone.CONTENT)
+            if (resume != null) {
+                tap(resume)
+                return true
+            }
+        }
+
+        // 6. Matchmaking queue
+        if (NavigationPage.isMatching(t)) {
+            navigation.reset()
+            transition(AutomationPhase.QUEUE)
+            if (System.currentTimeMillis() - phaseStartedMs > 100_000L) {
+                emit("W", "匹配超过 100 秒，取消重选")
+                device.back()
+                verifiedEventDifficulty = false
+                lastActionMs = System.currentTimeMillis()
+                transition(AutomationPhase.PREPARING)
+            }
+            return true
+        }
+
+        // 7. Battle pre-start button ("开始")
+        val reading = energyRecognizer.read(frame)
+        lastEnergy = reading.value
+        val hasHUD = frame.combatHUD != null
+        val timer = t.hasTimer
+
+        battleStartDetector.find(frame, t, templates)?.let { begin ->
+            emit("I", "确认开战按钮（${"%.2f".format(begin.score)}），点击开始")
+            tapPoint(begin.center, 500L)
+            return true
+        }
+        // Fallback when battle timer is visible and a centered Start button appears without HUD.
+        if (!hasHUD && timer) {
+            val startBtn = t.tokens.firstOrNull {
+                it.confidence >= 0.25f &&
+                    TextSnapshot.cleaned(it.text).trim('!') == "开始" &&
+                    TextZone.LOWER.contains(it.rect.midY, t.viewport) &&
+                    abs(it.center.x - frame.contentBounds.midX) < frame.contentBounds.width * 0.22
+            }
+            if (startBtn != null) {
+                emit("I", "点击战场中央开战按钮")
+                tap(startBtn, 800L)
+                return true
+            }
+        }
+
+        // 8. Active battle
+        // Require a real combat HUD, or a timer with no clear lobby/reward footer visible,
+        // so returning to the main screen or reward card never stays trapped in battle mode.
+        val hasClearNonBattleFooter = t.find("领取", zone = TextZone.FOOTER) != null ||
+            t.find("领取奖励", zone = TextZone.LOWER) != null ||
+            (t.has("任务", zone = TextZone.FOOTER) && t.has("竞技", zone = TextZone.FOOTER)) ||
+            t.has("地图", zone = TextZone.FOOTER)
+        if (reading.value != null && (hasHUD || (timer && !hasClearNonBattleFooter)) &&
+            !(hasClearNonBattleFooter && !timer)
+        ) {
+            if (phase != AutomationPhase.BATTLE) beginBattle()
+            missingBattleFrames = 0
+            battle(frame, reading)
+            return true
+        }
+
+        // 9. Settlement screen
+        val continueBtn = t.find("继续", zone = TextZone.LOWER)
+            ?: t.find("世界地图", zone = TextZone.LOWER)
+            ?: t.find("再试一次", zone = TextZone.LOWER)
+        if (continueBtn != null && !eventList(t)) {
+            navigation.reset()
+            transition(AutomationPhase.SETTLEMENT)
+            if (!countedSettlement) {
+                statistics.total++
+                val btnText = TextSnapshot.cleaned(continueBtn.text)
+                when {
+                    t.has("胜利") -> statistics.wins++
+                    t.has("失败") || t.has("战败") || btnText.contains("再试一次") -> statistics.losses++
+                    t.has("平局") -> statistics.draws++
+                    else -> statistics.unknown++
+                }
+                settlementReward(t, frame)?.let { record(it, statistics) }
+                countedSettlement = true
+                val extra = if (statistics.draws > 0 || statistics.unknown > 0) {
+                    " 平${statistics.draws} 未知${statistics.unknown}"
+                } else ""
+                emit(
+                    "I",
+                    "结算：${statistics.total}场 胜${statistics.wins} 负${statistics.losses}$extra 胜率${statistics.winRateText} 经验${statistics.experience} 弧光${statistics.arcEnergy}"
+                )
+            }
+            if (limits.reached(statistics)) {
+                objectiveCompleted = true
+                statusText = "已达到设定上限（${statistics.total}场 / 胜${statistics.wins}场）"
+                emit("I", statusText)
+                return true
+            }
+            tap(continueBtn, 1500L)
+            verifiedEventDifficulty = false
+            return true
+        }
+
+        // 10. Post-quest / reward claim popups (check BEFORE the transient HUD guard so
+        // returning directly to a reward card reacts immediately instead of stalling 3 OCR cycles).
+        val claim = taskRewardClaim(t, frame)
+        val claimBtn = t.find("领取", zone = TextZone.FOOTER)
+        if (claim != null && claimBtn != null) {
+            if (phase == AutomationPhase.BATTLE) {
+                missingBattleFrames = 0
+                transition(AutomationPhase.RECOVERY)
+            }
+            if (!countedTaskClaim) {
+                record(claim, statistics)
+                countedTaskClaim = true
+                val label = if (claim.isArcEnergy) "弧光" else "经验"
+                val total = if (claim.isArcEnergy) statistics.arcEnergy else statistics.experience
+                emit("I", "领取任务奖励：$label +${claim.amount}（累计 $total）")
+            }
+            tap(claimBtn, 1300L)
+            return true
+        }
+        (t.find("领取奖励", zone = TextZone.LOWER) ?: t.find("领取", zone = TextZone.FOOTER))?.let {
+            if (phase == AutomationPhase.BATTLE) {
+                missingBattleFrames = 0
+                transition(AutomationPhase.RECOVERY)
+            }
+            emit("I", "点击领取奖励")
+            tap(it, 1300L)
+            return true
+        }
+
+        // 11. Guard transient HUD loss during battle
+        if (phase == AutomationPhase.BATTLE) {
+            if (hasClearNonBattleFooter && !timer) {
+                missingBattleFrames = 0
+                transition(AutomationPhase.RECOVERY)
+            } else {
+                missingBattleFrames++
+                if (hasHUD || timer) {
+                    statusText = "等待槽位${policy.currentSlot + 1}（能量未知）"
+                    publishSnapshot(running = true)
+                    return true
+                }
+                if (missingBattleFrames < 2) return true
+                transition(AutomationPhase.RECOVERY)
+            }
+        }
+        if (t.has("士兵选择") || t.has("主将选择")) {
+            t.find("选择", exact = true, zone = TextZone.LOWER)?.let { tap(it); return true }
+        }
+        if (t.has("等级提升")) {
+            val btn = t.find("继续", zone = TextZone.LOWER) ?: t.find("确定", zone = TextZone.LOWER)
+            if (btn != null) tap(btn) else {
+                device.back()
+                lastActionMs = System.currentTimeMillis()
+            }
+            return true
+        }
+        if (t.has("选择经验") || t.has("经验选择")) {
+            t.find("选择", exact = true)?.let { tap(it); return true }
+        }
+        if (t.has("未领取的物品")) {
+            matchTemplate(listOf("img/take_lost_button.png"), frame, frame.contentBounds, 0.85)?.let {
+                tapPoint(it.center)
+                return true
+            }
+        }
+        if (t.has("退出游戏")) {
+            t.find("取消")?.let { tap(it); return true }
+        }
+        if (t.has("重来") && t.has("投降")) {
+            device.back()
+            return true
+        }
+        if (phase == AutomationPhase.QUEUE) {
+            statusText = "等待战斗画面载入…"
+            publishSnapshot(running = true)
+            return true
+        }
+
+        // 12. Menu / map navigation state machine
+        return navigate(frame, t)
+    }
+
+    private suspend fun navigate(frame: Frame, t: TextSnapshot): Boolean {
+        val page = NavigationPage.recognize(t, frame)
+        val preview = t.tokens.take(10).joinToString(",") { it.text }
+        Log.d(TAG, "navigate page=${page.title} target=${navigationTarget.title} tokens=[$preview]")
+        val fingerprint = t.tokens
+            .filter { it.confidence >= 0.25f }
+            .map { TextSnapshot.cleaned(it.text) }
+            .sorted()
+            .joinToString("|")
+
+        return when (navigation.decide(page, navigationTarget, fingerprint)) {
+            NavigationAction.PROCEED -> {
+                when (navigationTarget) {
+                    is NavigationOwner.Seasonal -> seasonal(frame, t)
+                    NavigationOwner.Arclight -> arclight(frame, t, page)
+                    else -> standard(t)
+                }
+            }
+            NavigationAction.BACK -> {
+                verifiedEventDifficulty = false
+                normalListCandidate = null
+                mapSearch = MapSearchPolicy()
+                winterTaskTabRequested = false
+                transition(AutomationPhase.PREPARING)
+                emit("I", "页面归位：${page.title} → 返回（目标：${navigationTarget.title}）")
+                val back = t.find("返回", zone = TextZone.FOOTER) ?: t.find("关闭", zone = TextZone.ANY)
+                if (back != null) tap(back, 800L)
+                else {
+                    device.back()
+                    lastActionMs = System.currentTimeMillis()
+                    delay(800L)
+                }
+                true
+            }
+            NavigationAction.WAIT -> {
+                if (page != NavigationPage.Protected && page != NavigationPage.Authentication) {
+                    statusText = "识别页面中 · 目标${navigationTarget.title}"
+                    publishSnapshot(running = true)
+                }
+                true
+            }
+            NavigationAction.RESTART -> {
+                emit("W", "页面归位连续返回 5 次仍未到达目标，重启游戏")
+                device.restartGame()
+                verifiedEventDifficulty = false
+                normalListCandidate = null
+                mapSearch = MapSearchPolicy()
+                transition(AutomationPhase.RECOVERY)
+                lastActionMs = System.currentTimeMillis()
+                phaseStartedMs = lastActionMs
+                delay(8000L)
+                true
+            }
+        }
+    }
+
+    private fun beginBattle() {
+        navigation.reset()
+        transition(AutomationPhase.BATTLE)
+        countedSettlement = false
+        countedTaskClaim = false
+        previousCards = emptyList()
+        policy.reset()
+        missingBattleFrames = 0
+    }
+
+    private suspend fun battle(frame: Frame, reading: EnergyReading) {
+        val e = reading.value ?: return
+        val hud = frame.combatHUD ?: return
+        val hand = cardRecognizer.read(frame, e)
+
+        val observed = placementPlanner.targets(frame)
+        val tracked = placementTracker.update(observed, frame, System.currentTimeMillis())
+        val fallback = tracked ?: PointD(
+            frame.contentBounds.midX,
+            frame.contentBounds.minY + (hud.top - frame.contentBounds.minY) * 0.60
+        )
+
+        val waitingCard = hand.firstOrNull { it.slot == policy.currentSlot }
+        val costText = waitingCard?.cost?.toString() ?: "?"
+        statusText = "槽${policy.currentSlot + 1}(${costText}) · 能量$e"
+        publishSnapshot(running = true)
+
+        val previous = previousCards
+        previousCards = hand
+        if (e <= 0) return
+
+        val stable = hand.filter { card ->
+            previous.any { prev ->
+                prev.slot == card.slot &&
+                    prev.cost == card.cost &&
+                    prev.availability == CardAvailability.READY &&
+                    hypot(prev.center.x - card.center.x, prev.center.y - card.center.y) < card.artwork.width * 0.15
+            }
+        }
+        val card = policy.choose(stable) ?: return
+
+        val (_, strategy) = device.deployUsingOverlay(
+            from = card.center,
+            before = frame,
+            hud = hud,
+            fallback = fallback
+        )
+        policy.didSendDrag(card.slot)
+        statistics.deployments++
+        lastActionMs = System.currentTimeMillis()
+        if (!firstDeploymentSent) {
+            firstDeploymentSent = true
+            val elapsed = (lastActionMs - phaseStartedMs) / 1000.0
+            emit("I", "首次出牌：进战后 ${"%.1f".format(elapsed)}s（槽位${card.slot + 1}）")
+        }
+        previousCards = hand.filter { it.slot != card.slot }
+        statusText = "已出牌 #${statistics.deployments}（$strategy）"
+        publishSnapshot(running = true)
+    }
+
+    private suspend fun seasonal(frame: Frame, t: TextSnapshot): Boolean {
+        val isHalloween = config.mode == "halloween"
+        val isWinter = config.mode == "winter"
+        val difficulty = "普通难度合作"
+
+        if (eventList(t)) {
+            mapSearch = MapSearchPolicy()
+            transition(AutomationPhase.PREPARING)
+            verifiedEventDifficulty = false
+            if (isWinter && !winterTaskTabRequested) {
+                winterTaskTabRequested = true
+                t.find("任务", exact = true, zone = TextZone.TABS)?.let {
+                    emit("I", "切换到冬幕节任务标签")
+                    tap(it)
+                    return true
+                }
+            }
+            if (t.has("活动挑战") || t.has("制作南瓜灯") || t.has("使用万圣节棋子")) {
+                t.find("任务", exact = true, zone = TextZone.TABS)?.let {
+                    tap(it)
+                    return true
+                }
+            }
+            t.find(difficulty, zone = TextZone.LOWER)?.let { normal ->
+                val candidate = normal.center
+                val prev = normalListCandidate
+                if (prev != null && abs(prev.y - candidate.y) < normal.rect.height * 0.3) {
+                    emit("I", "选择$difficulty")
+                    tapPoint(candidate, 1200L)
+                    normalListCandidate = null
+                    verifiedEventDifficulty = true
+                } else {
+                    normalListCandidate = candidate
+                }
+                return true
+            }
+            normalListCandidate = null
+            val area = frame.contentBounds
+            device.swipe(
+                PointD(area.midX, area.minY + area.height * 0.76),
+                PointD(area.midX, area.midY),
+                450L
+            )
+            lastActionMs = System.currentTimeMillis()
+            delay(1000L)
+            return true
+        }
+
+        if (t.has("开始", zone = TextZone.FOOTER) && t.has("返回", zone = TextZone.FOOTER)) {
+            if (seasonalDetailMatches(t, difficulty, verifiedEventDifficulty)) {
+                t.find("开始", zone = TextZone.FOOTER)?.let { start ->
+                    verifiedEventDifficulty = true
+                    emit("I", "详情页已确认$difficulty，开始任务")
+                    tap(start, 1300L)
+                    return true
+                }
+            }
+            t.find("返回", zone = TextZone.FOOTER)?.let { back ->
+                emit("W", "详情页难度不符，返回重选")
+                verifiedEventDifficulty = false
+                tap(back)
+                return true
+            }
+        }
+
+        t.find("队列", zone = TextZone.LOWER)?.let { queue ->
+            if (!verifiedEventDifficulty) {
+                device.back()
+                lastActionMs = System.currentTimeMillis()
+                return true
+            }
+            tap(queue, 2000L)
+            transition(AutomationPhase.QUEUE)
+            return true
+        }
+
+        if (isHalloween) {
+            matchTemplate(
+                listOf("halloween/halloween_entry_native.png", "halloween/halloween_entry.png", "halloween/halloween_entry_orig.png"),
+                frame,
+                frame.contentBounds,
+                threshold = 0.77
+            )?.let { entry ->
+                emit("I", "打开万圣节入口")
+                tapPoint(entry.center, 1500L)
+                navigation.didOpen(navigationTarget)
+                return true
+            }
+            matchTemplate(
+                listOf("halloween/halloween_tag.png", "halloween/halloween_tag_orig.png"),
+                frame,
+                frame.contentBounds,
+                threshold = 0.80
+            )?.let { beacon ->
+                tapPoint(beacon.center, 2000L)
+                return true
+            }
+            if (t.has("竞技", zone = TextZone.FOOTER)) {
+                val dir = mapSearch.nextDirection()
+                if (dir == null) {
+                    statusText = "双向搜索未找到万圣节入口，请手动拖动至可见区域"
+                    emit("W", statusText)
+                    objectiveCompleted = true
+                    return true
+                }
+                emit("I", "搜索万圣节入口：向${if (dir < 0) "左" else "右"}拖动地图")
+                val area = frame.contentBounds
+                val dx = area.width * 0.23 * dir
+                device.swipe(PointD(area.midX - dx, area.midY), PointD(area.midX + dx, area.midY), 450L)
+                lastActionMs = System.currentTimeMillis()
+                delay(1200L)
+                return true
+            }
+        } else if (isWinter) {
+            val isMapFooter = t.has("竞技", zone = TextZone.FOOTER) ||
+                t.has("地图", zone = TextZone.FOOTER) ||
+                t.has("新奖励", zone = TextZone.FOOTER)
+            if (isMapFooter) {
+                t.find("冬幕节", zone = TextZone.CONTENT)?.let { label ->
+                    emit("I", "打开冬幕节入口（文字）")
+                    tapPoint(label.center, 1500L)
+                    navigation.didOpen(navigationTarget)
+                    winterTaskTabRequested = false
+                    return true
+                }
+                val area = frame.contentBounds
+                val mapRegion = RectD(area.minX, area.minY + area.height * 0.06, area.width, area.height * 0.64)
+                val deerMatch = templates.match(
+                    "winter/winter_deer_head.png",
+                    frame,
+                    mapRegion,
+                    threshold = 0.54,
+                    objectWidth = (area.width * 0.08)..(area.width * 0.15)
+                )
+                val winterEntry = deerMatch ?: templates.match(
+                    "winter/winter_entry_native.png",
+                    frame,
+                    mapRegion,
+                    threshold = 0.50,
+                    objectWidth = (area.width * 0.16)..(area.width * 0.34)
+                )
+                winterEntry?.let { entry ->
+                    val label = if (deerMatch != null) "驯鹿头" else "水晶球"
+                    emit("I", "打开冬幕节入口（$label ${"%.2f".format(entry.score)}）")
+                    val plate = t.tokens
+                        .filter { token ->
+                            val txt = TextSnapshot.cleaned(token.text)
+                            token.confidence >= 0.25f &&
+                                txt.contains("小时") &&
+                                abs(token.center.x - entry.center.x) < area.width * 0.18 &&
+                                token.center.y > entry.center.y &&
+                                token.center.y < entry.center.y + area.height * 0.24
+                        }
+                        .minByOrNull { abs(it.center.x - entry.center.x) }
+                    val offsetY = if (deerMatch != null) area.height * 0.125 else area.height * 0.106
+                    val target = plate?.center ?: PointD(entry.center.x, entry.center.y + offsetY)
+                    tapPoint(target, 1500L)
+                    navigation.didOpen(navigationTarget)
+                    winterTaskTabRequested = false
+                    return true
+                }
+                val dir = mapSearch.nextDirection()
+                if (dir == null) {
+                    statusText = "双向搜索未找到冬幕节入口，请手动拖动至可见区域"
+                    emit("W", statusText)
+                    objectiveCompleted = true
+                    return true
+                }
+                emit("I", "搜索冬幕节入口：向${if (dir < 0) "左" else "右"}拖动地图")
+                val dx = area.width * 0.23 * dir
+                device.swipe(PointD(area.midX - dx, area.midY), PointD(area.midX + dx, area.midY), 450L)
+                lastActionMs = System.currentTimeMillis()
+                delay(1200L)
+                return true
+            }
+        } else if (t.has("挑战") && t.has("任务")) {
+            t.find("任务", exact = true, zone = TextZone.TABS)?.let { tap(it); return true }
+        }
+
+        if (t.has("点击")) {
+            t.find("开始", zone = TextZone.LOWER)?.let { tap(it); return true }
+        }
+        return false
+    }
+
+    private suspend fun arclight(frame: Frame, t: TextSnapshot, page: NavigationPage): Boolean {
+        transition(AutomationPhase.PREPARING)
+        if (page == NavigationPage.Arclight || page == NavigationPage.UnownedDetail) {
+            if (ArclightPage.isComplete(t)) {
+                objectiveCompleted = true
+                statusText = "当前区域弧光任务已全部完成（5/5）"
+                emit("I", statusText)
+                return true
+            }
+            t.find("开始", zone = TextZone.LOWER)?.let { tap(it, 1500L); return true }
+            t.find("领取奖励", zone = TextZone.CONTENT)?.let { tap(it); return true }
+            val row = t.tokens
+                .filter {
+                    it.confidence >= 0.25f &&
+                        TextZone.CONTENT.contains(it.rect.midY, t.viewport) &&
+                        TextSnapshot.cleaned(it.text).contains("奖励")
+                }
+                .minByOrNull { it.rect.midY }
+            if (row != null) {
+                tap(row)
+                navigation.didOpen(NavigationOwner.Arclight)
+                return true
+            }
+            matchTemplate(
+                listOf("arclight/task_list_tag.png", "arclight/task_list_tag2.png"),
+                frame,
+                frame.contentBounds,
+                threshold = 0.85
+            )?.let { hit ->
+                tapPoint(hit.center)
+                navigation.didOpen(NavigationOwner.Arclight)
+                return true
+            }
+            return false
+        }
+
+        if (page != NavigationPage.Map) return false
+        if (ArclightPage.hasMapMarkerColors(frame)) {
+            val area = frame.contentBounds
+            val mapArea = RectD(area.minX, area.minY + area.height * 0.1, area.width, area.height * 0.59)
+            val intros = (1..16).map { "arclight/intro${if (it == 1) "" else it.toString()}.png" }
+            for (name in listOf("arclight/map_tag.png") + intros) {
+                val entry = templates.match(
+                    name,
+                    frame,
+                    mapArea,
+                    threshold = 0.86,
+                    objectWidth = (area.width * 0.025)..(area.width * 0.20)
+                )
+                if (entry != null) {
+                    emit("I", "找到弧光任务入口：$name")
+                    tapPoint(entry.center)
+                    navigation.didOpen(NavigationOwner.Arclight)
+                    return true
+                }
+            }
+        }
+        val dir = mapSearch.nextDirection()
+        if (dir == null) {
+            statusText = "未找到可用弧光入口，请移动至弧光区域后重试"
+            emit("W", statusText)
+            objectiveCompleted = true
+            return true
+        }
+        val area = frame.contentBounds
+        val dx = area.width * 0.23 * dir
+        emit("I", "搜索弧光入口：向${if (dir < 0) "左" else "右"}拖动地图")
+        device.swipe(PointD(area.midX - dx, area.midY), PointD(area.midX + dx, area.midY), 450L)
+        lastActionMs = System.currentTimeMillis()
+        delay(1200L)
+        return true
+    }
+
+    private suspend fun standard(t: TextSnapshot): Boolean {
+        transition(AutomationPhase.PREPARING)
+        if (NavigationPage.recognize(t) != NavigationPage.Map) {
+            t.find("队列", zone = TextZone.LOWER)?.let {
+                tap(it, 2000L)
+                transition(AutomationPhase.QUEUE)
+                return true
+            }
+            t.find("开始", zone = TextZone.LOWER)?.let {
+                tap(it, 1500L)
+                return true
+            }
+        }
+        if (navigationTarget == NavigationOwner.Arena) {
+            t.find("乱斗", zone = TextZone.LOWER)?.let { tap(it, 2000L); return true }
+            t.find("竞技", zone = TextZone.FOOTER)?.let {
+                tap(it)
+                navigation.didOpen(NavigationOwner.Arena)
+                emit("I", "已打开竞技界面")
+                return true
+            }
+        } else {
+            if (NavigationPage.recognize(t) == NavigationPage.Map) {
+                t.find("任务", zone = TextZone.FOOTER)?.let {
+                    tap(it)
+                    navigation.didOpen(NavigationOwner.Quests)
+                    emit("I", "已打开任务界面")
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private class MapSearchPolicy {
+        private var step = 0
+        private val directions = intArrayOf(-1, 1, 1, -1, -1, -1, 1, 1, 1, 1)
+        fun nextDirection(): Int? {
+            if (step >= directions.size) return null
+            return directions[step++]
+        }
+    }
+
+    data class SettlementReward(val amount: Int, val isArcEnergy: Boolean)
+    data class ExperienceTomeChoice(val target: PointD, val page: String)
+
+    companion object {
+        private const val TAG = "RumbleBot"
+        private val PAGE_REGEX = Regex("^[0-9]+\\s*[/／]\\s*[0-9]+$")
+        private val GAIN_REGEX = Regex("^[+＋][0-9][0-9,]*$")
+
+        fun eventList(t: TextSnapshot): Boolean {
+            val a = t.find("挑战", exact = true) ?: return false
+            val b = t.find("任务", exact = true) ?: return false
+            val c = t.find("奖励", exact = true) ?: return false
+            val maxYDiff = maxOf(abs(a.center.y - b.center.y), abs(c.center.y - b.center.y))
+            val maxH = maxOf(a.rect.height, b.rect.height, c.rect.height)
+            return maxYDiff < maxH
+        }
+
+        fun detailDifficulty(t: TextSnapshot): String? {
+            if (eventList(t)) return null
+            val start = t.find("开始", zone = TextZone.FOOTER) ?: return null
+            return t.tokens
+                .filter {
+                    it.confidence >= 0.25f &&
+                        it.center.y < start.center.y &&
+                        TextSnapshot.cleaned(it.text) in listOf("普通难度合作", "英雄难度合作")
+                }
+                .minByOrNull { it.center.y }
+                ?.let { TextSnapshot.cleaned(it.text) }
+        }
+
+        fun seasonalDetailMatches(
+            t: TextSnapshot,
+            difficulty: String,
+            selectedCooperativeRow: Boolean
+        ): Boolean {
+            detailDifficulty(t)?.let { return it == difficulty }
+            if (!selectedCooperativeRow || eventList(t) ||
+                !t.has("开始", zone = TextZone.FOOTER) ||
+                !t.has("返回", zone = TextZone.FOOTER)
+            ) return false
+            val heroicTitle = t.tokens.any {
+                val txt = TextSnapshot.cleaned(it.text)
+                it.confidence >= 0.25f &&
+                    it.center.y < t.viewport.midY * 1.2 &&
+                    (txt.endsWith("（英雄）") || txt.endsWith("(英雄)"))
+            }
+            return if (heroicTitle) difficulty == "英雄难度合作" else difficulty == "普通难度合作"
+        }
+
+        fun hasArcEnergyIcon(frame: Frame, tokenRect: RectD): Boolean {
+            val h = tokenRect.height.coerceAtLeast(16.0)
+            // Sample immediately to the right of "+N" where the cyan/blue lightning bolt sits.
+            val region = RectD(
+                tokenRect.maxX - h * 0.15,
+                tokenRect.minY - h * 0.35,
+                h * 1.95,
+                tokenRect.height + h * 0.70
+            ).intersection(frame.contentBounds)
+            if (region.isEmpty) return false
+            val step = maxOf(1, (h / 18.0).toInt())
+            var boltPixels = 0
+            var samples = 0
+            var y = region.minY.toInt()
+            while (y < region.maxY.toInt()) {
+                var x = region.minX.toInt()
+                while (x < region.maxX.toInt()) {
+                    val r = frame.red(x, y)
+                    val g = frame.green(x, y)
+                    val b = frame.blue(x, y)
+                    if (b > 175 && b > r * 1.55 && g > r * 1.15) {
+                        boltPixels++
+                    }
+                    samples++
+                    x += step
+                }
+                y += step
+            }
+            return samples > 0 && boltPixels.toDouble() / samples.toDouble() >= 0.06
+        }
+
+        fun settlementReward(t: TextSnapshot, frame: Frame? = null): SettlementReward? {
+            for (token in t.tokens) {
+                if (!TextZone.LOWER.contains(token.rect.midY, t.viewport)) continue
+                val raw = token.text.trim()
+                if (!raw.startsWith("+") && !raw.startsWith("＋")) continue
+                val body = raw.drop(1)
+                val digits = body.takeWhile { (it in '0'..'9') || it == ',' || it == '，' }
+                val number = digits.replace(",", "").replace("，", "")
+                val amount = number.toIntOrNull() ?: continue
+                if (amount <= 0) continue
+                val suffix = body.drop(digits.length).trim()
+                val isArc = if (frame != null) {
+                    hasArcEnergyIcon(frame, token.rect) || t.has("最大")
+                } else {
+                    suffix.isNotEmpty() || t.has("最大")
+                }
+                return SettlementReward(amount, isArc)
+            }
+            return null
+        }
+
+        fun record(reward: SettlementReward, stats: RunStatistics) {
+            if (reward.isArcEnergy) {
+                stats.arcEnergy += reward.amount
+                stats.arcRewarded = true
+            } else {
+                stats.experience += reward.amount
+            }
+        }
+
+        fun taskRewardClaim(t: TextSnapshot, frame: Frame? = null): SettlementReward? {
+            if (!t.has("领取", zone = TextZone.FOOTER) || !t.has("任务", zone = TextZone.CONTENT)) {
+                return null
+            }
+            // Reuse the same icon-based classifier: cyan bolt icon -> arc energy, otherwise XP.
+            return settlementReward(t, frame)
+        }
+
+        fun experienceTomeChoice(t: TextSnapshot, contentBounds: RectD): ExperienceTomeChoice? {
+            val lower = t.tokens.filter {
+                it.confidence >= 0.25f && TextZone.LOWER.contains(it.rect.midY, t.viewport)
+            }
+            val page = lower.firstOrNull { PAGE_REGEX.matches(TextSnapshot.cleaned(it.text)) } ?: return null
+            val rowTolerance = maxOf(30.0, contentBounds.height * 0.03)
+            val gain = lower.filter {
+                GAIN_REGEX.matches(TextSnapshot.cleaned(it.text)) &&
+                    abs(it.center.y - page.center.y) <= rowTolerance &&
+                    it.center.x < page.center.x
+            }.maxByOrNull { it.center.x } ?: return null
+            val target = PointD(gain.center.x, gain.center.y - contentBounds.width * 0.21)
+            return ExperienceTomeChoice(target, TextSnapshot.cleaned(page.text))
+        }
+    }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.RumbleAndroid" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#D9AF67</item>
+        <item name="colorPrimaryVariant">#A6761E</item>
+        <item name="colorOnPrimary">#171015</item>
+        <item name="colorSecondary">#8BD2FF</item>
+        <item name="colorOnSecondary">#171015</item>
+        <item name="android:windowBackground">#151622</item>
+        <item name="android:statusBarColor">#151622</item>
+        <item name="android:navigationBarColor">#151622</item>
+        <item name="android:textColorPrimary">#F4EEE2</item>
+        <item name="android:textColorSecondary">#C1BDBA</item>
+    </style>
+</resources>
