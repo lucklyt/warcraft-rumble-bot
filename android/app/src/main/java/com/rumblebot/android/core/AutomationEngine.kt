@@ -861,7 +861,7 @@ class AutomationEngine(
                     frame,
                     mapRegion,
                     threshold = 0.54,
-                    objectWidth = (area.width * 0.08)..(area.width * 0.15)
+                    objectWidth = (area.width * 0.08)..(area.width * 0.16)
                 )
                 val winterEntry = deerMatch ?: templates.match(
                     "winter/winter_entry_native.png",
@@ -873,20 +873,11 @@ class AutomationEngine(
                 winterEntry?.let { entry ->
                     val label = if (deerMatch != null) "驯鹿头" else "水晶球"
                     emit("I", "打开冬幕节入口（$label ${"%.2f".format(entry.score)}）")
-                    val plate = t.tokens
-                        .filter { token ->
-                            val txt = TextSnapshot.cleaned(token.text)
-                            token.confidence >= 0.25f &&
-                                txt.contains("小时") &&
-                                abs(token.center.x - entry.center.x) < area.width * 0.18 &&
-                                token.center.y > entry.center.y &&
-                                token.center.y < entry.center.y + area.height * 0.24
-                        }
-                        .minByOrNull { abs(it.center.x - entry.center.x) }
-                    val offsetY = if (deerMatch != null) area.height * 0.125 else area.height * 0.106
-                    val target = plate?.center ?: PointD(entry.center.x, entry.center.y + offsetY)
+                    val offsetY = if (deerMatch != null) area.height * 0.045 else area.height * 0.03
+                    val target = PointD(entry.center.x, entry.center.y + offsetY)
                     tapPoint(target, 1500L)
                     navigation.didOpen(navigationTarget)
+                    mapSearch.reset()
                     winterTaskTabRequested = false
                     return true
                 }
@@ -898,7 +889,7 @@ class AutomationEngine(
                     return true
                 }
                 emit("I", "搜索冬幕节入口：向${if (dir < 0) "左" else "右"}拖动地图")
-                val dx = area.width * 0.23 * dir
+                val dx = area.width * 0.19 * dir
                 device.swipe(PointD(area.midX - dx, area.midY), PointD(area.midX + dx, area.midY), 450L)
                 lastActionMs = System.currentTimeMillis()
                 delay(1200L)
@@ -1023,7 +1014,12 @@ class AutomationEngine(
 
     private class MapSearchPolicy {
         private var step = 0
-        private val directions = intArrayOf(-1, 1, 1, -1, -1, -1, 1, 1, 1, 1)
+        // +1 drags content right (moves camera left, where seasonal event islands sit).
+        // Net offset: +1, +2, +1, 0, -1, -2, -1, 0, +1, +2, +3
+        private val directions = intArrayOf(1, 1, -1, -1, -1, -1, 1, 1, 1, 1, 1)
+        fun reset() {
+            step = 0
+        }
         fun nextDirection(): Int? {
             if (step >= directions.size) return null
             return directions[step++]
