@@ -1,4 +1,4 @@
-name: Build & Release Android APK
+name: Build & Release (Android + macOS)
 
 on:
   release:
@@ -58,8 +58,7 @@ jobs:
             VERSION="dev"
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "apk_name=warcraft-rumble-helper-${VERSION}.apk" >> "$GITHUB_OUTPUT"
-          echo "Resolved APK name: warcraft-rumble-helper-${VERSION}.apk"
+          echo "Resolved version: $VERSION"
 
       - name: Check signing secrets
         id: signing
@@ -78,59 +77,148 @@ jobs:
             echo "::notice::ANDROID_KEYSTORE_* secrets not configured; building debug-signed installable APK."
           fi
 
-      - name: Build signed release APK
+      - name: Build signed release APKs
         if: steps.signing.outputs.enabled == 'true'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          APK_NAME: ${{ steps.version.outputs.apk_name }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           chmod +x ./gradlew
           ./gradlew assembleRelease --no-daemon
 
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS="$SDK_ROOT/build-tools/35.0.0"
-          UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-          ALIGNED_APK="$RUNNER_TEMP/app-release-aligned.apk"
           KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
           OUT_DIR="../dist"
 
+          rm -rf "$OUT_DIR"
           mkdir -p "$OUT_DIR"
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
 
-          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks "$KEYSTORE_FILE" \
-            --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:KEYSTORE_PASS \
-            --key-pass env:KEY_PASS \
-            --out "$OUT_DIR/$APK_NAME" \
-            "$ALIGNED_APK"
-          "$BUILD_TOOLS/apksigner" verify "$OUT_DIR/$APK_NAME"
-          rm -f "$KEYSTORE_FILE" "$ALIGNED_APK"
+          found=0
+          for UNSIGNED_APK in app/build/outputs/apk/release/app-*-release-unsigned.apk; do
+            [ -f "$UNSIGNED_APK" ] || continue
+            found=1
+            BASENAME="$(basename "$UNSIGNED_APK")"
+            ABI="${BASENAME#app-}"
+            ABI="${ABI%-release-unsigned.apk}"
+            OUT_APK="$OUT_DIR/warcraft-rumble-helper-${VERSION}-${ABI}.apk"
+            ALIGNED_APK="$RUNNER_TEMP/aligned-${ABI}.apk"
 
-      - name: Build debug-signed APK (fallback)
+            "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks "$KEYSTORE_FILE" \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASS \
+              --key-pass env:KEY_PASS \
+              --out "$OUT_APK" \
+              "$ALIGNED_APK"
+            "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
+            rm -f "$ALIGNED_APK"
+          done
+
+          rm -f "$KEYSTORE_FILE"
+          if [ "$found" -eq 0 ]; then
+            echo "No release APKs produced!" >&2
+            exit 1
+          fi
+          ls -lh "$OUT_DIR"
+
+      - name: Build debug-signed APKs (fallback)
         if: steps.signing.outputs.enabled != 'true'
         env:
-          APK_NAME: ${{ steps.version.outputs.apk_name }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           chmod +x ./gradlew
           ./gradlew assembleDebug --no-daemon
+          rm -rf ../dist
           mkdir -p ../dist
-          cp app/build/outputs/apk/debug/app-debug.apk "../dist/$APK_NAME"
+          found=0
+          for DEBUG_APK in app/build/outputs/apk/debug/app-*-debug.apk; do
+            [ -f "$DEBUG_APK" ] || continue
+            found=1
+            BASENAME="$(basename "$DEBUG_APK")"
+            ABI="${BASENAME#app-}"
+            ABI="${ABI%-debug.apk}"
+            cp "$DEBUG_APK" "../dist/warcraft-rumble-helper-${VERSION}-${ABI}.apk"
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "No debug APKs produced!" >&2
+            exit 1
+          fi
+          ls -lh ../dist
 
-      - name: Upload APK artifact
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.version.outputs.apk_name }}
-          path: dist/${{ steps.version.outputs.apk_name }}
+          name: warcraft-rumble-helper-${{ steps.version.outputs.version }}-apks
+          path: dist/warcraft-rumble-helper-*.apk
           if-no-files-found: error
 
-      - name: Attach APK to GitHub Release
+      - name: Attach APKs to GitHub Release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/${{ steps.version.outputs.apk_name }}
+          files: dist/warcraft-rumble-helper-*.apk
+          fail_on_unmatched_files: true
+
+  build-macos:
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "release" ] && [ -n "${{ github.event.release.tag_name }}" ]; then
+            RAW="${{ github.event.release.tag_name }}"
+            VERSION="${RAW#v}"
+          else
+            VERSION="$(grep -oE 'versionName\s*=\s*"[^"]+"' android/app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')"
+          fi
+          if [ -z "$VERSION" ]; then
+            VERSION="dev"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: $VERSION"
+
+      - name: Build macOS app & DMG
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          chmod +x scripts/build_native_macos.sh
+          ./scripts/build_native_macos.sh
+
+          APP="dist/RumbleNative.app"
+          PLIST="$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
+          codesign --force --deep --sign - "$APP"
+
+          DMG_STAGE="$RUNNER_TEMP/dmg-stage"
+          DMG_PATH="dist/warcraft-rumble-helper-${VERSION}-macos-arm64.dmg"
+          rm -rf "$DMG_STAGE" "$DMG_PATH"
+          mkdir -p "$DMG_STAGE"
+          cp -R "$APP" "$DMG_STAGE/魔兽大作战小助手.app"
+          ln -s /Applications "$DMG_STAGE/Applications"
+          hdiutil create -volname "魔兽大作战小助手" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH"
+          rm -rf "$DMG_STAGE"
+          ls -lh "$DMG_PATH"
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: warcraft-rumble-helper-${{ steps.version.outputs.version }}-macos-arm64
+          path: dist/warcraft-rumble-helper-*-macos-arm64.dmg
+          if-no-files-found: error
+
+      - name: Attach macOS DMG to GitHub Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/warcraft-rumble-helper-*-macos-arm64.dmg
           fail_on_unmatched_files: true
