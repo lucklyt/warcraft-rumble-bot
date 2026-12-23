@@ -184,7 +184,7 @@ object ShizukuController {
                 .daemon(false)
                 .processNameSuffix("shizuku_shell")
                 .debuggable(false)
-                .version(2)
+                .version(3)
             Shizuku.bindUserService(args, serviceConnection)
             notifyStatus()
         } catch (e: Throwable) {
@@ -246,6 +246,19 @@ object ShizukuController {
                     svc.motionEvent(action, px(point.x), px(point.y))
                 } catch (e: Throwable) {
                     Log.w(TAG, "motionEvent $action failed", e)
+                    false
+                }
+            }
+        }
+
+    suspend fun smoothMove(from: PointD, to: PointD, durationMs: Long = 180L): Boolean =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val svc = shellService ?: return@withLock false
+                try {
+                    svc.smoothMove(px(from.x), px(from.y), px(to.x), px(to.y), durationMs.toInt())
+                } catch (e: Throwable) {
+                    Log.w(TAG, "smoothMove failed", e)
                     false
                 }
             }

@@ -12,6 +12,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+import kotlin.math.hypot
+import kotlin.random.Random
 
 /**
  * AccessibilityService providing gesture injection (tap, swipe, and split drag-hold-release)
@@ -49,12 +51,28 @@ class RumbleAccessibilityService : AccessibilityService() {
         return dispatch(GestureDescription.Builder().addStroke(stroke).build())
     }
 
-    suspend fun swipe(from: PointD, to: PointD, durationMs: Long = 220L): Boolean {
-        val path = Path().apply {
-            moveTo(from.x.toFloat(), from.y.toFloat())
-            lineTo(to.x.toFloat(), to.y.toFloat())
+    private fun curvedPath(from: PointD, to: PointD): Path {
+        val dx = to.x - from.x
+        val dy = to.y - from.y
+        val dist = hypot(dx, dy)
+        val path = Path()
+        path.moveTo(from.x.toFloat(), from.y.toFloat())
+        if (dist > 30.0) {
+            val amp = (dist * Random.nextDouble(0.025, 0.065)).coerceIn(4.0, 38.0) *
+                if (Random.nextBoolean()) 1.0 else -1.0
+            val nx = -dy / dist
+            val ny = dx / dist
+            val cx = (from.x + to.x) / 2.0 + nx * amp
+            val cy = (from.y + to.y) / 2.0 + ny * amp
+            path.quadTo(cx.toFloat(), cy.toFloat(), to.x.toFloat(), to.y.toFloat())
+        } else {
+            path.lineTo(to.x.toFloat(), to.y.toFloat())
         }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, durationMs)
+        return path
+    }
+
+    suspend fun swipe(from: PointD, to: PointD, durationMs: Long = 220L): Boolean {
+        val stroke = GestureDescription.StrokeDescription(curvedPath(from, to), 0L, durationMs)
         return dispatch(GestureDescription.Builder().addStroke(stroke).build())
     }
 
@@ -67,11 +85,7 @@ class RumbleAccessibilityService : AccessibilityService() {
         lift: PointD,
         durationMs: Long = 180L
     ): GestureDescription.StrokeDescription? {
-        val path = Path().apply {
-            moveTo(from.x.toFloat(), from.y.toFloat())
-            lineTo(lift.x.toFloat(), lift.y.toFloat())
-        }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, durationMs, true)
+        val stroke = GestureDescription.StrokeDescription(curvedPath(from, lift), 0L, durationMs, true)
         val ok = dispatch(GestureDescription.Builder().addStroke(stroke).build())
         return if (ok) stroke else null
     }
@@ -85,11 +99,7 @@ class RumbleAccessibilityService : AccessibilityService() {
         target: PointD,
         durationMs: Long = 140L
     ): Boolean {
-        val path = Path().apply {
-            moveTo(current.x.toFloat(), current.y.toFloat())
-            lineTo(target.x.toFloat(), target.y.toFloat())
-        }
-        val cont = stroke.continueStroke(path, 0L, durationMs, false)
+        val cont = stroke.continueStroke(curvedPath(current, target), 0L, durationMs, false)
         return dispatch(GestureDescription.Builder().addStroke(cont).build())
     }
 

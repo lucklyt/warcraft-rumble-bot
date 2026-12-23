@@ -9,4 +9,5 @@ interface IShellService {
     boolean motionEvent(String action, int x, int y) = 3;
     boolean keyEvent(int keyCode) = 4;
     boolean captureToFd(in ParcelFileDescriptor fd) = 5;
+    boolean smoothMove(int x1, int y1, int x2, int y2, int durationMs) = 6;
 }

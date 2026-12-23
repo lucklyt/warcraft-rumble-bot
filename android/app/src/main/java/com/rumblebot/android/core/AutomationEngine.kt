@@ -40,6 +40,7 @@ class AutomationEngine(
 ) {
     private val cardRecognizer = CardRecognizer(energyRecognizer)
     private val battleStartDetector = BattleStartDetector()
+    private val enemyTargetPlanner = EnemyTargetPlanner()
     private val placementPlanner = PlacementPlanner()
     private val placementTracker = PlacementTracker()
     private val navigation = NavigationReconciler()
@@ -58,6 +59,8 @@ class AutomationEngine(
     private var phaseStartedMs = 0L
     private var lastActionMs = 0L
     private var lastBattleOcrMs = 0L
+    private var lastCameraPeekMs = 0L
+    private var cameraAtTop = false
 
     private var unknownFrames = 0
     private var missingBattleFrames = 0
@@ -65,6 +68,7 @@ class AutomationEngine(
     private var verifiedEventDifficulty = false
     private var countedSettlement = false
     private var countedTaskClaim = false
+    private var pendingSettlementOutcome: String? = null
     private var firstDeploymentSent = false
     private var objectiveCompleted = false
     private var winterTaskTabRequested = false
@@ -399,6 +403,18 @@ class AutomationEngine(
             return true
         }
 
+        // Remember settlement banner outcome across the brief fade-in before buttons appear.
+        if (!countedSettlement && !eventList(t)) {
+            when {
+                t.find("胜利", exact = true) != null || (phase != AutomationPhase.BATTLE && t.has("胜利")) ->
+                    pendingSettlementOutcome = "win"
+                t.find("失败", exact = true) != null || t.find("战败", exact = true) != null ->
+                    pendingSettlementOutcome = "loss"
+                t.find("平局", exact = true) != null ->
+                    pendingSettlementOutcome = "draw"
+            }
+        }
+
         // 9. Settlement screen
         val continueBtn = t.find("继续", zone = TextZone.LOWER)
             ?: t.find("世界地图", zone = TextZone.LOWER)
@@ -413,8 +429,12 @@ class AutomationEngine(
                     t.has("胜利") -> statistics.wins++
                     t.has("失败") || t.has("战败") || btnText.contains("再试一次") -> statistics.losses++
                     t.has("平局") -> statistics.draws++
+                    pendingSettlementOutcome == "win" -> statistics.wins++
+                    pendingSettlementOutcome == "loss" -> statistics.losses++
+                    pendingSettlementOutcome == "draw" -> statistics.draws++
                     else -> statistics.unknown++
                 }
+                pendingSettlementOutcome = null
                 settlementReward(t, frame)?.let { record(it, statistics) }
                 countedSettlement = true
                 val extra = if (statistics.draws > 0 || statistics.unknown > 0) {
@@ -518,6 +538,37 @@ class AutomationEngine(
         return navigate(frame, t)
     }
 
+    private fun findYellowMapClaimButton(frame: Frame): PointD? {
+        val b = frame.contentBounds
+        val x0 = (b.minX + b.width * 0.08).toInt()
+        val x1 = (b.minX + b.width * 0.48).toInt()
+        val y0 = (b.minY + b.height * 0.78).toInt()
+        val y1 = (b.minY + b.height * 0.89).toInt()
+        if (x1 <= x0 || y1 <= y0) return null
+        val step = maxOf(3, (b.width / 180.0).toInt())
+        var yellow = 0
+        var green = 0
+        var samples = 0
+        var y = y0
+        while (y < y1) {
+            var x = x0
+            while (x < x1) {
+                val r = frame.red(x, y)
+                val g = frame.green(x, y)
+                val bl = frame.blue(x, y)
+                samples++
+                if (r > 180 && g > 140 && bl < 90 && r > bl * 2.2) yellow++
+                if (g > 160 && g > r * 1.25 && g > bl * 1.5) green++
+                x += step
+            }
+            y += step
+        }
+        val denom = samples.coerceAtLeast(1).toDouble()
+        return if (yellow / denom >= 0.18 && green / denom < 0.06) {
+            PointD((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+        } else null
+    }
+
     private suspend fun navigate(frame: Frame, t: TextSnapshot): Boolean {
         val page = NavigationPage.recognize(t, frame)
         val preview = t.tokens.take(10).joinToString(",") { it.text }
@@ -530,6 +581,13 @@ class AutomationEngine(
 
         return when (navigation.decide(page, navigationTarget, fingerprint)) {
             NavigationAction.PROCEED -> {
+                if (page == NavigationPage.Map) {
+                    findYellowMapClaimButton(frame)?.let { claimCenter ->
+                        emit("I", "快检命中地图黄色领取按钮，立即领取")
+                        tapPoint(claimCenter, 1200L)
+                        return true
+                    }
+                }
                 when (navigationTarget) {
                     is NavigationOwner.Seasonal -> seasonal(frame, t)
                     NavigationOwner.Arclight -> arclight(frame, t, page)
@@ -579,9 +637,12 @@ class AutomationEngine(
         transition(AutomationPhase.BATTLE)
         countedSettlement = false
         countedTaskClaim = false
+        pendingSettlementOutcome = null
         previousCards = emptyList()
         policy.reset()
         missingBattleFrames = 0
+        lastCameraPeekMs = System.currentTimeMillis()
+        cameraAtTop = false
     }
 
     private suspend fun battle(frame: Frame, reading: EnergyReading) {
@@ -613,7 +674,41 @@ class AutomationEngine(
                     hypot(prev.center.x - card.center.x, prev.center.y - card.center.y) < card.artwork.width * 0.15
             }
         }
-        val card = policy.choose(stable) ?: return
+        val card = policy.choose(stable)
+        if (card == null) {
+            // Symmetric base <-> forward camera patrol while waiting for energy:
+            // - At base: if an enemy is visible, stay to defend; otherwise peek up (+20%).
+            // - At forward view: after 5s, return down to base (-20%) to re-check for enemies.
+            val nowMs = System.currentTimeMillis()
+            if (nowMs - lastCameraPeekMs >= 5000L) {
+                val b = frame.contentBounds
+                if (!cameraAtTop) {
+                    val enemy = enemyTargetPlanner.target(frame, hud)
+                    val enemyAtBase = enemy != null &&
+                        enemy.source == "enemy" &&
+                        enemy.point.y >= b.minY + b.height * 0.48
+                    if (!enemyAtBase) {
+                        val fromPt = PointD(b.midX, b.minY + b.height * 0.28)
+                        val toPt = PointD(b.midX, b.minY + b.height * 0.66)
+                        device.swipe(fromPt, toPt, 320L)
+                        cameraAtTop = true
+                        lastCameraPeekMs = nowMs
+                        emit("I", "基地无近敌，上移镜头查看前线塔/集合石")
+                    } else {
+                        // Enemy present at base: keep checking from base view.
+                        lastCameraPeekMs = nowMs - 3000L
+                    }
+                } else {
+                    val fromPt = PointD(b.midX, b.minY + b.height * 0.66)
+                    val toPt = PointD(b.midX, b.minY + b.height * 0.28)
+                    device.swipe(fromPt, toPt, 320L)
+                    cameraAtTop = false
+                    lastCameraPeekMs = nowMs
+                    emit("I", "返回基地视角检测敌情")
+                }
+            }
+            return
+        }
 
         val (_, strategy) = device.deployUsingOverlay(
             from = card.center,

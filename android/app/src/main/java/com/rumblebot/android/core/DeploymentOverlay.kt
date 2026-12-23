@@ -82,7 +82,7 @@ data class DeploymentOverlay(
         }
 
         val totalSafe = rawZones.sumOf { it.cells.size }
-        val minZoneCells = max(3, totalSafe / 20)
+        val minZoneCells = max(2, totalSafe / 50)
         val zones = rawZones.filter { it.cells.size >= minZoneCells }
         if (zones.isEmpty()) {
             return PickResult(point, 1, false)
@@ -92,20 +92,42 @@ data class DeploymentOverlay(
         val upperZone = zones.minByOrNull { it.minY } ?: zones.first()
         val choseUpper = zones.size > 1
 
-        val chosenPoint = if (enemyTarget != null) {
-            var bestDist = Double.POSITIVE_INFINITY
-            var bestPt = pointOf(upperZone.safestIndex, rMinX, rMinY)
-            for (idx in upperZone.cells) {
-                val pt = pointOf(idx, rMinX, rMinY)
-                val d = hypot(pt.x - enemyTarget.x, pt.y - enemyTarget.y)
-                if (d < bestDist) {
-                    bestDist = d
-                    bestPt = pt
+        // Prefer the top/front-most safe band inside upperZone so units immediately advance upward.
+        val frontBandMaxY = upperZone.minY + max(step * 2.0, 28.0)
+        val frontCells = upperZone.cells.filter { idx ->
+            pointOf(idx, rMinX, rMinY).y <= frontBandMaxY
+        }
+
+        val chosenPoint = when {
+            enemyTarget != null && enemyTarget.y > frontBandMaxY + step * 4.0 -> {
+                // Close enemy below the front edge (e.g. attacking base): intercept closest to enemy.
+                var bestDist = Double.POSITIVE_INFINITY
+                var bestPt = pointOf(upperZone.safestIndex, rMinX, rMinY)
+                for (idx in upperZone.cells) {
+                    val pt = pointOf(idx, rMinX, rMinY)
+                    val d = hypot(pt.x - enemyTarget.x, pt.y - enemyTarget.y)
+                    if (d < bestDist) {
+                        bestDist = d
+                        bestPt = pt
+                    }
                 }
+                bestPt
             }
-            bestPt
-        } else {
-            pointOf(upperZone.safestIndex, rMinX, rMinY)
+            enemyTarget != null && frontCells.isNotEmpty() -> {
+                // Enemy/warning is ahead: place along the top-most safe edge aligned with enemy X.
+                frontCells.minByOrNull { idx ->
+                    val pt = pointOf(idx, rMinX, rMinY)
+                    abs(pt.x - enemyTarget.x)
+                }?.let { pointOf(it, rMinX, rMinY) } ?: pointOf(upperZone.safestIndex, rMinX, rMinY)
+            }
+            frontCells.isNotEmpty() -> {
+                // No enemy detected: deploy at the horizontal center of the top-most safe edge.
+                val avgX = frontCells.sumOf { pointOf(it, rMinX, rMinY).x } / frontCells.size
+                frontCells.minByOrNull { idx ->
+                    abs(pointOf(idx, rMinX, rMinY).x - avgX)
+                }?.let { pointOf(it, rMinX, rMinY) } ?: pointOf(upperZone.safestIndex, rMinX, rMinY)
+            }
+            else -> pointOf(upperZone.safestIndex, rMinX, rMinY)
         }
 
         return PickResult(chosenPoint, zones.size, choseUpper)
@@ -131,14 +153,47 @@ data class DeploymentOverlay(
     }
 
     companion object {
+        /**
+         * Lightweight check for a blue deployment zone peeking along the upper battlefield edge
+         * (e.g., a captured forward tower or meeting stone partially scrolled off-screen).
+         */
+        fun hasUpperBluePeek(frame: Frame, hud: CombatHUD): Boolean {
+            val b = frame.contentBounds
+            val yStart = (b.minY + b.height * 0.11).toInt()
+            val yEnd = (b.minY + b.height * 0.25).toInt().coerceAtMost(hud.top.toInt())
+            val xStart = (b.minX + b.width * 0.08).toInt()
+            val xEnd = (b.maxX - b.width * 0.08).toInt()
+            if (yEnd <= yStart || xEnd <= xStart) return false
+
+            val step = max(3, (b.width / 120.0).toInt())
+            var blue = 0
+            var samples = 0
+            var y = yStart
+            while (y < yEnd) {
+                var x = xStart
+                while (x < xEnd) {
+                    val r = frame.red(x, y)
+                    val g = frame.green(x, y)
+                    val bl = frame.blue(x, y)
+                    if (bl > 150 && g > 90 && g < 215 && bl - g > 35 && g - r > 32) {
+                        blue++
+                    }
+                    samples++
+                    x += step
+                }
+                y += step
+            }
+            return samples > 0 && blue.toDouble() / samples.toDouble() >= 0.03
+        }
+
         fun detect(before: Frame, held: Frame, hud: CombatHUD): DeploymentOverlay? {
             if (before.width != held.width || before.height != held.height) return null
             val bounds = held.contentBounds
             val region = RectD(
                 bounds.minX,
-                bounds.minY + bounds.height * 0.18,
+                bounds.minY + bounds.height * 0.16,
                 bounds.width,
-                hud.top - bounds.minY - bounds.height * 0.18
+                hud.top - bounds.minY - bounds.height * 0.16
             )
             if (region.height <= 0.0) return null
             val step = max(1, (hud.energyBounds.height / 12.0).toInt())

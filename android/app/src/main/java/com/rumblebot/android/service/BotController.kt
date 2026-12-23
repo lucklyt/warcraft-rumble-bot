@@ -25,6 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 /**
  * Coordinates ScreenCaptureService frames, RumbleAccessibilityService gestures,
@@ -91,30 +92,48 @@ class BotController(
             hud: CombatHUD,
             fallback: PointD
         ): Pair<PointD, String> {
-            val lift = PointD(
-                before.contentBounds.midX,
-                before.contentBounds.minY + (hud.top - before.contentBounds.minY) * 0.58
+            val jitterFrom = PointD(
+                from.x + Random.nextDouble(-10.0, 10.0),
+                from.y + Random.nextDouble(-10.0, 10.0)
             )
-            Log.d(TAG, "Deploy [${activeMethod.code}] frame=${before.width}x${before.height} from=$from lift=$lift fallback=$fallback")
+            val rawLiftY = before.contentBounds.minY + (hud.top - before.contentBounds.minY) * 0.56
+            // Keep target safely below top portraits/timer/pause bar (0.18) and above hand cancel line.
+            val minSafeY = before.contentBounds.minY + before.contentBounds.height * 0.18
+            val maxSafeY = hud.top - hud.energyBounds.height * 0.45
+            val lift = PointD(
+                (before.contentBounds.midX + Random.nextDouble(-18.0, 18.0))
+                    .coerceIn(before.contentBounds.minX + 24.0, before.contentBounds.maxX - 24.0),
+                rawLiftY.coerceIn(minSafeY, maxSafeY.coerceAtLeast(minSafeY))
+            )
+            Log.d(TAG, "Deploy [${activeMethod.code}] frame=${before.width}x${before.height} from=$jitterFrom lift=$lift fallback=$fallback")
 
             if (activeMethod == ControlMethod.SHIZUKU) {
                 if (!ShizukuController.isReady) return fallback to "Shizuku 未就绪"
                 try {
-                    ShizukuController.motionEvent("DOWN", from)
-                    ShizukuController.motionEvent("MOVE", lift)
-                    delay(100L)
+                    ShizukuController.motionEvent("DOWN", jitterFrom)
+                    delay(Random.nextLong(40L, 66L))
+                    // 60Hz curved ease-in-out drag directly inside ShellUserService.
+                    ShizukuController.smoothMove(jitterFrom, lift, durationMs = Random.nextLong(175L, 225L))
+                    delay(Random.nextLong(100L, 135L))
                     val held = ShizukuController.captureFrame() ?: captureService.getLatestFrame() ?: before
                     val overlay = DeploymentOverlay.detect(before, held, hud)
                     val enemy = enemyTargetPlanner.target(held, hud)
                     val pick = overlay?.chooseTarget(enemy?.point)
-                    val target = pick?.point ?: enemy?.point ?: fallback
-                    ShizukuController.motionEvent("MOVE", target)
+                    val rawTarget = pick?.point ?: enemy?.point ?: fallback
+                    val target = PointD(
+                        (rawTarget.x + Random.nextDouble(-8.0, 8.0))
+                            .coerceIn(before.contentBounds.minX + 16.0, before.contentBounds.maxX - 16.0),
+                        (rawTarget.y + Random.nextDouble(-6.0, 6.0))
+                            .coerceIn(minSafeY, maxSafeY.coerceAtLeast(minSafeY))
+                    )
+                    ShizukuController.smoothMove(lift, target, durationMs = Random.nextLong(145L, 195L))
+                    delay(Random.nextLong(18L, 34L))
                     ShizukuController.motionEvent("UP", target)
                     val strategy = formatStrategy(pick, enemy)
-                    Log.d(TAG, "Deploy[shizuku] target=$target strategy=$strategy")
+                    Log.d(TAG, "Deploy[shizuku] target=$target strategy=$strategy zones=${pick?.zoneCount ?: 0} overlay=${overlay != null} enemy=${enemy != null}")
                     return target to strategy
                 } catch (e: Exception) {
-                    ShizukuController.motionEvent("CANCEL", from)
+                    ShizukuController.motionEvent("CANCEL", jitterFrom)
                     throw e
                 }
             }
@@ -122,27 +141,33 @@ class BotController(
             val acc = RumbleAccessibilityService.instance
                 ?: return fallback to "无障碍未连接"
 
-            val stroke = acc.dragHold(from, lift, durationMs = 150L)
+            val stroke = acc.dragHold(jitterFrom, lift, durationMs = Random.nextLong(160L, 200L))
             if (stroke == null) {
                 Log.w(TAG, "dragHold failed, fallback swipe")
                 delay(80L)
-                val swiped = acc.swipe(from, fallback, durationMs = 300L)
+                val swiped = acc.swipe(jitterFrom, fallback, durationMs = Random.nextLong(270L, 330L))
                 return fallback to (if (swiped) "直接拖拽" else "手势取消")
             }
 
-            delay(80L)
+            delay(Random.nextLong(80L, 105L))
             val held = captureService.getLatestFrame() ?: before
             val overlay = DeploymentOverlay.detect(before, held, hud)
             val enemy = enemyTargetPlanner.target(held, hud)
             val pick = overlay?.chooseTarget(enemy?.point)
-            val target = pick?.point ?: enemy?.point ?: fallback
+            val rawTarget = pick?.point ?: enemy?.point ?: fallback
+            val target = PointD(
+                (rawTarget.x + Random.nextDouble(-8.0, 8.0))
+                    .coerceIn(before.contentBounds.minX + 16.0, before.contentBounds.maxX - 16.0),
+                (rawTarget.y + Random.nextDouble(-6.0, 6.0))
+                    .coerceIn(minSafeY, maxSafeY.coerceAtLeast(minSafeY))
+            )
 
             // Use a clean single release-drag from the held card position to the chosen legal target.
-            val released = acc.releaseDrag(stroke, lift, target, durationMs = 130L)
+            val released = acc.releaseDrag(stroke, lift, target, durationMs = Random.nextLong(130L, 170L))
             if (!released) {
                 Log.w(TAG, "releaseDrag failed, fallback swipe")
                 delay(80L)
-                val swiped = acc.swipe(from, target, durationMs = 320L)
+                val swiped = acc.swipe(jitterFrom, target, durationMs = Random.nextLong(280L, 340L))
                 return target to (if (swiped) "直接拖拽" else "手势取消")
             }
 
