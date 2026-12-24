@@ -166,7 +166,7 @@ jobs:
           fail_on_unmatched_files: true
 
   build-macos:
-    runs-on: macos-14
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
