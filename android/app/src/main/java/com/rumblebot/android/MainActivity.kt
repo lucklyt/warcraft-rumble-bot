@@ -16,7 +16,6 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.rumblebot.android.core.BotMode
@@ -115,17 +114,18 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "请先停止运行再清零统计", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            AlertDialog.Builder(this)
-                .setTitle("清零战况统计")
-                .setMessage("确定要将所有场次、胜负、经验、弧光和运行时间清零吗？")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("确定清零") { _, _ ->
-                    configStore.resetStatistics()
-                    BotController.resetCachedStatistics()
-                    renderSnapshot(BotController.latestSnapshot)
-                    Toast.makeText(this, "统计数据已清零", Toast.LENGTH_SHORT).show()
-                }
-                .show()
+            WarcraftTheme.showConfirmDialog(
+                context = this,
+                title = "清零战况统计",
+                message = "确定要将所有场次、胜负、经验、弧光和运行时间清零吗？",
+                confirmText = "确定清零",
+                cancelText = "取消"
+            ) {
+                configStore.resetStatistics()
+                BotController.resetCachedStatistics()
+                renderSnapshot(BotController.latestSnapshot)
+                Toast.makeText(this, "统计数据已清零", Toast.LENGTH_SHORT).show()
+            }
         }
 
         btnMethodAccessibility.setOnClickListener {

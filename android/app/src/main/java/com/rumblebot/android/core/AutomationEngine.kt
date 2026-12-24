@@ -427,11 +427,14 @@ class AutomationEngine(
                 val btnText = TextSnapshot.cleaned(continueBtn.text)
                 when {
                     t.has("胜利") -> statistics.wins++
-                    t.has("失败") || t.has("战败") || btnText.contains("再试一次") -> statistics.losses++
+                    t.has("失败") || t.has("战败") || btnText.contains("再试一次") ||
+                        t.has("再试一次", zone = TextZone.LOWER) ||
+                        t.has("世界地图", zone = TextZone.LOWER) -> statistics.losses++
                     t.has("平局") -> statistics.draws++
                     pendingSettlementOutcome == "win" -> statistics.wins++
                     pendingSettlementOutcome == "loss" -> statistics.losses++
                     pendingSettlementOutcome == "draw" -> statistics.draws++
+                    btnText.contains("继续") && t.has("战斗奖励") -> statistics.wins++
                     else -> statistics.unknown++
                 }
                 pendingSettlementOutcome = null
@@ -458,8 +461,8 @@ class AutomationEngine(
 
         // 10. Post-quest / reward claim popups (check BEFORE the transient HUD guard so
         // returning directly to a reward card reacts immediately instead of stalling 3 OCR cycles).
-        val claim = taskRewardClaim(t, frame)
         val claimBtn = t.find("领取", zone = TextZone.FOOTER)
+        val claim = if (claimBtn != null) taskRewardClaim(t, frame) else null
         if (claim != null && claimBtn != null) {
             if (phase == AutomationPhase.BATTLE) {
                 missingBattleFrames = 0
@@ -475,7 +478,7 @@ class AutomationEngine(
             tap(claimBtn, 1300L)
             return true
         }
-        (t.find("领取奖励", zone = TextZone.LOWER) ?: t.find("领取", zone = TextZone.FOOTER))?.let {
+        (t.find("领取奖励", zone = TextZone.LOWER) ?: claimBtn)?.let {
             if (phase == AutomationPhase.BATTLE) {
                 missingBattleFrames = 0
                 transition(AutomationPhase.RECOVERY)
@@ -1075,38 +1078,61 @@ class AutomationEngine(
             return if (heroicTitle) difficulty == "英雄难度合作" else difficulty == "普通难度合作"
         }
 
-        fun hasArcEnergyIcon(frame: Frame, tokenRect: RectD): Boolean {
+        fun arcEnergyIconStats(frame: Frame, tokenRect: RectD): Triple<Int, Int, Double> {
             val h = tokenRect.height.coerceAtLeast(16.0)
-            // Sample immediately to the right of "+N" where the cyan/blue lightning bolt sits.
-            val region = RectD(
-                tokenRect.maxX - h * 0.15,
-                tokenRect.minY - h * 0.35,
-                h * 1.95,
-                tokenRect.height + h * 0.70
-            ).intersection(frame.contentBounds)
-            if (region.isEmpty) return false
-            val step = maxOf(1, (h / 18.0).toInt())
-            var boltPixels = 0
-            var samples = 0
-            var y = region.minY.toInt()
-            while (y < region.maxY.toInt()) {
-                var x = region.minX.toInt()
-                while (x < region.maxX.toInt()) {
-                    val r = frame.red(x, y)
-                    val g = frame.green(x, y)
-                    val b = frame.blue(x, y)
-                    if (b > 175 && b > r * 1.55 && g > r * 1.15) {
-                        boltPixels++
+            fun scan(region: RectD): Triple<Int, Int, Double> {
+                val r = region.intersection(frame.contentBounds)
+                if (r.isEmpty) return Triple(0, 0, 0.0)
+                val step = maxOf(1, (h / 18.0).toInt())
+                var boltPixels = 0
+                var samples = 0
+                var y = r.minY.toInt()
+                while (y < r.maxY.toInt()) {
+                    var x = r.minX.toInt()
+                    while (x < r.maxX.toInt()) {
+                        val red = frame.red(x, y)
+                        val green = frame.green(x, y)
+                        val blue = frame.blue(x, y)
+                        if (blue > 175 && blue > red * 1.55 && green > red * 1.15) {
+                            boltPixels++
+                        }
+                        samples++
+                        x += step
                     }
-                    samples++
-                    x += step
+                    y += step
                 }
-                y += step
+                val ratio = if (samples > 0) boltPixels.toDouble() / samples.toDouble() else 0.0
+                return Triple(boltPixels, samples, ratio)
             }
-            return samples > 0 && boltPixels.toDouble() / samples.toDouble() >= 0.06
+
+            // 1. Sample immediately to the right of "+N" (normal case when OCR skips the icon).
+            val rightStats = scan(
+                RectD(
+                    tokenRect.maxX - h * 0.15,
+                    tokenRect.minY - h * 0.35,
+                    h * 1.95,
+                    tokenRect.height + h * 0.70
+                )
+            )
+            // 2. Also sample the trailing half inside tokenRect (when OCR swallows the bolt as e.g. "+3月").
+            val tailStats = scan(
+                RectD(
+                    tokenRect.minX + tokenRect.width * 0.45,
+                    tokenRect.minY - h * 0.20,
+                    tokenRect.width * 0.65,
+                    tokenRect.height + h * 0.40
+                )
+            )
+            return if (tailStats.third > rightStats.third) tailStats else rightStats
+        }
+
+        fun hasArcEnergyIcon(frame: Frame, tokenRect: RectD): Boolean {
+            val (_, samples, ratio) = arcEnergyIconStats(frame, tokenRect)
+            return samples > 0 && ratio >= 0.06
         }
 
         fun settlementReward(t: TextSnapshot, frame: Frame? = null): SettlementReward? {
+            val hasMax = t.has("最大")
             for (token in t.tokens) {
                 if (!TextZone.LOWER.contains(token.rect.midY, t.viewport)) continue
                 val raw = token.text.trim()
@@ -1118,9 +1144,9 @@ class AutomationEngine(
                 if (amount <= 0) continue
                 val suffix = body.drop(digits.length).trim()
                 val isArc = if (frame != null) {
-                    hasArcEnergyIcon(frame, token.rect) || t.has("最大")
+                    hasArcEnergyIcon(frame, token.rect) || hasMax
                 } else {
-                    suffix.isNotEmpty() || t.has("最大")
+                    suffix.isNotEmpty() || hasMax
                 }
                 return SettlementReward(amount, isArc)
             }

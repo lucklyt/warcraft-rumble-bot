@@ -1,11 +1,18 @@
 package com.rumblebot.android.ui
 
+import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.StateListDrawable
+import android.view.LayoutInflater
 import android.view.View
+import android.view.Window
+import android.view.WindowManager
 import android.widget.Button
+import android.widget.ImageButton
+import android.widget.TextView
 import androidx.annotation.DrawableRes
 import com.rumblebot.android.R
 
@@ -45,6 +52,20 @@ object WarcraftTheme {
             edgeLeftDp = 14f,
             edgeBottomDp = 14f,
             edgeRightDp = 14f
+        )
+
+    fun dialogWoodPanel(context: Context): Drawable =
+        NineSliceDrawable.create(
+            context,
+            R.drawable.game_wood_panel,
+            sliceTop = 82,
+            sliceLeft = 42,
+            sliceBottom = 40,
+            sliceRight = 42,
+            edgeTopDp = 46f,
+            edgeLeftDp = 16f,
+            edgeBottomDp = 16f,
+            edgeRightDp = 16f
         )
 
     fun inputInset(context: Context): Drawable =
@@ -89,5 +110,55 @@ object WarcraftTheme {
 
     fun applyInputInset(view: View) {
         view.background = inputInset(view.context)
+    }
+
+    fun showConfirmDialog(
+        context: Context,
+        title: String,
+        message: String,
+        confirmText: String = "确定",
+        cancelText: String = "取消",
+        @DrawableRes confirmSprite: Int = R.drawable.game_btn_red,
+        onConfirm: () -> Unit
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_confirm, null)
+        view.findViewById<View>(R.id.dialogRoot).background = dialogWoodPanel(context)
+        applyPanelInset(view.findViewById(R.id.dialogBodyBox))
+
+        val titleView = view.findViewById<TextView>(R.id.dialogTitle)
+        val messageView = view.findViewById<TextView>(R.id.dialogMessage)
+        val closeBtn = view.findViewById<ImageButton>(R.id.dialogClose)
+        val cancelBtn = view.findViewById<Button>(R.id.dialogCancel)
+        val confirmBtn = view.findViewById<Button>(R.id.dialogConfirm)
+
+        titleView.text = title
+        titleView.setTextColor(GOLD)
+        messageView.text = message
+        messageView.setTextColor(TEXT_MAIN)
+        cancelBtn.text = cancelText
+        confirmBtn.text = confirmText
+
+        styleButton(cancelBtn, R.drawable.game_btn_neutral, PARCHMENT, edgeDp = 10f)
+        styleButton(confirmBtn, confirmSprite, PARCHMENT, edgeDp = 10f)
+
+        val dialog = Dialog(context)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(view)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setDimAmount(0.62f)
+            val width = (context.resources.displayMetrics.widthPixels * 0.88f).toInt()
+                .coerceAtMost((420f * context.resources.displayMetrics.density).toInt())
+            setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
+        }
+
+        closeBtn.setOnClickListener { dialog.dismiss() }
+        cancelBtn.setOnClickListener { dialog.dismiss() }
+        confirmBtn.setOnClickListener {
+            dialog.dismiss()
+            onConfirm()
+        }
+        dialog.show()
     }
 }
