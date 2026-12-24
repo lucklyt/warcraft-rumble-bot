@@ -1,84 +1,92 @@
-# 魔兽大作战：Agent Skill + Swift CLI
+# 魔兽大作战小助手（Warcraft Rumble Bot）
 
-把这个仓库交给 AI 助手，然后告诉它：
+面向 **《魔兽大作战》（Warcraft Rumble）** 的自动化辅助工具，提供 **Android 独立版（免电脑直连）**、**macOS 原生版** 以及 **Swift CLI / Agent Skills**。
 
-> 阅读仓库 AGENTS.md，帮我完成布林顿每日任务，再做弧光任务。
+> 下载安装包：[GitHub Releases](https://github.com/lucklyt/warcraft-rumble-bot/releases/latest)
 
-Agent 负责读取当前任务、选主将和阵容、操作游戏、核验进度与领奖。CLI 负责截图、OCR、ADB 输入和战斗运行。**不需要安装或打开图形小助手，也不需要把 skill 安装到全局。** 仓库入口是 [AGENTS.md](AGENTS.md)，活动知识在 [.agents/skills/warcraft-rumble](.agents/skills/warcraft-rumble/SKILL.md)。
+---
 
-## 环境准备
+## Android 独立版（推荐，免电脑）
 
-- macOS 14 或更高版本，Swift 5.9+ 工具链（Xcode 或 Command Line Tools）。
-- 已安装的安卓模拟器，游戏已安装并登录，ADB 可连接。当前默认是 BlueStacks 的 hd-adb。
-- 能读取图片、执行终端命令的 AI 助手。模型理解任务；CLI 本身不包含大模型，不会仅凭自然语言自动换队。
+安装到手机、平板或模拟器后即可直接控制本机游戏，无需连接电脑或外部 ADB。
 
-```sh
-git clone https://github.com/lucklyt/warcraft-rumble-bot.git
-cd warcraft-rumble-bot
+### 核心功能
+- **双控制模式二选一**：
+  - **Shizuku（推荐）**：通过 shell 通道直连截图与 60Hz 弧线触控注入，**无录屏授权弹窗**，更流畅稳定。
+  - **无障碍手势**：使用 Android 无障碍服务 + 屏幕录制权限，兼容未安装 Shizuku 的设备。
+- **全流程自动执行**：支持普通任务、PvP 竞技、弧光任务、冬幕节/万圣节等活动模式，自动识图进战、严格轮转出牌、结算与领奖（含领奖失败弹窗兼容）。
+- **智能部署与敌情识别**：
+  - 多部署区 8 邻域识别，优先选择靠上的已占领集合石/防御塔部署区前沿。
+  - 识别敌方满血/残血血条、等级角标与警报头像，优先就近防守；基地无近敌时自动往返巡检前线。
+  - 兼容减费绿色费用数字与拟人化平滑弧线拖动。
+- **实时战况统计**：总场次、胜/负、运行时间、经验与弧光分开记录（通过闪电图标精确区分，兼容 OCR 吞字），数据本地持久化保存，仅手动点击「清零」重置。
+- **游戏原生风格 UI**：3D 盾牌悬浮球 + 可展开迷你状态面板 + 游戏风格自定义弹窗。
+- **长时间挂机稳定**：使用 `specialUse` 前台服务类型，规避 Android 15 对 `dataSync` 的 6 小时超时闪退限制。
+
+### 下载与安装（ABI 分包）
+在 [Releases](https://github.com/lucklyt/warcraft-rumble-bot/releases/latest) 选择对应安装包：
+
+| 文件后缀 | 适用设备 |
+|---|---|
+| `-arm64-v8a.apk` | 主流 64 位 Android 手机 / 平板（**推荐，体积约 21 MB**） |
+| `-armeabi-v7a.apk` | 老旧 32 位 Android 设备 |
+| `-x86_64.apk` | 64 位模拟器（如 BlueStacks） |
+| `-universal.apk` | 通用包（包含以上全部架构） |
+
+### 使用步骤
+1. 安装 APK 并授予 **悬浮窗权限**（及通知权限）。
+2. 选择控制方式：
+   - **Shizuku 模式**：先启动 Shizuku 并授权本应用。
+   - **无障碍模式**：在系统设置中开启「魔兽大作战小助手」无障碍服务。
+3. 在首页选择作战模式 → 点击「启动悬浮助手」→ 切换到游戏 → 点击悬浮球展开后点「开始」。
+4. 挂机提示：在系统电池/应用管理中开启 **允许后台运行 / 自启动 / 无限制耗电**，防止被系统省电策略清理。
+
+---
+
+## macOS 原生版与 Swift CLI
+
+面向 macOS 14+（Apple Silicon）+ 安卓模拟器（默认 BlueStacks `hd-adb`）场景，支持图形界面（`.dmg`）与命令行 / AI Agent 调用。
+
+```bash
+# 使用 Swift CLI（自动增量编译）
 ./rumble help
 ./rumble doctor
 ```
 
-`./rumble` 自动编译 Swift CLI，后续使用增量构建。构建日志输出到 stderr，命令结果输出为 JSON Lines。无需 Python 战斗引擎；本地卡牌查询及分享码脚本使用 Python 3 标准库。
+- 仓库入口说明：[AGENTS.md](AGENTS.md)
+- 活动技能定义：[.agents/skills/warcraft-rumble](.agents/skills/warcraft-rumble/SKILL.md)
+- 单元测试：`swift test --package-path native`
 
-其他 ADB/设备可显式指定：
+---
 
-```sh
-./rumble doctor --adb /path/to/adb
-./rumble observe --adb /path/to/adb --serial emulator-5554 --output /tmp/rumble.png
+## 本地构建
+
+### Android
+环境要求：JDK 17、Android SDK 35。
+
+```bash
+cd android
+./gradlew assembleDebug    # 或 assembleRelease
 ```
 
-模拟器安装、游戏登录仍由用户准备；项目不会自动下载游戏或登录账号。
+输出位于 `android/app/build/outputs/apk/`。
 
-## Agent 工作方式
-
-1. 读取总 skill，按目标选择布林顿、暗月马戏团、万圣节或弧光子 skill。
-2. 截图读当日真实要求，合并可同时完成的条件。
-3. 先选主将，再导入阵容。无明确阵容限制时使用用户指定的萨尔强力阵容。
-4. 运行一场，停在结算页；返回活动核验计数，决定下一场。
-5. 完成后领取已赚取的任务奖励，保留当前阵容。购买、升级及消费活动货币需要用户授权。
-
-详细 CLI 契约见 [CLI 操作说明](.agents/skills/warcraft-rumble/references/cli.md)。历史 GUI 操作说明以该文档为优先。
-
-```sh
-./rumble open
-./rumble observe --output /tmp/rumble/current.png
-./rumble tap --x 300 --y 600
-./rumble swipe --x 300 --y 800 --to-x 300 --to-y 400 --duration 350
-./rumble back
-./rumble run --mode pve --battles 1 --timeout 900
+### macOS
+```bash
+./scripts/build_native_macos.sh
 ```
 
-截图和 OCR 坐标保持原始像素，左上角为原点，不需要固定模拟器分辨率。每次换页或滚动后重新观察，不照抄示例坐标。
+---
 
-模式：`pve` 普通任务、`arclight` 仅弧光、`pvp` 竞技、`halloween` 万圣节普通合作、`winter` 冬幕节普通难度合作；另保留 `arthas` 既有引擎模式。活动每日要求由 agent 解读，不能把模式运行成功等同于任务完成。
+## 仓库自动化（CI）
 
-## 有界运行与停止
+GitHub Actions 工作流：[android-release.yml](.github/workflows/android-release.yml)
 
-`run` 默认一场结算、900 秒上限，达到目标后在点击“继续”之前返回。支持 `--battles N` 或 `--wins N`，两者同时给出时任一满足便停止。弧光关卡列表显示完成时也会停止。启动时已有的结算页先退出、不计入本轮，避免重复计算同一局。统计只属于当前进程，任务进度以游戏活动页为准。
+- 发布 GitHub Release（`v*` tag）时自动构建签名后的 Android 分包 + 通用 APK 与 macOS `.dmg` 安装包，并挂载至 Release 附件。
+- 也支持在 Actions 页面通过 `workflow_dispatch` 手动触发构建。
 
-Agent 应保留终端会话或启动进程 PID，用 Ctrl-C、SIGINT 或 SIGTERM 停止，并等待退出后再操作。退出码：成功 0，错误 1，取消/超时 130。输出包括 started、status、statistics、log、perception、stopped、error，均带 schemaVersion=1。没有后台 daemon，也没有自动关闭模拟器的隐式行为。
+---
 
-CLI 不读取或修改 GUI 配置。默认使用 `~/Library/Application Support/WarcraftRumbleBot` 存放日志、诊断截图及共用引擎锁；GUI 和 CLI 不可同时控制。`--data-dir` 可指定存储目录，但不要以此绕开设备互斥。
+## 免责声明
 
-## 阵容与任务知识
-
-- [主将固定排列](.agents/skills/warcraft-rumble/references/leader-navigation.md)
-- [分享码生成、导入和默认阵容](.agents/skills/warcraft-rumble/references/deck-sharing.md)
-- [任务解析和完成核验](.agents/skills/warcraft-rumble/references/task-workflow.md)
-- [棋子资料与 PvE 排名](.agents/skills/warcraft-rumble/references/catalog.md)
-
-Agent 使用这些资料做决策，CLI 当前不自动执行分享码导入或单局特定棋子的成功部署计数。原生战斗复用严格槽位轮换、当前槽等待能量、拖起后识别部署区域及无蓝框时选择敌方目标的逻辑。
-
-## 开发与可选界面
-
-```sh
-swift test --package-path native -c release
-python3 scripts/test_cli.py
-./rumble observe --image native/Tests/Fixtures/arclight-map.png --output /tmp/offline.png
-bash scripts/build_native_macos.sh
-```
-
-`native/Core` 是共用 Swift 引擎，`native/CLI` 是 agent 接口，`native/Sources` 是可选 SwiftUI 界面，`static` 是引擎的模板与模型资源。图形应用与安装包构建脚本继续保留；旧 Python FSM 自动化代码已移除，战斗逻辑统一在 RumbleCore。
-
-新增活动优先扩展子 skill，稳定且高频的机械操作再沉淀为 CLI 能力。不要把每日任务文本或账号状态写死进战斗引擎。
+本项目仅供学习与自动化技术研究交流使用，使用前请自行评估相关风险并遵守游戏服务条款。
