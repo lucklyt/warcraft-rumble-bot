@@ -75,11 +75,11 @@ class ScreenCaptureService : Service() {
             }
             ACTION_START_SHIZUKU -> {
                 shizukuOnlyMode = true
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     startForeground(
                         NOTIFICATION_ID,
                         buildNotification(),
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
                     )
                 } else {
                     startForeground(NOTIFICATION_ID, buildNotification())
@@ -119,6 +119,11 @@ class ScreenCaptureService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         resizeIfNeeded()
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopEverything()
+        stopSelf(startId)
     }
 
     override fun onDestroy() {
