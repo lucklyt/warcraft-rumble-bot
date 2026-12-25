@@ -511,8 +511,14 @@ public actor AutomationEngine {
             return true
         }
         if t.has("等级提升") {
-            if let button = t.find("继续",zone: .lower) ?? t.find("确定",zone: .lower) { try await tap(button) }
-            else { try await device.back(); lastAction = now }
+            if let button = t.find("继续",zone: .lower) ?? t.find("确定",zone: .lower) {
+                emit("INFO", "等级提升：点击按钮继续")
+                try await tap(button, wait: 1.5)
+            } else {
+                let area = frame.contentBounds
+                emit("INFO", "等级提升：点击屏幕跳过")
+                try await tapPoint(CGPoint(x: area.midX, y: area.minY + area.height * 0.50), wait: 1.5)
+            }
             return true
         }
         if t.has("选择经验") || t.has("经验选择"), let button = t.find("选择",exact: true) {

@@ -512,9 +512,13 @@ class AutomationEngine(
         }
         if (t.has("等级提升")) {
             val btn = t.find("继续", zone = TextZone.LOWER) ?: t.find("确定", zone = TextZone.LOWER)
-            if (btn != null) tap(btn) else {
-                device.back()
-                lastActionMs = System.currentTimeMillis()
+            if (btn != null) {
+                emit("I", "等级提升：点击按钮继续")
+                tap(btn, 1500L)
+            } else {
+                val area = frame.contentBounds
+                emit("I", "等级提升：点击屏幕跳过")
+                tapPoint(PointD(area.midX, area.minY + area.height * 0.50), 1500L)
             }
             return true
         }
