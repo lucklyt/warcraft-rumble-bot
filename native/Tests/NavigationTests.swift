@@ -248,6 +248,35 @@ final class NavigationTests: XCTestCase {
         XCTAssertNil(AutomationEngine.experienceTomeChoice(map,contentBounds: f.contentBounds),
                      "地图不得误判为经验书界面")
     }
+    func testCollectionChoiceTapsStarButtonInsteadOfWaiting() async throws {
+        let device = NavigationTestDevice(), engine = engine("winter",device), f = try frame()
+        let leaders = snapshot(tokens: [
+            token("主将选择！", 650, x: 540),
+            token("9/25", 1230, x: 195), token("4/25", 1230, x: 540), token("3/25", 1230, x: 885),
+            token("+3★", 1510, x: 195), token("+10", 1510, x: 540), token("+1", 1510, x: 885)
+        ])
+        _ = try await engine.handle(f, leaders)
+        let actions = await device.actions, taps = await device.taps
+        XCTAssertEqual(actions, ["tap"], "主将选择无“选择”按钮时应点击 +N 候选")
+        XCTAssertEqual(taps.count, 1)
+        XCTAssertEqual(taps[0].x, 295, accuracy: 1)
+        XCTAssertEqual(taps[0].y, 1530, accuracy: 1)
+
+        // When OCR drops "+1", fall back to offsetting below the leftmost N/25 pill.
+        let progressOnly = snapshot(tokens: [
+            token("士兵选择！", 449, x: 540),
+            token("7/25", 1425, x: 484)
+        ])
+        let fallbackTarget = AutomationEngine.collectionChoiceTarget(progressOnly, contentBounds: f.contentBounds)
+        XCTAssertEqual(fallbackTarget.x, 584, accuracy: 1)
+        XCTAssertEqual(fallbackTarget.y, 1445 + 1080 * 0.29, accuracy: 1)
+
+        // When OCR only sees the title, tap the center card's +1 button position.
+        let titleOnly = snapshot(tokens: [token("主将选择！", 650, x: 540)])
+        let centerFallback = AutomationEngine.collectionChoiceTarget(titleOnly, contentBounds: f.contentBounds)
+        XCTAssertEqual(centerFallback.x, f.contentBounds.midX, accuracy: 1)
+        XCTAssertEqual(centerFallback.y, f.contentBounds.minY + f.contentBounds.height * 0.776, accuracy: 1)
+    }
     func testSettlementCountsArcEnergyEachBattle() throws {
         // Captured settlement layout: maxed unit shows "最大" and the reward
         // bolt makes OCR read "+6X" / "+6~"; XP rewards are plain "+1200".

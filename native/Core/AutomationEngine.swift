@@ -308,6 +308,32 @@ public actor AutomationEngine {
         let target = CGPoint(x: gain.center.x, y: gain.center.y - contentBounds.width * 0.21)
         return ExperienceTomeChoice(target: target, page: TextSnapshot.cleaned(page.text))
     }
+    /// Leader/soldier collection choice ("主将选择!" / "士兵选择!") shows up to
+    /// three cards with "N/25" star progress and yellow "+N★" buttons instead of
+    /// a "选择" text button. Resolve the tap target with OCR fallbacks so the
+    /// engine never stalls in navigation wait.
+    public static func collectionChoiceTarget(_ t: TextSnapshot, contentBounds: CGRect) -> CGPoint {
+        if let button = t.find("选择", exact: true, zone: .lower) {
+            return button.center
+        }
+        let lower = t.tokens.filter {
+            $0.confidence >= 0.25 && TextZone.lower.contains($0.rect.midY, in: t.viewport)
+        }
+        let buttonMinY = contentBounds.minY + contentBounds.height * 0.65
+        if let starButton = lower.filter({
+            $0.center.y >= buttonMinY &&
+                TextSnapshot.cleaned($0.text).range(of: #"^[+＋][1-9][0-9]*"#, options: .regularExpression) != nil
+        }).min(by: { $0.center.x < $1.center.x }) {
+            return starButton.center
+        }
+        if let progress = lower.filter({
+            TextSnapshot.cleaned($0.text).range(of: #"^[0-9]+\s*[/／]\s*[0-9]+$"#, options: .regularExpression) != nil
+        }).min(by: { $0.center.x < $1.center.x }) {
+            let y = min(contentBounds.maxY - 1, progress.center.y + contentBounds.width * 0.29)
+            return CGPoint(x: progress.center.x, y: y)
+        }
+        return CGPoint(x: contentBounds.midX, y: contentBounds.minY + contentBounds.height * 0.776)
+    }
     func handle(_ frame: Frame, _ t: TextSnapshot) async throws -> Bool {
         // The event "挑战步骤" reward popup covers the modal tabs. OCR then sees
         // only reward rows, page recognition returns .unknown, and the
@@ -414,7 +440,10 @@ public actor AutomationEngine {
             try await tap(button,wait: 1.3); return true
         }
         if t.has("士兵选择") || t.has("主将选择") {
-            if let button = t.find("选择",exact: true,zone: .lower) { try await tap(button); return true }
+            let target = Self.collectionChoiceTarget(t, contentBounds: frame.contentBounds)
+            emit("INFO", "主将/士兵选择：自动选择候选")
+            try await tapPoint(target, wait: 2.0)
+            return true
         }
         if t.has("等级提升") {
             if let button = t.find("继续",zone: .lower) ?? t.find("确定",zone: .lower) { try await tap(button) }

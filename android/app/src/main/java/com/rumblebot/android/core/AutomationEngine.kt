@@ -505,7 +505,10 @@ class AutomationEngine(
             }
         }
         if (t.has("士兵选择") || t.has("主将选择")) {
-            t.find("选择", exact = true, zone = TextZone.LOWER)?.let { tap(it); return true }
+            val target = collectionChoiceTarget(t, frame.contentBounds)
+            emit("I", "主将/士兵选择：自动选择候选")
+            tapPoint(target, 2000L)
+            return true
         }
         if (t.has("等级提升")) {
             val btn = t.find("继续", zone = TextZone.LOWER) ?: t.find("确定", zone = TextZone.LOWER)
@@ -1184,5 +1187,26 @@ class AutomationEngine(
             val target = PointD(gain.center.x, gain.center.y - contentBounds.width * 0.21)
             return ExperienceTomeChoice(target, TextSnapshot.cleaned(page.text))
         }
+
+        fun collectionChoiceTarget(t: TextSnapshot, contentBounds: RectD): PointD {
+            t.find("选择", exact = true, zone = TextZone.LOWER)?.let { return it.center }
+            val lower = t.tokens.filter {
+                it.confidence >= 0.25f && TextZone.LOWER.contains(it.rect.midY, t.viewport)
+            }
+            val buttonMinY = contentBounds.minY + contentBounds.height * 0.65
+            lower.filter {
+                it.center.y >= buttonMinY &&
+                    STAR_PLUS_N_REGEX.containsMatchIn(TextSnapshot.cleaned(it.text))
+            }.minByOrNull { it.center.x }?.let { return it.center }
+            lower.filter {
+                PAGE_REGEX.matches(TextSnapshot.cleaned(it.text))
+            }.minByOrNull { it.center.x }?.let { progress ->
+                val y = minOf(contentBounds.maxY - 1.0, progress.center.y + contentBounds.width * 0.29)
+                return PointD(progress.center.x, y)
+            }
+            return PointD(contentBounds.midX, contentBounds.minY + contentBounds.height * 0.776)
+        }
+
+        private val STAR_PLUS_N_REGEX = Regex("^[+＋][1-9][0-9]*")
     }
 }
