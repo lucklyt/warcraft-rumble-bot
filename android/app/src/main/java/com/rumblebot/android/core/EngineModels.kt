@@ -13,6 +13,16 @@ enum class ControlMethod(val code: String, val label: String) {
     }
 }
 
+enum class UiMode(val code: String, val label: String) {
+    OVERLAY("overlay", "悬浮窗"),
+    NOTIFICATION("notification", "通知栏");
+
+    companion object {
+        fun fromCode(code: String): UiMode =
+            entries.firstOrNull { it.code == code } ?: OVERLAY
+    }
+}
+
 enum class BotMode(val code: String, val label: String) {
     AUTO("", "自动（优先任务，做完转竞技）"),
     PVE("pve", "普通任务 (PVE)"),
@@ -39,6 +49,7 @@ enum class AutomationPhase(val title: String) {
 data class EngineConfig(
     val mode: String = "pve",
     val controlMethod: String = ControlMethod.ACCESSIBILITY.code,
+    val uiMode: String = UiMode.OVERLAY.code,
     val scheduled: Boolean = false,
     val startTime: String = "02:00",
     val endTime: String = "22:00",
@@ -47,6 +58,7 @@ data class EngineConfig(
 ) {
     val botMode: BotMode get() = BotMode.fromCode(mode)
     val controllerType: ControlMethod get() = ControlMethod.fromCode(controlMethod)
+    val uiControlMode: UiMode get() = UiMode.fromCode(uiMode)
 
     fun permitsRun(calendar: Calendar = Calendar.getInstance()): Boolean {
         if (!scheduled) return true
@@ -135,6 +147,7 @@ class ConfigStore(context: Context) {
         mode = prefs.getString("mode", "pve") ?: "pve",
         controlMethod = prefs.getString("controlMethod", ControlMethod.ACCESSIBILITY.code)
             ?: ControlMethod.ACCESSIBILITY.code,
+        uiMode = prefs.getString("uiMode", UiMode.OVERLAY.code) ?: UiMode.OVERLAY.code,
         scheduled = prefs.getBoolean("scheduled", false),
         startTime = prefs.getString("startTime", "02:00") ?: "02:00",
         endTime = prefs.getString("endTime", "22:00") ?: "22:00",
@@ -146,6 +159,7 @@ class ConfigStore(context: Context) {
         prefs.edit()
             .putString("mode", config.mode)
             .putString("controlMethod", config.controlMethod)
+            .putString("uiMode", config.uiMode)
             .putBoolean("scheduled", config.scheduled)
             .putString("startTime", config.startTime)
             .putString("endTime", config.endTime)

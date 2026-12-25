@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.Spinner
@@ -23,6 +24,7 @@ import com.rumblebot.android.core.ConfigStore
 import com.rumblebot.android.core.ControlMethod
 import com.rumblebot.android.core.EngineConfig
 import com.rumblebot.android.core.EngineSnapshot
+import com.rumblebot.android.core.UiMode
 import com.rumblebot.android.service.BotController
 import com.rumblebot.android.service.RumbleAccessibilityService
 import com.rumblebot.android.service.ScreenCaptureService
@@ -44,11 +46,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnOverlay: Button
     private lateinit var btnMethodAccessibility: Button
     private lateinit var btnMethodShizuku: Button
+    private lateinit var btnUiOverlay: Button
+    private lateinit var btnUiNotification: Button
     private lateinit var btnServiceToggle: Button
     private lateinit var spinnerMode: Spinner
 
     private val modes = BotMode.entries
     private var selectedControlMethod: ControlMethod = ControlMethod.ACCESSIBILITY
+    private var selectedUiMode: UiMode = UiMode.OVERLAY
 
     private val projectionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -89,6 +94,8 @@ class MainActivity : AppCompatActivity() {
         btnOverlay = findViewById(R.id.btnOverlay)
         btnMethodAccessibility = findViewById(R.id.btnMethodAccessibility)
         btnMethodShizuku = findViewById(R.id.btnMethodShizuku)
+        btnUiOverlay = findViewById(R.id.btnUiOverlay)
+        btnUiNotification = findViewById(R.id.btnUiNotification)
         btnServiceToggle = findViewById(R.id.btnServiceToggle)
         spinnerMode = findViewById(R.id.spinnerMode)
 
@@ -142,6 +149,20 @@ class MainActivity : AppCompatActivity() {
             refreshStatus()
         }
 
+        btnUiOverlay.setOnClickListener {
+            selectedUiMode = UiMode.OVERLAY
+            saveConfigFromUI(silent = true)
+            updateUiModeButtons()
+            refreshStatus()
+        }
+
+        btnUiNotification.setOnClickListener {
+            selectedUiMode = UiMode.NOTIFICATION
+            saveConfigFromUI(silent = true)
+            updateUiModeButtons()
+            refreshStatus()
+        }
+
         btnAccessibility.setOnClickListener {
             if (selectedControlMethod == ControlMethod.SHIZUKU) {
                 val st = ShizukuController.status(this)
@@ -182,8 +203,8 @@ class MainActivity : AppCompatActivity() {
                 startService(stopIntent)
                 refreshStatus()
             } else {
-                if (!Settings.canDrawOverlays(this)) {
-                    Toast.makeText(this, "请先开启悬浮窗权限", Toast.LENGTH_SHORT).show()
+                if (selectedUiMode == UiMode.OVERLAY && !Settings.canDrawOverlays(this)) {
+                    Toast.makeText(this, "请先开启悬浮窗权限，或切换为「通知栏」模式", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
                 if (selectedControlMethod == ControlMethod.ACCESSIBILITY) {
@@ -282,12 +303,30 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun updateUiModeButtons() {
+        val isOverlay = selectedUiMode == UiMode.OVERLAY
+        WarcraftTheme.styleButton(
+            btnUiOverlay,
+            if (isOverlay) R.drawable.game_btn_gold else R.drawable.game_btn_neutral,
+            WarcraftTheme.PARCHMENT,
+            edgeDp = 9f
+        )
+        WarcraftTheme.styleButton(
+            btnUiNotification,
+            if (!isOverlay) R.drawable.game_btn_gold else R.drawable.game_btn_neutral,
+            WarcraftTheme.PARCHMENT,
+            edgeDp = 9f
+        )
+    }
+
     private fun loadConfigToUI() {
         val cfg = configStore.load()
         val idx = modes.indexOfFirst { it.code == cfg.mode }.coerceAtLeast(0)
         spinnerMode.setSelection(idx)
         selectedControlMethod = cfg.controllerType
+        selectedUiMode = cfg.uiControlMode
         updateMethodButtons()
+        updateUiModeButtons()
     }
 
     private fun saveConfigFromUI(silent: Boolean) {
@@ -295,11 +334,16 @@ class MainActivity : AppCompatActivity() {
         configStore.save(
             EngineConfig(
                 mode = selected.code,
-                controlMethod = selectedControlMethod.code
+                controlMethod = selectedControlMethod.code,
+                uiMode = selectedUiMode.code
             )
         )
         if (!silent) {
-            Toast.makeText(this, "已保存：${selected.label} · ${selectedControlMethod.label}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                "已保存：${selected.label} · ${selectedControlMethod.label} · ${selectedUiMode.label}",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -313,6 +357,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startOverlayService() {
+        val hint = if (selectedUiMode == UiMode.NOTIFICATION) {
+            "通知栏助手已启动，下拉通知栏可随时开始/停止"
+        } else {
+            "悬浮助手已启动，请切换到《魔兽大作战》"
+        }
         if (selectedControlMethod == ControlMethod.SHIZUKU) {
             // Shizuku captures directly via privileged `screencap` — no screen-recording popup needed!
             ShizukuController.bindServiceIfPossible()
@@ -320,7 +369,7 @@ class MainActivity : AppCompatActivity() {
                 action = ScreenCaptureService.ACTION_START_SHIZUKU
             }
             ContextCompat.startForegroundService(this, serviceIntent)
-            Toast.makeText(this, "已使用 Shizuku 免录屏启动，请切换到《魔兽大作战》", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, hint, Toast.LENGTH_SHORT).show()
             refreshStatus()
         } else {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -357,15 +406,25 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        btnOverlay.text = if (overlayOk) "悬浮窗：已开启" else "2. 开启悬浮窗"
-        WarcraftTheme.styleButton(
-            btnOverlay,
-            if (overlayOk) R.drawable.game_btn_green else R.drawable.game_btn_neutral,
-            WarcraftTheme.PARCHMENT,
-            edgeDp = 10f
-        )
+        if (selectedUiMode == UiMode.NOTIFICATION) {
+            btnOverlay.visibility = View.GONE
+        } else {
+            btnOverlay.visibility = View.VISIBLE
+            btnOverlay.text = if (overlayOk) "悬浮窗：已开启" else "2. 开启悬浮窗"
+            WarcraftTheme.styleButton(
+                btnOverlay,
+                if (overlayOk) R.drawable.game_btn_green else R.drawable.game_btn_neutral,
+                WarcraftTheme.PARCHMENT,
+                edgeDp = 10f
+            )
+        }
 
-        btnServiceToggle.text = if (running) "停止悬浮助手" else "启动悬浮助手"
+        btnServiceToggle.text = when {
+            running && selectedUiMode == UiMode.NOTIFICATION -> "停止通知栏助手"
+            running -> "停止悬浮助手"
+            selectedUiMode == UiMode.NOTIFICATION -> "启动通知栏助手"
+            else -> "启动悬浮助手"
+        }
         WarcraftTheme.styleButton(
             btnServiceToggle,
             if (running) R.drawable.game_btn_red else R.drawable.game_btn_gold,

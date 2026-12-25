@@ -25,7 +25,10 @@ import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import com.rumblebot.android.MainActivity
 import com.rumblebot.android.R
+import com.rumblebot.android.core.ConfigStore
+import com.rumblebot.android.core.EngineSnapshot
 import com.rumblebot.android.core.Frame
+import com.rumblebot.android.core.UiMode
 
 /**
  * Foreground service hosting MediaProjection + ImageReader screen capture
@@ -41,6 +44,8 @@ class ScreenCaptureService : Service() {
 
     private var overlayController: OverlayController? = null
     private var botController: BotController? = null
+    private var lastNotificationUpdateMs: Long = 0L
+    private var lastNotificationRunning: Boolean? = null
 
     private val frameLock = Any()
     private var latestFrame: Frame? = null
@@ -71,6 +76,19 @@ class ScreenCaptureService : Service() {
             ACTION_STOP -> {
                 stopEverything()
                 stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_TOGGLE_RUN -> {
+                val bot = botController
+                if (bot != null) {
+                    if (bot.isRunning) {
+                        bot.stop()
+                    } else {
+                        bot.start()
+                        launchGameIfAvailable()
+                    }
+                    updateNotification(BotController.latestSnapshot, force = true)
+                }
                 return START_NOT_STICKY
             }
             ACTION_START_SHIZUKU -> {
@@ -265,25 +283,48 @@ class ScreenCaptureService : Service() {
     }
 
     private fun setupControllers() {
-        if (overlayController != null) return
-        val bot = BotController(this) { snapshot ->
-            overlayController?.updateSnapshot(snapshot)
-        }
-        botController = bot
+        val useOverlay = ConfigStore(this).load().uiControlMode == UiMode.OVERLAY &&
+            android.provider.Settings.canDrawOverlays(this)
 
-        val overlay = OverlayController(
-            context = this,
-            onToggleRun = {
-                if (bot.isRunning) bot.stop() else bot.start()
-            },
-            onClose = {
-                bot.stop()
-                stopEverything()
-                stopSelf()
+        var bot = botController
+        if (bot == null) {
+            bot = BotController(this) { snapshot ->
+                overlayController?.updateSnapshot(snapshot)
+                updateNotification(snapshot, force = false)
             }
-        )
-        overlayController = overlay
-        overlay.show()
+            botController = bot
+        }
+
+        if (useOverlay) {
+            if (overlayController == null) {
+                val overlay = OverlayController(
+                    context = this,
+                    onToggleRun = {
+                        if (bot.isRunning) bot.stop() else bot.start()
+                    },
+                    onClose = {
+                        bot.stop()
+                        stopEverything()
+                        stopSelf()
+                    }
+                )
+                overlayController = overlay
+                overlay.show()
+            }
+        } else {
+            overlayController?.dismiss()
+            overlayController = null
+        }
+        updateNotification(BotController.latestSnapshot, force = true)
+    }
+
+    private fun launchGameIfAvailable() {
+        try {
+            val launch = packageManager.getLaunchIntentForPackage("com.blizzard.arc") ?: return
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launch)
+        } catch (_: Exception) {
+        }
     }
 
     private fun stopEverything() {
@@ -324,12 +365,32 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    private fun buildNotification(): Notification {
+    private fun updateNotification(snapshot: EngineSnapshot, force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && lastNotificationRunning == snapshot.running && now - lastNotificationUpdateMs < 1500L) {
+            return
+        }
+        lastNotificationRunning = snapshot.running
+        lastNotificationUpdateMs = now
+        val nm = getSystemService(NotificationManager::class.java)
+        nm?.notify(NOTIFICATION_ID, buildNotification(snapshot))
+    }
+
+    private fun buildNotification(snapshot: EngineSnapshot? = null): Notification {
         val openIntent = Intent(this, MainActivity::class.java)
         val pendingOpen = PendingIntent.getActivity(
             this,
             0,
             openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val toggleIntent = Intent(this, ScreenCaptureService::class.java).apply {
+            action = ACTION_TOGGLE_RUN
+        }
+        val pendingToggle = PendingIntent.getService(
+            this,
+            2,
+            toggleIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val stopIntent = Intent(this, ScreenCaptureService::class.java).apply {
@@ -341,12 +402,28 @@ class ScreenCaptureService : Service() {
             stopIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val running = snapshot?.running ?: (botController?.isRunning == true)
+        val title = if (running) {
+            "${getString(R.string.notification_title)} · 运行中"
+        } else {
+            "${getString(R.string.notification_title)} · 待机"
+        }
+        val text = if (snapshot != null) {
+            val s = snapshot.statistics
+            "${snapshot.status} · ${s.total}场 胜${s.wins} 负${s.losses} · 弧光${s.arcEnergy} · ${s.elapsedText}"
+        } else {
+            "下拉通知栏点击「开始」即可运行（无需悬浮窗权限）"
+        }
+        val toggleIcon = if (running) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+        val toggleLabel = if (running) "停止" else "开始"
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(getString(R.string.notification_title))
-            .setContentText(getString(R.string.notification_text))
+            .setSmallIcon(toggleIcon)
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(pendingOpen)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "停止服务", pendingStop)
+            .addAction(toggleIcon, toggleLabel, pendingToggle)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "退出", pendingStop)
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
             .build()
     }
@@ -354,6 +431,7 @@ class ScreenCaptureService : Service() {
     companion object {
         const val ACTION_START = "com.rumblebot.android.action.START"
         const val ACTION_START_SHIZUKU = "com.rumblebot.android.action.START_SHIZUKU"
+        const val ACTION_TOGGLE_RUN = "com.rumblebot.android.action.TOGGLE_RUN"
         const val ACTION_STOP = "com.rumblebot.android.action.STOP"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
