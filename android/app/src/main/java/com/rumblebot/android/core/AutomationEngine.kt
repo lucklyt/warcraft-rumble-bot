@@ -505,7 +505,7 @@ class AutomationEngine(
             }
         }
         if (t.has("士兵选择") || t.has("主将选择")) {
-            val target = collectionChoiceTarget(t, frame.contentBounds)
+            val target = collectionChoiceTarget(t, frame.contentBounds, frame)
             emit("I", "主将/士兵选择：自动选择候选")
             tapPoint(target, 2000L)
             return true
@@ -1188,7 +1188,82 @@ class AutomationEngine(
             return ExperienceTomeChoice(target, TextSnapshot.cleaned(page.text))
         }
 
-        fun collectionChoiceTarget(t: TextSnapshot, contentBounds: RectD): PointD {
+        fun findGoldChoiceButton(frame: Frame): PointD? {
+            val b = frame.contentBounds
+            val y0 = (b.minY + b.height * 0.60).toInt()
+            val y1 = (b.minY + b.height * 0.97).toInt()
+            if (y1 <= y0 || b.width <= 0) return null
+            val step = maxOf(2, (b.width / 180.0).toInt())
+            val minBandHeight = maxOf(step * 2, (b.height * 0.02).toInt())
+            val columns = listOf(0.04 to 0.34, 0.35 to 0.65, 0.66 to 0.96)
+            for ((leftFrac, rightFrac) in columns) {
+                val cx0 = (b.minX + b.width * leftFrac).toInt()
+                val cx1 = (b.minX + b.width * rightFrac).toInt()
+                if (cx1 <= cx0) continue
+                var inBand = false
+                var bandStart = 0
+                var bestStart = -1
+                var bestEnd = -1
+                var y = y0
+                while (y < y1) {
+                    var hit = 0
+                    var total = 0
+                    var x = cx0
+                    while (x < cx1) {
+                        val r = frame.red(x, y)
+                        val g = frame.green(x, y)
+                        val bl = frame.blue(x, y)
+                        if (r > 150 && g > 110 && r > bl * 2.0 && g > bl * 1.5 && r >= g) {
+                            hit++
+                        }
+                        total++
+                        x += step
+                    }
+                    val isGoldRow = total > 0 && hit.toDouble() / total >= 0.45
+                    if (isGoldRow && !inBand) {
+                        inBand = true
+                        bandStart = y
+                    } else if (!isGoldRow && inBand) {
+                        val bandEnd = y - step
+                        if (bandEnd - bandStart >= minBandHeight && bandEnd - bandStart > bestEnd - bestStart) {
+                            bestStart = bandStart
+                            bestEnd = bandEnd
+                        }
+                        inBand = false
+                    }
+                    y += step
+                }
+                if (inBand && (y1 - bandStart) >= minBandHeight && (y1 - bandStart) > bestEnd - bestStart) {
+                    bestStart = bandStart
+                    bestEnd = y1
+                }
+                if (bestStart >= 0) {
+                    var minX = cx1
+                    var maxX = cx0
+                    var by = bestStart
+                    while (by <= bestEnd) {
+                        var x = cx0
+                        while (x < cx1) {
+                            val r = frame.red(x, by)
+                            val g = frame.green(x, by)
+                            val bl = frame.blue(x, by)
+                            if (r > 150 && g > 110 && r > bl * 2.0 && g > bl * 1.5 && r >= g) {
+                                if (x < minX) minX = x
+                                if (x > maxX) maxX = x
+                            }
+                            x += step
+                        }
+                        by += step
+                    }
+                    if (maxX >= minX) {
+                        return PointD((minX + maxX) / 2.0, (bestStart + bestEnd) / 2.0)
+                    }
+                }
+            }
+            return null
+        }
+
+        fun collectionChoiceTarget(t: TextSnapshot, contentBounds: RectD, frame: Frame? = null): PointD {
             t.find("选择", exact = true, zone = TextZone.LOWER)?.let { return it.center }
             val lower = t.tokens.filter {
                 it.confidence >= 0.25f && TextZone.LOWER.contains(it.rect.midY, t.viewport)
@@ -1198,8 +1273,11 @@ class AutomationEngine(
                 it.center.y >= buttonMinY &&
                     STAR_PLUS_N_REGEX.containsMatchIn(TextSnapshot.cleaned(it.text))
             }.minByOrNull { it.center.x }?.let { return it.center }
+            if (frame != null) {
+                findGoldChoiceButton(frame)?.let { return it }
+            }
             lower.filter {
-                PAGE_REGEX.matches(TextSnapshot.cleaned(it.text))
+                PROGRESS_SEARCH_REGEX.containsMatchIn(TextSnapshot.cleaned(it.text))
             }.minByOrNull { it.center.x }?.let { progress ->
                 val y = minOf(contentBounds.maxY - 1.0, progress.center.y + contentBounds.width * 0.29)
                 return PointD(progress.center.x, y)
@@ -1208,5 +1286,6 @@ class AutomationEngine(
         }
 
         private val STAR_PLUS_N_REGEX = Regex("^[+＋][1-9][0-9]*")
+        private val PROGRESS_SEARCH_REGEX = Regex("[0-9]+\\s*[/／]\\s*[0-9]+")
     }
 }

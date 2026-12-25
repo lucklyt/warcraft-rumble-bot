@@ -308,11 +308,73 @@ public actor AutomationEngine {
         let target = CGPoint(x: gain.center.x, y: gain.center.y - contentBounds.width * 0.21)
         return ExperienceTomeChoice(target: target, page: TextSnapshot.cleaned(page.text))
     }
+    /// Locate the golden "+N★" button directly by pixel colour across card
+    /// columns so resolution and aspect-ratio changes do not miss the button.
+    public static func findGoldChoiceButton(_ frame: Frame) -> CGPoint? {
+        let b = frame.contentBounds
+        let y0 = Int(b.minY + b.height * 0.60)
+        let y1 = Int(b.minY + b.height * 0.97)
+        guard y1 > y0, b.width > 0 else { return nil }
+        let step = max(2, Int(b.width / 180.0))
+        let minBandHeight = max(step * 2, Int(b.height * 0.02))
+        let columns: [(CGFloat, CGFloat)] = [(0.04, 0.34), (0.35, 0.65), (0.66, 0.96)]
+        func isGold(_ x: Int, _ y: Int) -> Bool {
+            let (r, g, bl) = frame.rgb(x, y)
+            return r > 150 && g > 110 && r > bl * 2.0 && g > bl * 1.5 && r >= g
+        }
+        for (leftFrac, rightFrac) in columns {
+            let cx0 = Int(b.minX + b.width * leftFrac)
+            let cx1 = Int(b.minX + b.width * rightFrac)
+            guard cx1 > cx0 else { continue }
+            var inBand = false, bandStart = 0, bestStart = -1, bestEnd = -1
+            var y = y0
+            while y < y1 {
+                var hit = 0, total = 0, x = cx0
+                while x < cx1 {
+                    if isGold(x, y) { hit += 1 }
+                    total += 1
+                    x += step
+                }
+                let isGoldRow = total > 0 && Double(hit) / Double(total) >= 0.45
+                if isGoldRow && !inBand {
+                    inBand = true; bandStart = y
+                } else if !isGoldRow && inBand {
+                    let bandEnd = y - step
+                    if bandEnd - bandStart >= minBandHeight && bandEnd - bandStart > bestEnd - bestStart {
+                        bestStart = bandStart; bestEnd = bandEnd
+                    }
+                    inBand = false
+                }
+                y += step
+            }
+            if inBand && y1 - bandStart >= minBandHeight && y1 - bandStart > bestEnd - bestStart {
+                bestStart = bandStart; bestEnd = y1
+            }
+            if bestStart >= 0 {
+                var minX = cx1, maxX = cx0, by = bestStart
+                while by <= bestEnd {
+                    var x = cx0
+                    while x < cx1 {
+                        if isGold(x, by) {
+                            if x < minX { minX = x }
+                            if x > maxX { maxX = x }
+                        }
+                        x += step
+                    }
+                    by += step
+                }
+                if maxX >= minX {
+                    return CGPoint(x: Double(minX + maxX) / 2.0, y: Double(bestStart + bestEnd) / 2.0)
+                }
+            }
+        }
+        return nil
+    }
     /// Leader/soldier collection choice ("主将选择!" / "士兵选择!") shows up to
     /// three cards with "N/25" star progress and yellow "+N★" buttons instead of
-    /// a "选择" text button. Resolve the tap target with OCR fallbacks so the
-    /// engine never stalls in navigation wait.
-    public static func collectionChoiceTarget(_ t: TextSnapshot, contentBounds: CGRect) -> CGPoint {
+    /// a "选择" text button. Resolve the tap target with OCR + pixel fallbacks
+    /// so the engine never stalls across different screen resolutions.
+    public static func collectionChoiceTarget(_ t: TextSnapshot, contentBounds: CGRect, frame: Frame? = nil) -> CGPoint {
         if let button = t.find("选择", exact: true, zone: .lower) {
             return button.center
         }
@@ -326,8 +388,11 @@ public actor AutomationEngine {
         }).min(by: { $0.center.x < $1.center.x }) {
             return starButton.center
         }
+        if let frame, let goldButton = findGoldChoiceButton(frame) {
+            return goldButton
+        }
         if let progress = lower.filter({
-            TextSnapshot.cleaned($0.text).range(of: #"^[0-9]+\s*[/／]\s*[0-9]+$"#, options: .regularExpression) != nil
+            TextSnapshot.cleaned($0.text).range(of: #"[0-9]+\s*[/／]\s*[0-9]+"#, options: .regularExpression) != nil
         }).min(by: { $0.center.x < $1.center.x }) {
             let y = min(contentBounds.maxY - 1, progress.center.y + contentBounds.width * 0.29)
             return CGPoint(x: progress.center.x, y: y)
@@ -440,7 +505,7 @@ public actor AutomationEngine {
             try await tap(button,wait: 1.3); return true
         }
         if t.has("士兵选择") || t.has("主将选择") {
-            let target = Self.collectionChoiceTarget(t, contentBounds: frame.contentBounds)
+            let target = Self.collectionChoiceTarget(t, contentBounds: frame.contentBounds, frame: frame)
             emit("INFO", "主将/士兵选择：自动选择候选")
             try await tapPoint(target, wait: 2.0)
             return true
