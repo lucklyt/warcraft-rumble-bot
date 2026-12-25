@@ -72,11 +72,12 @@ class AutomationEngine(
     private var firstDeploymentSent = false
     private var objectiveCompleted = false
     private var winterTaskTabRequested = false
+    private var autoQuestsExhausted = false
     private var normalListCandidate: PointD? = null
     private var mapSearch = MapSearchPolicy()
 
     private val navigationTarget: NavigationOwner
-        get() = NavigationOwner.target(config.mode, statistics.total)
+        get() = NavigationOwner.target(config.mode, autoQuestsExhausted)
 
     private fun emit(level: String, message: String) {
         if (level == "W" || level == "WARN") Log.w(TAG, message)
@@ -1001,6 +1002,17 @@ class AutomationEngine(
                 return true
             }
         }
+        val isMap = NavigationPage.recognize(t) == NavigationPage.Map
+        if (config.mode == "" && isMap) {
+            val tasksBtn = t.find("任务", zone = TextZone.FOOTER)
+            if (tasksBtn != null && autoQuestsExhausted) {
+                autoQuestsExhausted = false
+                emit("I", "自动模式：检测到新任务已刷新，切回普通任务")
+            } else if (tasksBtn == null && !autoQuestsExhausted && hasNoQuestsAvailable(t)) {
+                autoQuestsExhausted = true
+                emit("I", "自动模式：当前无可用任务，切换为竞技")
+            }
+        }
         if (navigationTarget == NavigationOwner.Arena) {
             t.find("乱斗", zone = TextZone.LOWER)?.let { tap(it, 2000L); return true }
             t.find("竞技", zone = TextZone.FOOTER)?.let {
@@ -1010,7 +1022,7 @@ class AutomationEngine(
                 return true
             }
         } else {
-            if (NavigationPage.recognize(t) == NavigationPage.Map) {
+            if (isMap) {
                 t.find("任务", zone = TextZone.FOOTER)?.let {
                     tap(it)
                     navigation.didOpen(NavigationOwner.Quests)
@@ -1289,7 +1301,19 @@ class AutomationEngine(
             return PointD(contentBounds.midX, contentBounds.minY + contentBounds.height * 0.776)
         }
 
+        fun hasNoQuestsAvailable(t: TextSnapshot): Boolean {
+            if (t.find("任务", zone = TextZone.FOOTER) != null) return false
+            if (t.find("竞技", zone = TextZone.FOOTER) == null) return false
+            if (t.has("新奖励", zone = TextZone.FOOTER)) return true
+            return t.tokens.any { token ->
+                token.confidence >= 0.25f &&
+                    TextZone.FOOTER.contains(token.rect.midY, t.viewport) &&
+                    QUEST_COUNTDOWN_REGEX.containsMatchIn(TextSnapshot.cleaned(token.text))
+            }
+        }
+
         private val STAR_PLUS_N_REGEX = Regex("^[+＋][1-9][0-9]*")
         private val PROGRESS_SEARCH_REGEX = Regex("[0-9]+\\s*[/／]\\s*[0-9]+")
+        private val QUEST_COUNTDOWN_REGEX = Regex("[0-9]+\\s*(小时|分钟|分|秒)")
     }
 }

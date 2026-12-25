@@ -21,13 +21,13 @@ sealed class NavigationOwner {
         }
 
     companion object {
-        fun target(mode: String, completed: Int): NavigationOwner = when (mode) {
+        fun target(mode: String, questsExhausted: Boolean = false): NavigationOwner = when (mode) {
             "arclight" -> Arclight
             "pvp" -> Arena
             "halloween" -> Seasonal(SeasonalEvent.HALLOWEEN)
             "winter" -> Seasonal(SeasonalEvent.WINTER)
             "arthas" -> Seasonal(SeasonalEvent.ARTHAS)
-            "" -> if (completed >= 20) Arena else Quests
+            "" -> if (questsExhausted) Arena else Quests
             else -> Quests
         }
     }

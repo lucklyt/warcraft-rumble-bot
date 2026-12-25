@@ -14,7 +14,7 @@ enum class ControlMethod(val code: String, val label: String) {
 }
 
 enum class BotMode(val code: String, val label: String) {
-    AUTO("", "自动（20场任务后转竞技）"),
+    AUTO("", "自动（优先任务，做完转竞技）"),
     PVE("pve", "普通任务 (PVE)"),
     ARCLIGHT("arclight", "弧光任务"),
     PVP("pvp", "竞技 (PVP)"),

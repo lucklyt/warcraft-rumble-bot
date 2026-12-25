@@ -6,14 +6,14 @@ public enum SeasonalEvent: String, Sendable, CaseIterable {
 
 public enum NavigationOwner: Equatable, Sendable {
     case arena, quests, arclight, seasonal(SeasonalEvent)
-    public static func target(mode: String, completed: Int) -> NavigationOwner {
+    public static func target(mode: String, questsExhausted: Bool = false) -> NavigationOwner {
         switch mode {
         case "arclight": return .arclight
         case "pvp": return .arena
         case "halloween": return .seasonal(.halloween)
         case "winter": return .seasonal(.winter)
         case "arthas": return .seasonal(.arthas)
-        case "": return completed >= 20 ? .arena : .quests
+        case "": return questsExhausted ? .arena : .quests
         default: return .quests
         }
     }
@@ -73,6 +73,7 @@ public enum NavigationPage: Equatable, Sendable {
             return .other
         }
         if t.has("地图",zone: .footer) ||
+            t.has("新奖励",zone: .footer) ||
             (t.find("任务",exact: true,zone: .footer) != nil && t.has("竞技",zone: .footer)) {
             return .map
         }

@@ -47,6 +47,7 @@ public actor AutomationEngine {
     private var navigation = NavigationReconciler()
     private var normalListCandidate: CGPoint?
     private var winterTaskTabRequested = false
+    private var autoQuestsExhausted = false
     public nonisolated func cancelRecognition() { text.cancel(); energy.cancel(); cards.cancel() }
 
     public init(config: EngineConfig, assets: URL, directory: URL, device: (any GameDevice)? = nil, limits: RunLimits = RunLimits(), event: @escaping @Sendable (EngineEvent) -> Void) {
@@ -538,7 +539,7 @@ public actor AutomationEngine {
     }
 
     private var navigationTarget: NavigationOwner {
-        NavigationOwner.target(mode: config.mode,completed: statistics.total)
+        NavigationOwner.target(mode: config.mode, questsExhausted: autoQuestsExhausted)
     }
 
     func navigate(_ frame: Frame, _ t: TextSnapshot) async throws -> Bool {
@@ -800,11 +801,32 @@ public actor AutomationEngine {
         lastAction = now; try await pause(1.2); return true
     }
 
+    public static func hasNoQuestsAvailable(_ t: TextSnapshot) -> Bool {
+        guard t.find("任务", zone: .footer) == nil, t.find("竞技", zone: .footer) != nil else { return false }
+        if t.has("新奖励", zone: .footer) { return true }
+        return t.tokens.contains { token in
+            token.confidence >= 0.25 &&
+                TextZone.footer.contains(token.rect.midY, in: t.viewport) &&
+                TextSnapshot.cleaned(token.text).range(of: #"[0-9]+\s*(小时|分钟|分|秒)"#, options: .regularExpression) != nil
+        }
+    }
+
     private func standard(_ frame: Frame, _ t: TextSnapshot) async throws -> Bool {
         transition(.preparing)
-        if NavigationPage.recognize(t) != .map {
+        let isMap = NavigationPage.recognize(t) == .map
+        if !isMap {
             if let queue = t.find("队列",zone: .lower) { try await tap(queue,wait: 2); transition(.queue); return true }
             if let start = t.find("开始",zone: .lower) { try await tap(start,wait: 1.5); return true }
+        }
+        if config.mode == "", isMap {
+            let tasksBtn = t.find("任务", zone: .footer)
+            if tasksBtn != nil, autoQuestsExhausted {
+                autoQuestsExhausted = false
+                emit("INFO", "自动模式：检测到新任务已刷新，切回普通任务")
+            } else if tasksBtn == nil, !autoQuestsExhausted, Self.hasNoQuestsAvailable(t) {
+                autoQuestsExhausted = true
+                emit("INFO", "自动模式：当前无可用任务，切换为竞技")
+            }
         }
         if navigationTarget == .arena {
             if let brawl = t.find("乱斗",zone: .lower) { try await tap(brawl,wait: 2); return true }
@@ -812,7 +834,7 @@ public actor AutomationEngine {
                 try await tap(arena); navigation.didOpen(.arena); emit("INFO","已打开竞技界面"); return true
             }
         } else {
-            if NavigationPage.recognize(t) == .map,
+            if isMap,
                let tasks = t.find("任务",zone: .footer) {
                 try await tap(tasks); navigation.didOpen(.quests); emit("INFO","已打开任务界面"); return true
             }

@@ -60,8 +60,26 @@ final class NavigationTests: XCTestCase {
                 XCTAssertEqual(navigation.decide(page,target: target,fingerprint: ""),owner == target ? .proceed : .back,"\(target) from \(page)")
             }
         }
-        XCTAssertEqual(NavigationOwner.target(mode: "",completed: 19),.quests)
-        XCTAssertEqual(NavigationOwner.target(mode: "",completed: 20),.arena)
+        XCTAssertEqual(NavigationOwner.target(mode: "", questsExhausted: false), .quests)
+        XCTAssertEqual(NavigationOwner.target(mode: "", questsExhausted: true), .arena)
+        let noQuestsMap = snapshot(tokens: [
+            token("新奖励: 5小时38分", 1420, x: 200),
+            token("5小时38分", 1560, x: 200),
+            token("竞技", 1560, x: 760),
+            token("地图", 1800, x: 540)
+        ])
+        XCTAssertEqual(NavigationPage.recognize(noQuestsMap), .map)
+        XCTAssertTrue(AutomationEngine.hasNoQuestsAvailable(noQuestsMap))
+        let countdownOnlyMap = snapshot(tokens: [
+            token("5小时38分", 1560, x: 200),
+            token("竞技", 1560, x: 760)
+        ])
+        XCTAssertTrue(AutomationEngine.hasNoQuestsAvailable(countdownOnlyMap))
+        let normalMap = snapshot(tokens: [
+            token("任务", 1560, x: 200),
+            token("竞技", 1560, x: 760)
+        ])
+        XCTAssertFalse(AutomationEngine.hasNoQuestsAvailable(normalMap))
     }
 
     func testMatchingBattleAndSettlementAreProtectedForEveryTarget() {
