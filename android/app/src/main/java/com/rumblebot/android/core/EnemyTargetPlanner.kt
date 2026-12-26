@@ -26,9 +26,10 @@ class EnemyTargetPlanner {
         )
         if (region.height <= 0.0) return null
 
-        val step = max(1, (glyph / 18.0).toInt())
+        val step = max(1, (glyph / 26.0).toInt())
+        // High-saturation HP-bar red completely excludes brown/orange canyon rock backgrounds.
         val components = PixelComponents.find(frame, region, step) { r, g, b ->
-            r > 135.0 && r > g * 1.55 && r > b * 1.60 && g < 135.0 && b < 125.0
+            r > 175.0 && g < 105.0 && b < 105.0 && (r - max(g, b)) > 105.0
         }
 
         val targets = ArrayList<PointD>()
@@ -36,23 +37,24 @@ class EnemyTargetPlanner {
 
         for (component in components) {
             val r = component.rect
-            if (component.count <= 6) continue
+            if (component.count < 5) continue
 
             // Ignore massive VFX/spells, allow slightly wider merged bars.
             if (r.height < glyph * 1.4 && r.width < glyph * 9.5) {
                 val aspect = if (r.height > 0.0) r.width / r.height else 0.0
-                val isFullBar = aspect > 2.6 &&
-                    r.height > glyph * 0.11 &&
-                    r.height < glyph * 0.65 &&
-                    r.width > glyph * 1.0
-
-                // Damaged HP bar: short red fill on the left + dark empty bar trough to the right.
-                val isDamagedBar = !isFullBar &&
-                    r.height > glyph * 0.12 &&
+                val isFullBar = aspect > 1.8 &&
+                    r.height > glyph * 0.10 &&
                     r.height < glyph * 0.55 &&
-                    r.width > glyph * 0.30 &&
+                    r.width > glyph * 0.45 &&
+                    r.width < glyph * 4.0
+
+                // Damaged HP bar: even a sliver of red fill on the left + dark empty bar track to the right.
+                val isDamagedBar = !isFullBar &&
+                    r.height > glyph * 0.10 &&
+                    r.height < glyph * 0.55 &&
+                    r.width > glyph * 0.08 &&
                     r.width < glyph * 2.2 &&
-                    aspect >= 0.85 &&
+                    aspect >= 0.30 &&
                     hasDarkBarTrack(frame, r, glyph, step)
 
                 val isLevel = !isFullBar && !isDamagedBar &&
@@ -116,10 +118,10 @@ class EnemyTargetPlanner {
 
     private fun hasDarkBarTrack(frame: Frame, bar: RectD, glyph: Double, step: Int): Boolean {
         val xStart = bar.maxX.toInt()
-        val xEnd = min(frame.width - 1, (bar.maxX + glyph * 1.35).toInt())
+        val xEnd = min(frame.width - 1, (bar.maxX + glyph * 1.40).toInt())
         val yStart = bar.minY.toInt().coerceAtLeast(0)
         val yEnd = min(frame.height - 1, bar.maxY.toInt())
-        if (xEnd - xStart < glyph * 0.35 || yEnd <= yStart) return false
+        if (xEnd - xStart < glyph * 0.30 || yEnd <= yStart) return false
 
         var dark = 0
         var samples = 0
@@ -131,13 +133,13 @@ class EnemyTargetPlanner {
                 val r = frame.red(x, y)
                 val g = frame.green(x, y)
                 val b = frame.blue(x, y)
-                if (max(r, max(g, b)) < 75) dark++
+                if (max(r, max(g, b)) < 85) dark++
                 samples++
                 x += s
             }
             y += s
         }
-        return samples > 0 && dark.toDouble() / samples.toDouble() >= 0.30
+        return samples > 0 && dark.toDouble() / samples.toDouble() >= 0.25
     }
 
     private fun whiteRatio(frame: Frame, r: RectD, step: Int): Double {
