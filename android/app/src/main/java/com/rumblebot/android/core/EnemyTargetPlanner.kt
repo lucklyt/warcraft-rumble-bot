@@ -58,12 +58,12 @@ class EnemyTargetPlanner {
                     hasDarkBarTrack(frame, r, glyph, step)
 
                 val isLevel = !isFullBar && !isDamagedBar &&
-                    r.height > glyph * 0.28 &&
+                    r.height > glyph * 0.15 &&
                     r.height < glyph * 0.85 &&
-                    r.width > glyph * 0.32 &&
+                    r.width > glyph * 0.13 &&
                     r.width < glyph * 1.4 &&
                     r.width < r.height * 2.3 &&
-                    whiteRatio(frame, r, step) > 0.06
+                    whiteRatio(frame, r, step) >= 0.15
 
                 if (isFullBar || isDamagedBar || isLevel) {
                     val offset = if (isFullBar || isDamagedBar) glyph * 2.2 else r.height * 2.2
@@ -102,8 +102,8 @@ class EnemyTargetPlanner {
             val r = comp.rect
             val aspect = if (r.height > 0.0) r.width / r.height else 0.0
             r.midY < warningZoneBottom &&
-                r.width in (glyph * 1.5)..(glyph * 4.5) &&
-                r.height in (glyph * 1.5)..(glyph * 5.2) &&
+                r.width in (glyph * 1.1)..(glyph * 4.5) &&
+                r.height in (glyph * 1.1)..(glyph * 5.2) &&
                 aspect in 0.55..1.35 &&
                 comp.count >= 40
         }
@@ -118,10 +118,10 @@ class EnemyTargetPlanner {
 
     private fun hasDarkBarTrack(frame: Frame, bar: RectD, glyph: Double, step: Int): Boolean {
         val xStart = bar.maxX.toInt()
-        val xEnd = min(frame.width - 1, (bar.maxX + glyph * 1.40).toInt())
+        val xEnd = min(frame.width - 1, (bar.maxX + glyph * 0.55).toInt())
         val yStart = bar.minY.toInt().coerceAtLeast(0)
         val yEnd = min(frame.height - 1, bar.maxY.toInt())
-        if (xEnd - xStart < glyph * 0.30 || yEnd <= yStart) return false
+        if (xEnd - xStart < glyph * 0.20 || yEnd <= yStart) return false
 
         var dark = 0
         var samples = 0
