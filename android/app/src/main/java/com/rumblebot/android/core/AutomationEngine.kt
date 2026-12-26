@@ -293,7 +293,7 @@ class AutomationEngine(
         }
 
         // 2. Experience tome selection ("经验书")
-        experienceTomeChoice(t, frame.contentBounds)?.let { tome ->
+        experienceTomeChoice(t, frame.contentBounds, frame)?.let { tome ->
             emit("I", "领取经验书：选择候选（${tome.page}）")
             tapPoint(tome.target, 2200L)
             return true
@@ -1053,8 +1053,9 @@ class AutomationEngine(
 
     companion object {
         private const val TAG = "RumbleBot"
-        private val PAGE_REGEX = Regex("^[0-9]+\\s*[/／]\\s*[0-9]+$")
-        private val GAIN_REGEX = Regex("^[+＋][0-9][0-9,]*$")
+        private val PAGE_REGEX = Regex("^([0-9]{1,2})\\s*[/／]\\s*([0-9]{1,2})$")
+        private val XP_BAR_REGEX = Regex("^([0-9]{1,6})\\s*[/／]\\s*([0-9]{3,7})$")
+        private val GAIN_REGEX = Regex("^[+＋][0-9][0-9,]*(?:\\D{0,2})?$")
 
         fun eventList(t: TextSnapshot): Boolean {
             val a = t.find("挑战", exact = true) ?: return false
@@ -1189,19 +1190,126 @@ class AutomationEngine(
             return settlementReward(t, frame)
         }
 
-        fun experienceTomeChoice(t: TextSnapshot, contentBounds: RectD): ExperienceTomeChoice? {
+        fun hasPurpleXpGem(frame: Frame, gainRect: RectD): Boolean {
+            val h = gainRect.height.coerceAtLeast(16.0)
+            val region = RectD(
+                gainRect.minX + gainRect.width * 0.45,
+                gainRect.minY - h * 0.35,
+                gainRect.width * 0.65 + h * 1.65,
+                gainRect.height + h * 0.70
+            ).intersection(frame.contentBounds)
+            if (region.isEmpty) return false
+            val step = maxOf(1, (h / 18.0).toInt())
+            var gemPixels = 0
+            var samples = 0
+            var y = region.minY.toInt()
+            while (y < region.maxY.toInt()) {
+                var x = region.minX.toInt()
+                while (x < region.maxX.toInt()) {
+                    val r = frame.red(x, y)
+                    val g = frame.green(x, y)
+                    val b = frame.blue(x, y)
+                    if (r > 110 && b > 155 && b > g * 1.65 && r > g * 1.35) {
+                        gemPixels++
+                    }
+                    samples++
+                    x += step
+                }
+                y += step
+            }
+            return samples > 0 && gemPixels.toDouble() / samples.toDouble() >= 0.025
+        }
+
+        fun experienceTomeChoice(
+            t: TextSnapshot,
+            contentBounds: RectD,
+            frame: Frame? = null
+        ): ExperienceTomeChoice? {
+            // Hard exclusions so step 2 never intercepts map, battle, detail, settlement, or claim screens.
+            if (t.hasTimer ||
+                eventList(t) ||
+                t.has("任务", zone = TextZone.FOOTER) ||
+                t.has("竞技", zone = TextZone.FOOTER) ||
+                t.has("地图", zone = TextZone.FOOTER) ||
+                t.has("开始", zone = TextZone.FOOTER) ||
+                t.has("领取", zone = TextZone.FOOTER) ||
+                t.has("继续", zone = TextZone.LOWER) ||
+                t.has("再试一次", zone = TextZone.LOWER) ||
+                t.has("世界地图", zone = TextZone.LOWER)
+            ) {
+                return null
+            }
+
             val lower = t.tokens.filter {
                 it.confidence >= 0.25f && TextZone.LOWER.contains(it.rect.midY, t.viewport)
             }
-            val page = lower.firstOrNull { PAGE_REGEX.matches(TextSnapshot.cleaned(it.text)) } ?: return null
             val rowTolerance = maxOf(30.0, contentBounds.height * 0.03)
-            val gain = lower.filter {
-                GAIN_REGEX.matches(TextSnapshot.cleaned(it.text)) &&
-                    abs(it.center.y - page.center.y) <= rowTolerance &&
-                    it.center.x < page.center.x
-            }.maxByOrNull { it.center.x } ?: return null
-            val target = PointD(gain.center.x, gain.center.y - contentBounds.width * 0.21)
-            return ExperienceTomeChoice(target, TextSnapshot.cleaned(page.text))
+            val midX = contentBounds.midX
+
+            // Ignore XP progress bars like "4036/200000"; only match small page indicators on the right half.
+            val pageCandidates = lower.mapNotNull { token ->
+                val cleaned = TextSnapshot.cleaned(token.text)
+                val match = PAGE_REGEX.matchEntire(cleaned) ?: return@mapNotNull null
+                val num = match.groupValues[1].toIntOrNull() ?: return@mapNotNull null
+                val den = match.groupValues[2].toIntOrNull() ?: return@mapNotNull null
+                if (num in 1..den && den in 1..30 && token.center.x > midX) token to cleaned else null
+            }.sortedByDescending { it.first.center.y }
+
+            // Collect symmetric XP bar pairs (e.g. "4036/200000" left & "11311/90000" right).
+            val xpBars = lower.filter { token ->
+                val cleaned = TextSnapshot.cleaned(token.text)
+                val m = XP_BAR_REGEX.matchEntire(cleaned) ?: return@filter false
+                val cur = m.groupValues[1].toIntOrNull() ?: return@filter false
+                val cap = m.groupValues[2].toIntOrNull() ?: return@filter false
+                cap >= 100 && cur <= cap * 2
+            }
+            val leftBars = xpBars.filter { it.center.x < midX }
+            val rightBars = xpBars.filter { it.center.x > midX }
+            val symmetricBarPair = leftBars.firstNotNullOfOrNull { lb ->
+                rightBars.firstOrNull { rb -> abs(lb.center.y - rb.center.y) <= rowTolerance }?.let { lb to it }
+            }
+
+            // Primary path: left-half "+N" + right-half "1 / 3" on the same row,
+            // confirmed by purple XP gem pixels or a symmetric XP bar pair above when frame is available.
+            for ((page, pageText) in pageCandidates) {
+                val gain = lower.filter {
+                    GAIN_REGEX.matches(TextSnapshot.cleaned(it.text)) &&
+                        it.center.x < midX &&
+                        abs(it.center.y - page.center.y) <= rowTolerance
+                }.maxByOrNull { it.center.x } ?: continue
+
+                val hasVisualConfirm = frame == null ||
+                    hasPurpleXpGem(frame, gain.rect) ||
+                    symmetricBarPair != null
+                if (hasVisualConfirm) {
+                    val target = PointD(gain.center.x, gain.center.y - contentBounds.width * 0.21)
+                    return ExperienceTomeChoice(target, pageText)
+                }
+            }
+
+            // Fallback path: symmetric XP bar pair + at least one corroborating signal below them
+            // (page counter OR "+N" gain with purple gem).
+            if (symmetricBarPair != null) {
+                val (leftBar, rightBar) = symmetricBarPair
+                val pairY = (leftBar.center.y + rightBar.center.y) * 0.5
+                val pageBelow = pageCandidates.firstOrNull { it.first.center.y > pairY + rowTolerance * 0.5 }
+                if (pageBelow != null) {
+                    val target = PointD(leftBar.center.x, leftBar.center.y - contentBounds.width * 0.14)
+                    return ExperienceTomeChoice(target, pageBelow.second)
+                }
+                val gainBelow = lower.firstOrNull {
+                    GAIN_REGEX.matches(TextSnapshot.cleaned(it.text)) &&
+                        it.center.x < midX &&
+                        it.center.y > pairY + rowTolerance * 0.5 &&
+                        (frame == null || hasPurpleXpGem(frame, it.rect))
+                }
+                if (gainBelow != null) {
+                    val target = PointD(leftBar.center.x, leftBar.center.y - contentBounds.width * 0.14)
+                    return ExperienceTomeChoice(target, "XP")
+                }
+            }
+
+            return null
         }
 
         fun findGoldChoiceButton(frame: Frame): PointD? {
