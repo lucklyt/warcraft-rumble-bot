@@ -164,7 +164,8 @@ class BotController(
                         hud,
                         enemyScanTop,
                         cameraAtTop,
-                        excludeRect = OverlayController.currentScreenBounds
+                        excludeRect = OverlayController.currentScreenBounds,
+                        defenseCenter = if (!cameraAtTop) overlay?.point else null
                     )
                     val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
                     val isDirectDropRole = (cardRole == CardRole.SPELL || cardRole == CardRole.UNBOUND) && directEnemy != null
@@ -227,7 +228,8 @@ class BotController(
                         hud,
                         enemyScanTop,
                         cameraAtTop,
-                        excludeRect = OverlayController.currentScreenBounds
+                        excludeRect = OverlayController.currentScreenBounds,
+                        defenseCenter = if (!cameraAtTop) overlay?.point else null
                     )
             val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
             val isDirectDropRole = (cardRole == CardRole.SPELL || cardRole == CardRole.UNBOUND) && directEnemy != null

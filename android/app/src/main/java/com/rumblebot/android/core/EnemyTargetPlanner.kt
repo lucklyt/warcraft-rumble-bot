@@ -19,7 +19,8 @@ class EnemyTargetPlanner {
         hud: CombatHUD,
         topHudBottom: Double? = null,
         cameraAtTop: Boolean = false,
-        excludeRect: RectD? = null
+        excludeRect: RectD? = null,
+        defenseCenter: PointD? = null
     ): EnemyTarget? {
         val v = frame.contentBounds
         val glyph = hud.slots.sumOf { it.costBounds.height } / max(1, hud.slots.size)
@@ -118,7 +119,15 @@ class EnemyTargetPlanner {
         if (targets.isNotEmpty()) {
             val radius = glyph * 5.0
             val defenseLineY = v.minY + v.height * 0.45
-            val baseThreats = if (cameraAtTop) emptyList() else targets.filter { it.y >= defenseLineY }
+            val baseThreats = when {
+                cameraAtTop -> emptyList()
+                defenseCenter != null -> {
+                    val imminent = targets.filter { hypot(it.x - defenseCenter.x, it.y - defenseCenter.y) <= glyph * 6.0 }
+                    if (imminent.isNotEmpty()) imminent
+                    else targets.filter { hypot(it.x - defenseCenter.x, it.y - defenseCenter.y) <= max(v.width * 0.38, glyph * 8.0) }
+                }
+                else -> targets.filter { it.y >= defenseLineY }
+            }
             val candidates = baseThreats.ifEmpty { targets }
             val defending = baseThreats.isNotEmpty()
             var best = candidates[0]
@@ -128,7 +137,12 @@ class EnemyTargetPlanner {
                 for (q in candidates) {
                     if (hypot(q.x - p.x, q.y - p.y) < radius) count++
                 }
-                val betterTie = if (defending) p.y > best.y else p.y < best.y
+                val betterTie = when {
+                    defending && defenseCenter != null ->
+                        hypot(p.x - defenseCenter.x, p.y - defenseCenter.y) < hypot(best.x - defenseCenter.x, best.y - defenseCenter.y)
+                    defending -> p.y > best.y
+                    else -> p.y < best.y
+                }
                 if (count > bestCount || (count == bestCount && betterTie)) {
                     best = p
                     bestCount = count

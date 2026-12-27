@@ -348,6 +348,31 @@ class PerceptionCoreTest {
             EnemyTargetPlanner().target(floatingBuf.toFrame(), hud, excludeRect = RectD(20.0, 300.0, 120.0, 120.0))
         )
 
+        // 5d. Center-base map: imminent enemy biting top of base (y≈580) beats distant enemies at bottom (y≈1850)
+        val centerBaseBuf = CanvasBuffer(w, h, bgR = 145, bgG = 135, bgB = 115)
+        // Enemy chewing top of center base
+        centerBaseBuf.fillRect(790, 540, 890, 545, 20, 15, 15)
+        centerBaseBuf.fillRect(790, 568, 890, 573, 20, 15, 15)
+        centerBaseBuf.fillRect(795, 545, 885, 568, 245, 65, 55)
+        // Two distant enemies way below base
+        centerBaseBuf.fillRect(700, 1780, 800, 1785, 20, 15, 15)
+        centerBaseBuf.fillRect(700, 1808, 800, 1813, 20, 15, 15)
+        centerBaseBuf.fillRect(705, 1785, 795, 1808, 245, 65, 55)
+        centerBaseBuf.fillRect(820, 1780, 920, 1785, 20, 15, 15)
+        centerBaseBuf.fillRect(820, 1808, 920, 1813, 20, 15, 15)
+        centerBaseBuf.fillRect(825, 1785, 915, 1808, 245, 65, 55)
+        val centerTarget = EnemyTargetPlanner().target(
+            centerBaseBuf.toFrame(),
+            hud,
+            defenseCenter = PointD(840.0, 820.0)
+        )
+        assertNotNull(centerTarget)
+        assertEquals("base_defense", centerTarget!!.source)
+        assertTrue(
+            "Imminent enemy near center base (y<1000) must beat distant bottom swarm, got y=${centerTarget.point.y}",
+            centerTarget.point.y < 1000.0
+        )
+
         // 5c. Ranged base defense kiting against right-flank attacker stays on inner/tower-shielded side
         val flankEnemy = PointD(1080.0, 1470.0)
         val flankDef = overlay.chooseTarget(
@@ -456,5 +481,27 @@ class PerceptionCoreTest {
         val barBuf = CanvasBuffer(1680, 2520, bgR = 92, bgG = 98, bgB = 112)
         barBuf.fillRect(570, 2120, 620, 2290, 220, 200, 120)
         assertNull(matcher.matchKoboldStatue(barBuf.toFrame(), costRect))
+    }
+
+    @Test
+    fun pickQuestStartButton_rotatesAcrossMultipleStartButtons() {
+        val vp = RectD(0.0, 0.0, 1680.0, 2520.0)
+        val b2 = TextToken("开始", 0.95f, RectD(1200.0, 1900.0, 140.0, 60.0))
+        val b0 = TextToken("开始", 0.95f, RectD(200.0, 1900.0, 140.0, 60.0))
+        val b1 = TextToken("开始", 0.95f, RectD(700.0, 1900.0, 140.0, 60.0))
+        val b0Dup = TextToken("开始", 0.80f, RectD(206.0, 1904.0, 136.0, 58.0))
+        val snap = TextSnapshot(listOf(b2, b0, b1, b0Dup), vp)
+
+        val p0 = AutomationEngine.pickQuestStartButton(snap, 0)!!
+        assertEquals(0, p0.second); assertEquals(3, p0.third); assertEquals(b0.rect, p0.first.rect)
+
+        val p1 = AutomationEngine.pickQuestStartButton(snap, 1)!!
+        assertEquals(1, p1.second); assertEquals(b1.rect, p1.first.rect)
+
+        val p2 = AutomationEngine.pickQuestStartButton(snap, 2)!!
+        assertEquals(2, p2.second); assertEquals(b2.rect, p2.first.rect)
+
+        val p3 = AutomationEngine.pickQuestStartButton(snap, 3)!!
+        assertEquals(0, p3.second); assertEquals(b0.rect, p3.first.rect)
     }
 }

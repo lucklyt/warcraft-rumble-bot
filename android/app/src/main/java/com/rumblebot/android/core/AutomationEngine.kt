@@ -101,6 +101,7 @@ class AutomationEngine(
     private var objectiveCompleted = false
     private var winterTaskTabRequested = false
     private var autoQuestsExhausted = false
+    private var questStartIndex = 0
     private var normalListCandidate: PointD? = null
     private var mapSearch = MapSearchPolicy()
 
@@ -445,9 +446,9 @@ class AutomationEngine(
         }
 
         // 9. Settlement screen
+        // Never tap "再试一次" on defeat; always exit to "世界地图" so the bot rotates to a different quest.
         val continueBtn = t.find("继续", zone = TextZone.LOWER)
             ?: t.find("世界地图", zone = TextZone.LOWER)
-            ?: t.find("再试一次", zone = TextZone.LOWER)
         if (continueBtn != null && !eventList(t)) {
             navigation.reset()
             transition(AutomationPhase.SETTLEMENT)
@@ -1219,8 +1220,10 @@ class AutomationEngine(
                 transition(AutomationPhase.QUEUE)
                 return true
             }
-            t.find("开始", zone = TextZone.LOWER)?.let {
-                tap(it, 1500L)
+            pickQuestStartButton(t, questStartIndex)?.let { (btn, chosenIdx, total) ->
+                questStartIndex++
+                emit("I", "选择任务 #${chosenIdx + 1}/$total：点击开始")
+                tap(btn, 1500L)
                 return true
             }
         }
@@ -1283,6 +1286,27 @@ class AutomationEngine(
         private const val FIRST_SCROLL_UP_DELAY_MS = 22_000L
         private const val FORWARD_NO_OVERLAY_COOLDOWN_MS = 28_000L
         private const val BASE_HP_DROP_THRESHOLD = 0.020
+        fun pickQuestStartButton(t: TextSnapshot, index: Int): Triple<TextToken, Int, Int>? {
+            val raw = t.tokens
+                .filter {
+                    it.confidence >= 0.25f &&
+                        TextZone.LOWER.contains(it.rect.midY, t.viewport) &&
+                        TextSnapshot.cleaned(it.text).contains("开始")
+                }
+                .sortedWith(compareBy({ it.center.x }, { it.center.y }))
+            if (raw.isEmpty()) return null
+            val buttons = ArrayList<TextToken>()
+            for (tok in raw) {
+                val dup = buttons.any { existing ->
+                    hypot(existing.center.x - tok.center.x, existing.center.y - tok.center.y) <
+                        maxOf(existing.rect.height, tok.rect.height) * 0.8
+                }
+                if (!dup) buttons.add(tok)
+            }
+            val safeIdx = ((index % buttons.size) + buttons.size) % buttons.size
+            return Triple(buttons[safeIdx], safeIdx, buttons.size)
+        }
+
         private val PAGE_REGEX = Regex("^([0-9]{1,2})\\s*[/／]\\s*([0-9]{1,2})$")
         private val XP_BAR_REGEX = Regex("^([0-9]{1,6})\\s*[/／]\\s*([0-9]{3,7})$")
         private val GAIN_REGEX = Regex("^[+＋][0-9][0-9,]*(?:\\D{0,2})?$")
