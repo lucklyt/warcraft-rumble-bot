@@ -156,8 +156,12 @@ enum class CardAvailability {
 
 enum class CardRole(val label: String) {
     MINER("矿工"),
-    HEAVY_FRONTLINE("前排"),
-    SQUISHY_SUPPORT("后排")
+    TANK("坦克"),
+    MELEE("近战"),
+    RANGED("远程"),
+    FLYING("飞行"),
+    UNBOUND("空降"),
+    SPELL("法术")
 }
 
 data class CardReading(
@@ -169,7 +173,7 @@ data class CardReading(
     val reason: String,
     val center: PointD,
     val artwork: RectD,
-    val role: CardRole = CardRole.SQUISHY_SUPPORT
+    val role: CardRole = CardRole.RANGED
 )
 
 class CardRecognizer(private val glyphs: EnergyRecognizer?) {
@@ -241,8 +245,8 @@ class CardRecognizer(private val glyphs: EnergyRecognizer?) {
 
             val role = when {
                 cost == 1 && !hasRightTalentBox(frame, geometry.costBounds) -> CardRole.MINER
-                cost != null && cost >= 4 -> CardRole.HEAVY_FRONTLINE
-                else -> CardRole.SQUISHY_SUPPORT
+                cost != null && cost >= 4 -> CardRole.TANK
+                else -> CardRole.RANGED
             }
 
             CardReading(

@@ -112,8 +112,8 @@ data class DeploymentOverlay(
 
         val role = cardRole ?: when {
             cardCost == 1 -> CardRole.MINER
-            cardCost != null && cardCost >= 4 -> CardRole.HEAVY_FRONTLINE
-            else -> CardRole.SQUISHY_SUPPORT
+            cardCost != null && cardCost >= 4 -> CardRole.TANK
+            else -> CardRole.RANGED
         }
 
         // Real gold veins are non-deployable map obstacles, never deep inside a solid blue zone.
@@ -217,41 +217,53 @@ data class DeploymentOverlay(
                 }
             }
 
-            // B. Base / in-zone defense: heavy tanks body-block, ranged/support kite at stand-off range.
+            // B. Base / in-zone defense: tanks body-block, melee engage, ranged/flying kite at stand-off range.
             enemyTarget != null && (choseDefense || enemyIsBaseDefense || (enemyTarget.y > frontBandMaxY + step * 4.0 && zoneMinDist <= glyph * 5.5)) -> {
-                if (role == CardRole.HEAVY_FRONTLINE) {
-                    tacticalNote = "前顶拦截"
-                    val idealDist = if (zoneMinDist < glyph * 1.6) glyph * 1.25 else zoneMinDist
-                    zonePoints.minByOrNull { pt ->
-                        val d = hypot(pt.x - enemyTarget.x, pt.y - enemyTarget.y)
-                        val behindPenalty = if (pt.y < enemyTarget.y) glyph * 0.5 else 0.0
-                        abs(d - idealDist) + behindPenalty
-                    } ?: pointOf(selectedZone.safestIndex, rMinX, rMinY)
-                } else if (zoneMinDist < glyph * 2.2) {
-                    tacticalNote = "拉扯回防"
-                    val idealDist = glyph * 2.7
-                    zonePoints.minByOrNull { pt ->
-                        val d = hypot(pt.x - enemyTarget.x, pt.y - enemyTarget.y)
-                        val backBonus = if (pt.y >= enemyTarget.y) glyph * 0.25 else 0.0
-                        abs(d - idealDist) - backBonus
-                    } ?: pointOf(selectedZone.safestIndex, rMinX, rMinY)
-                } else {
-                    tacticalNote = "回防拦截"
-                    zonePoints.minByOrNull { pt -> hypot(pt.x - enemyTarget.x, pt.y - enemyTarget.y) }
-                        ?: pointOf(selectedZone.safestIndex, rMinX, rMinY)
+                when {
+                    role == CardRole.TANK -> {
+                        tacticalNote = "前顶拦截"
+                        val idealDist = if (zoneMinDist < glyph * 1.6) glyph * 1.25 else zoneMinDist
+                        zonePoints.minByOrNull { pt ->
+                            val d = hypot(pt.x - enemyTarget.x, pt.y - enemyTarget.y)
+                            val behindPenalty = if (pt.y < enemyTarget.y) glyph * 0.5 else 0.0
+                            abs(d - idealDist) + behindPenalty
+                        } ?: pointOf(selectedZone.safestIndex, rMinX, rMinY)
+                    }
+                    role == CardRole.MELEE -> {
+                        tacticalNote = "近战拦截"
+                        val idealDist = if (zoneMinDist < glyph * 1.2) glyph * 1.0 else zoneMinDist
+                        zonePoints.minByOrNull { pt ->
+                            val d = hypot(pt.x - enemyTarget.x, pt.y - enemyTarget.y)
+                            abs(d - idealDist)
+                        } ?: pointOf(selectedZone.safestIndex, rMinX, rMinY)
+                    }
+                    zoneMinDist < glyph * 2.2 -> {
+                        tacticalNote = "拉扯回防"
+                        val idealDist = glyph * 2.7
+                        zonePoints.minByOrNull { pt ->
+                            val d = hypot(pt.x - enemyTarget.x, pt.y - enemyTarget.y)
+                            val backBonus = if (pt.y >= enemyTarget.y) glyph * 0.25 else 0.0
+                            abs(d - idealDist) - backBonus
+                        } ?: pointOf(selectedZone.safestIndex, rMinX, rMinY)
+                    }
+                    else -> {
+                        tacticalNote = "回防拦截"
+                        zonePoints.minByOrNull { pt -> hypot(pt.x - enemyTarget.x, pt.y - enemyTarget.y) }
+                            ?: pointOf(selectedZone.safestIndex, rMinX, rMinY)
+                    }
                 }
             }
 
             // C. Offensive push / ally synergy with lateral anti-AoE spread.
             (enemyTarget != null || advancingAlly != null) -> {
                 val anchorX = advancingAlly?.x ?: enemyTarget!!.x
-                val spread = if (role == CardRole.HEAVY_FRONTLINE) {
+                val spread = if (role == CardRole.TANK) {
                     0.0
                 } else {
                     (if (deployParity % 2 == 0) -1.0 else 1.0) * glyph * 0.45
                 }
                 val desiredX = anchorX + spread
-                if (advancingAlly != null && role == CardRole.SQUISHY_SUPPORT) {
+                if (advancingAlly != null && (role == CardRole.RANGED || role == CardRole.FLYING)) {
                     tacticalNote = "后排协同"
                     val desiredY = min(zoneMaxY, selectedZone.minY + glyph * 0.85)
                     val escortBand = zonePoints.filter { it.y <= selectedZone.minY + glyph * 1.6 }

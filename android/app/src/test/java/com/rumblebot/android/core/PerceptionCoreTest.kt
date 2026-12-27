@@ -330,7 +330,7 @@ class PerceptionCoreTest {
         assertEquals(0, policy.currentSlot)
 
         // 7. Visual CardRole: bare grey stone to the right of [1] -> no talent box (MINER);
-        //    dark-bordered colored square to the right of [1] -> has talent box (SQUISHY_SUPPORT)
+        //    dark-bordered colored square to the right of [1] -> has talent box (RANGED)
         val cardRecognizer = CardRecognizer(null)
         val costRect = RectD(836.0, 2292.0, 32.0, 72.0)
         val minerBuf = CanvasBuffer(w, h, bgR = 70, bgG = 71, bgB = 87)
@@ -343,15 +343,27 @@ class PerceptionCoreTest {
         val hasBoxSpell = cardRecognizer.hasRightTalentBox(spellBuf.toFrame(), costRect)
         assertTrue("Non-miner 1-cost card should have right talent box", hasBoxSpell)
 
-        // Non-miner 1-cost card with cardRole = SQUISHY_SUPPORT must NOT trigger mining
+        // Non-miner 1-cost card with cardRole = RANGED must NOT trigger mining
         val nonMinerPick = overlay.chooseTarget(
             enemyTarget = PointD(400.0, 900.0),
             cardCost = 1,
             goldVeins = listOf(PointD(1280.0, 1180.0)),
             glyph = 72.0,
-            cardRole = CardRole.SQUISHY_SUPPORT
+            cardRole = CardRole.RANGED
         )
         assertTrue("Non-miner 1-cost card should not enter mining branch", nonMinerPick.tacticalNote != "采矿" && nonMinerPick.tacticalNote != "避战采矿")
+
+        // MELEE defense engages closer than RANGED kiting
+        val meleeDef = overlay.chooseTarget(
+            enemyTarget = inZoneEnemy,
+            enemyIsBaseDefense = true,
+            cardCost = 2,
+            glyph = 72.0,
+            cardRole = CardRole.MELEE
+        )
+        assertEquals("近战拦截", meleeDef.tacticalNote)
+        val meleeDist = kotlin.math.hypot(meleeDef.point.x - inZoneEnemy.x, meleeDef.point.y - inZoneEnemy.y)
+        assertTrue("Melee defense ($meleeDist) should engage closer than ranged kiting ($rangedDist)", meleeDist < rangedDist)
 
         // 8. Yellow-green pumpkin slime rgb(210,204,30) rejected as gold vein; warm amber-gold ore detected;
         //    vein inside solid blue overlay ignored
@@ -376,5 +388,19 @@ class PerceptionCoreTest {
             cardRole = CardRole.MINER
         )
         assertEquals("Inside-blue fake vein should be filtered, falling back to dodge/split", "避战采矿", insideBluePick.tacticalNote)
+    }
+
+    @Test
+    fun talentFingerprintMatcher_loadsBinaryTableAndClassifiesKeyMinis() {
+        val assetFile = java.io.File("src/main/assets/combat/talent_fingerprints.bin")
+        assertTrue("Missing talent_fingerprints.bin at ${assetFile.absolutePath}", assetFile.isFile)
+        val matcher = assetFile.inputStream().use { TalentFingerprintMatcher.fromStream(it) }
+        assertEquals(277, matcher.entryCount)
+        assertEquals(CardRole.TANK, matcher.findBySlug("thrall"))
+        assertEquals(CardRole.RANGED, matcher.findBySlug("witch-doctor"))
+        assertEquals(CardRole.MELEE, matcher.findBySlug("spiderlings"))
+        assertEquals(CardRole.FLYING, matcher.findBySlug("dire-batlings"))
+        assertEquals(CardRole.SPELL, matcher.findBySlug("blizzard"))
+        assertEquals(CardRole.UNBOUND, matcher.findBySlug("quilboar"))
     }
 }

@@ -30,6 +30,7 @@ import com.rumblebot.android.core.PointD
 import com.rumblebot.android.core.RectD
 import com.rumblebot.android.core.RunStatistics
 import com.rumblebot.android.core.TacticalPlanner
+import com.rumblebot.android.core.TalentFingerprintMatcher
 import com.rumblebot.android.core.TemplateLibrary
 import com.rumblebot.android.core.TextRecognizer
 import com.rumblebot.android.shizuku.ShizukuController
@@ -52,6 +53,7 @@ class BotController(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val configStore = ConfigStore(captureService)
     private val energyRecognizer by lazy { EnergyRecognizer.fromAssets(captureService.assets) }
+    private val talentMatcher by lazy { TalentFingerprintMatcher.fromAssets(captureService.assets) }
     private val textRecognizer by lazy { TextRecognizer() }
     private val templates by lazy { TemplateLibrary(captureService.assets) }
     private val enemyTargetPlanner = EnemyTargetPlanner()
@@ -114,7 +116,8 @@ class BotController(
             cardCost: Int?,
             cameraAtTop: Boolean,
             deployParity: Int,
-            cardRole: CardRole?
+            cardRole: CardRole?,
+            cardName: String?
         ): DeployOutcome {
             val jitterFrom = PointD(
                 from.x + Random.nextDouble(-10.0, 10.0),
@@ -157,7 +160,9 @@ class BotController(
                     val held = ShizukuController.captureFrame() ?: captureService.getLatestFrame() ?: before
                     val overlay = DeploymentOverlay.detect(before, held, hud, overlayTop)
                     val enemy = enemyTargetPlanner.target(held, hud, enemyScanTop, cameraAtTop)
-                    val pick = overlay?.let {
+                    val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
+                    val isDirectDropRole = (cardRole == CardRole.SPELL || cardRole == CardRole.UNBOUND) && directEnemy != null
+                    val pick = if (isDirectDropRole) null else overlay?.let {
                         val veins = if (cardRole == CardRole.MINER || (cardRole == null && cardCost == 1) || enemy == null) {
                             TacticalPlanner.detectGoldVeins(held, tacticalRegion, glyph)
                         } else emptyList()
@@ -173,8 +178,7 @@ class BotController(
                             cardRole = cardRole
                         )
                     }
-                    val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
-                    val rawTarget = pick?.point ?: directEnemy ?: fallback
+                    val rawTarget = if (isDirectDropRole) directEnemy!! else (pick?.point ?: directEnemy ?: fallback)
                     val target = PointD(
                         (rawTarget.x + Random.nextDouble(-8.0, 8.0))
                             .coerceIn(before.contentBounds.minX + 16.0, before.contentBounds.maxX - 16.0),
@@ -184,12 +188,14 @@ class BotController(
                     ShizukuController.smoothMove(lift, target, durationMs = Random.nextLong(145L, 195L))
                     delay(Random.nextLong(18L, 34L))
                     ShizukuController.motionEvent("UP", target)
-                    val strategy = formatStrategy(pick, enemy)
-                    Log.d(TAG, "Deploy[shizuku] target=$target strategy=$strategy zones=${pick?.zoneCount ?: 0} overlay=${overlay != null} enemy=${enemy != null}")
+                    val strategy = if (isDirectDropRole) {
+                        if (cardRole == CardRole.SPELL) "法术打击(${enemy!!.neighbors})" else "空降切敌(${enemy!!.neighbors})"
+                    } else formatStrategy(pick, enemy)
+                    Log.d(TAG, "Deploy[shizuku] target=$target strategy=$strategy mini=${cardName ?: "?"} zones=${pick?.zoneCount ?: 0} overlay=${overlay != null} enemy=${enemy != null}")
                     if (isDebuggable) {
-                        saveDebugDeploy(held, enemy, target, strategy, pick?.zoneCount ?: 0, overlay != null, cardCost, cameraAtTop, cardRole)
+                        saveDebugDeploy(held, enemy, target, strategy, pick?.zoneCount ?: 0, overlay != null, cardCost, cameraAtTop, cardRole, cardName)
                     }
-                    return DeployOutcome(target, strategy, hadOverlay = overlay != null)
+                    return DeployOutcome(target, strategy, hadOverlay = overlay != null || isDirectDropRole)
                 } catch (e: Exception) {
                     ShizukuController.motionEvent("CANCEL", jitterFrom)
                     throw e
@@ -211,7 +217,9 @@ class BotController(
             val held = captureService.getLatestFrame() ?: before
             val overlay = DeploymentOverlay.detect(before, held, hud, overlayTop)
             val enemy = enemyTargetPlanner.target(held, hud, enemyScanTop, cameraAtTop)
-            val pick = overlay?.let {
+            val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
+            val isDirectDropRole = (cardRole == CardRole.SPELL || cardRole == CardRole.UNBOUND) && directEnemy != null
+            val pick = if (isDirectDropRole) null else overlay?.let {
                 val veins = if (cardRole == CardRole.MINER || (cardRole == null && cardCost == 1) || enemy == null) {
                     TacticalPlanner.detectGoldVeins(held, tacticalRegion, glyph)
                 } else emptyList()
@@ -227,8 +235,7 @@ class BotController(
                     cardRole = cardRole
                 )
             }
-            val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
-            val rawTarget = pick?.point ?: directEnemy ?: fallback
+            val rawTarget = if (isDirectDropRole) directEnemy!! else (pick?.point ?: directEnemy ?: fallback)
             val target = PointD(
                 (rawTarget.x + Random.nextDouble(-8.0, 8.0))
                     .coerceIn(before.contentBounds.minX + 16.0, before.contentBounds.maxX - 16.0),
@@ -242,15 +249,17 @@ class BotController(
                 Log.w(TAG, "releaseDrag failed, fallback swipe")
                 delay(80L)
                 val swiped = acc.swipe(jitterFrom, target, durationMs = Random.nextLong(280L, 340L))
-                return DeployOutcome(target, if (swiped) "直接拖拽" else "手势取消", hadOverlay = overlay != null)
+                return DeployOutcome(target, if (swiped) "直接拖拽" else "手势取消", hadOverlay = overlay != null || isDirectDropRole)
             }
 
-            val strategy = formatStrategy(pick, enemy)
-            Log.d(TAG, "Deploy target=$target strategy=$strategy zones=${pick?.zoneCount ?: 0} overlay=${overlay != null} enemy=${enemy != null}")
+            val strategy = if (isDirectDropRole) {
+                if (cardRole == CardRole.SPELL) "法术打击(${enemy!!.neighbors})" else "空降切敌(${enemy!!.neighbors})"
+            } else formatStrategy(pick, enemy)
+            Log.d(TAG, "Deploy target=$target strategy=$strategy mini=${cardName ?: "?"} zones=${pick?.zoneCount ?: 0} overlay=${overlay != null} enemy=${enemy != null}")
             if (isDebuggable) {
-                saveDebugDeploy(held, enemy, target, strategy, pick?.zoneCount ?: 0, overlay != null, cardCost, cameraAtTop, cardRole)
+                saveDebugDeploy(held, enemy, target, strategy, pick?.zoneCount ?: 0, overlay != null, cardCost, cameraAtTop, cardRole, cardName)
             }
-            return DeployOutcome(target, strategy, hadOverlay = overlay != null)
+            return DeployOutcome(target, strategy, hadOverlay = overlay != null || isDirectDropRole)
         }
 
         private fun saveDebugDeploy(
@@ -262,7 +271,8 @@ class BotController(
             hasOverlay: Boolean,
             cardCost: Int? = null,
             cameraAtTop: Boolean = false,
-            cardRole: CardRole? = null
+            cardRole: CardRole? = null,
+            cardName: String? = null
         ) {
             scope.launch(Dispatchers.IO) {
                 try {
@@ -325,7 +335,8 @@ class BotController(
                     canvas.drawLine(tx - 48f, ty, tx + 48f, ty, tPaint)
                     canvas.drawLine(tx, ty - 48f, tx, ty + 48f, tPaint)
                     textPaint.color = Color.GREEN
-                    val roleTag = cardRole?.label?.let { "·$it" } ?: ""
+                    val identityTag = cardName ?: cardRole?.label ?: ""
+                    val roleTag = if (identityTag.isNotEmpty()) "·$identityTag" else ""
                     canvas.drawText("DEPLOY [费${cardCost ?: "?"}$roleTag] $strategy", 24f, 96f, textPaint)
 
                     val file = File(dir, "deploy_${"%05d".format(seq)}.jpg")
@@ -333,7 +344,7 @@ class BotController(
                         bmp.compress(Bitmap.CompressFormat.JPEG, 78, out)
                     }
                     bmp.recycle()
-                    val logLine = "#${"%05d".format(seq)} cost=${cardCost ?: "?"} role=${cardRole?.label ?: "?"} camTop=$cameraAtTop strategy=$strategy zones=$zones overlay=$hasOverlay " +
+                    val logLine = "#${"%05d".format(seq)} cost=${cardCost ?: "?"} role=${cardRole?.label ?: "?"} mini=${cardName ?: "?"} camTop=$cameraAtTop strategy=$strategy zones=$zones overlay=$hasOverlay " +
                         "enemy=${enemy?.let { "${it.source}(${it.neighbors})@(${it.point.x.toInt()},${it.point.y.toInt()})" } ?: "none"} " +
                         "target=(${target.x.toInt()},${target.y.toInt()})\n"
                     File(dir, "log.txt").appendText(logLine)
@@ -426,6 +437,7 @@ class BotController(
                 energyRecognizer = energyRecognizer,
                 templates = templates,
                 initialStatistics = initialStats,
+                talentMatcher = talentMatcher,
                 onSnapshot = { snapshot ->
                     latestSnapshot = snapshot
                     val now = System.currentTimeMillis()

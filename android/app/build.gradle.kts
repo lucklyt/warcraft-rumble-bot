@@ -11,8 +11,8 @@ android {
         applicationId = "com.rumblebot.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 38
-        versionName = "1.0.36"
+        versionCode = 41
+        versionName = "1.0.39"
     }
 
     splits {

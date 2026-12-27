@@ -27,7 +27,8 @@ interface FullGameDevice {
         cardCost: Int? = null,
         cameraAtTop: Boolean = false,
         deployParity: Int = 0,
-        cardRole: CardRole? = null
+        cardRole: CardRole? = null,
+        cardName: String? = null
     ): DeployOutcome
     suspend fun back(): Boolean
     suspend fun openGame(): Boolean
@@ -47,6 +48,7 @@ class AutomationEngine(
     private val energyRecognizer: EnergyRecognizer,
     private val templates: TemplateLibrary,
     private val initialStatistics: RunStatistics = RunStatistics(),
+    private val talentMatcher: TalentFingerprintMatcher? = null,
     private val onSnapshot: (EngineSnapshot) -> Unit
 ) {
     private val cardRecognizer = CardRecognizer(energyRecognizer)
@@ -887,6 +889,13 @@ class AutomationEngine(
             return
         }
 
+        val slotGeometry = hud.slots.getOrNull(card.slot)
+        val identified = if (slotGeometry != null) {
+            talentMatcher?.match(frame, slotGeometry.costBounds, card.cost)
+        } else null
+        val resolvedRole = identified?.role ?: card.role
+        val resolvedName = identified?.let { "${it.nameZh}(${"%.2f".format(it.score)})" }
+
         val outcome = device.deployUsingOverlay(
             from = card.center,
             before = frame,
@@ -896,7 +905,8 @@ class AutomationEngine(
             cardCost = card.cost,
             cameraAtTop = cameraAtTop,
             deployParity = statistics.deployments,
-            cardRole = card.role
+            cardRole = resolvedRole,
+            cardName = resolvedName
         )
         val strategy = outcome.strategy
         policy.didSendDrag(card.slot)
