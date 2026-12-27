@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvServiceBadge: TextView
     private lateinit var tvStatBattles: TextView
     private lateinit var tvStatRecord: TextView
+    private lateinit var tvStatRecordSub: TextView
     private lateinit var tvStatElapsed: TextView
     private lateinit var tvStatExp: TextView
     private lateinit var tvStatArc: TextView
@@ -86,6 +87,7 @@ class MainActivity : AppCompatActivity() {
         tvServiceBadge = findViewById(R.id.tvServiceBadge)
         tvStatBattles = findViewById(R.id.tvStatBattles)
         tvStatRecord = findViewById(R.id.tvStatRecord)
+        tvStatRecordSub = findViewById(R.id.tvStatRecordSub)
         tvStatElapsed = findViewById(R.id.tvStatElapsed)
         tvStatExp = findViewById(R.id.tvStatExp)
         tvStatArc = findViewById(R.id.tvStatArc)
@@ -463,15 +465,22 @@ class MainActivity : AppCompatActivity() {
         val st = snap.statistics
         tvStatBattles.text = st.total.toString()
         tvStatRecord.text = "${st.wins} / ${st.losses}"
+        if (st.hasModeSplit) {
+            tvStatRecordSub.visibility = View.VISIBLE
+            tvStatRecordSub.text = st.modeBreakdownShort
+        } else {
+            tvStatRecordSub.visibility = View.GONE
+        }
         tvStatElapsed.text = st.elapsedText
         tvStatExp.text = st.experience.toString()
         tvStatArc.text = st.arcEnergy.toString()
 
+        val splitPart = if (st.hasModeSplit) " · ${st.modeBreakdownFull}" else ""
         val extraOutcome = if (st.draws > 0 || st.unknown > 0) {
             " · 平${st.draws} 未识别${st.unknown}"
         } else ""
         val logPart = if (snap.lastLog.isNotEmpty()) "\n${snap.lastLog}" else ""
-        tvLastLog.text = "状态：${snap.status} · 胜率 ${st.winRateText}$extraOutcome$logPart"
+        tvLastLog.text = "状态：${snap.status} · 胜率 ${st.winRateText}$splitPart$extraOutcome$logPart"
     }
 
     companion object {

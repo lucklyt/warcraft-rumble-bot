@@ -504,4 +504,23 @@ class PerceptionCoreTest {
         val p3 = AutomationEngine.pickQuestStartButton(snap, 3)!!
         assertEquals(0, p3.second); assertEquals(b0.rect, p3.first.rect)
     }
+
+    @Test
+    fun runStatistics_formatsPvpAndPveBreakdown() {
+        val empty = RunStatistics(total = 10, wins = 7, losses = 3)
+        assertTrue(!empty.hasModeSplit)
+        assertEquals("7", empty.winsCompact)
+        assertEquals("3", empty.lossesCompact)
+
+        val split = RunStatistics(
+            total = 20, wins = 16, losses = 4,
+            pvpWins = 4, pvpLosses = 2,
+            pveWins = 12, pveLosses = 2
+        )
+        assertTrue(split.hasModeSplit)
+        assertEquals("16(P4E12)", split.winsCompact)
+        assertEquals("4(P2E2)", split.lossesCompact)
+        assertEquals("P 4/2 · E 12/2", split.modeBreakdownShort)
+        assertEquals("任务 12胜2负(85%) · 竞技 4胜2负(66%)", split.modeBreakdownFull)
+    }
 }

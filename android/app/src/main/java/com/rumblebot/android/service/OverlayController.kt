@@ -274,7 +274,7 @@ class OverlayController(
         val energyLabel = snapshot.energy?.let { "⚡$it " } ?: ""
         statusText?.text = "${energyLabel}${snapshot.status}"
         val st = snapshot.statistics
-        statsText?.text = "${st.total}场 · 胜${st.wins} 负${st.losses} · ${st.elapsedText}"
+        statsText?.text = "${st.total}场 · 胜${st.winsCompact} 负${st.lossesCompact} · ${st.elapsedText}"
         toggleButton?.let { btn ->
             btn.text = if (snapshot.running) "停止" else "开始"
             WarcraftTheme.styleButton(

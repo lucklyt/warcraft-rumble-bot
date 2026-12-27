@@ -87,6 +87,10 @@ data class RunStatistics(
     var losses: Int = 0,
     var draws: Int = 0,
     var unknown: Int = 0,
+    var pvpWins: Int = 0,
+    var pvpLosses: Int = 0,
+    var pveWins: Int = 0,
+    var pveLosses: Int = 0,
     var deployments: Int = 0,
     var experience: Int = 0,
     var arcEnergy: Int = 0,
@@ -95,6 +99,19 @@ data class RunStatistics(
 ) {
     val rewardLabel: String get() = if (arcRewarded) "弧光" else "经验"
     val rewardValue: Int get() = if (arcRewarded) arcEnergy else experience
+
+    val hasModeSplit: Boolean get() = pvpWins > 0 || pvpLosses > 0 || pveWins > 0 || pveLosses > 0
+    val winsCompact: String get() = if (pvpWins > 0 || pveWins > 0) "$wins(P${pvpWins}E${pveWins})" else "$wins"
+    val lossesCompact: String get() = if (pvpLosses > 0 || pveLosses > 0) "$losses(P${pvpLosses}E${pveLosses})" else "$losses"
+    val modeBreakdownShort: String get() = "P $pvpWins/$pvpLosses · E $pveWins/$pveLosses"
+    val modeBreakdownFull: String
+        get() {
+            val eDecided = pveWins + pveLosses
+            val pDecided = pvpWins + pvpLosses
+            val eRate = if (eDecided > 0) "(${pveWins * 100 / eDecided}%)" else ""
+            val pRate = if (pDecided > 0) "(${pvpWins * 100 / pDecided}%)" else ""
+            return "任务 ${pveWins}胜${pveLosses}负$eRate · 竞技 ${pvpWins}胜${pvpLosses}负$pRate"
+        }
 
     val winRateText: String
         get() {
@@ -174,6 +191,10 @@ class ConfigStore(context: Context) {
         losses = prefs.getInt("stat_losses", 0),
         draws = prefs.getInt("stat_draws", 0),
         unknown = prefs.getInt("stat_unknown", 0),
+        pvpWins = prefs.getInt("stat_pvpWins", 0),
+        pvpLosses = prefs.getInt("stat_pvpLosses", 0),
+        pveWins = prefs.getInt("stat_pveWins", 0),
+        pveLosses = prefs.getInt("stat_pveLosses", 0),
         deployments = prefs.getInt("stat_deployments", 0),
         experience = prefs.getInt("stat_experience", 0),
         arcEnergy = prefs.getInt("stat_arcEnergy", 0),
@@ -192,6 +213,10 @@ class ConfigStore(context: Context) {
             .putInt("stat_losses", stats.losses)
             .putInt("stat_draws", stats.draws)
             .putInt("stat_unknown", stats.unknown)
+            .putInt("stat_pvpWins", stats.pvpWins)
+            .putInt("stat_pvpLosses", stats.pvpLosses)
+            .putInt("stat_pveWins", stats.pveWins)
+            .putInt("stat_pveLosses", stats.pveLosses)
             .putInt("stat_deployments", stats.deployments)
             .putInt("stat_experience", stats.experience)
             .putInt("stat_arcEnergy", stats.arcEnergy)

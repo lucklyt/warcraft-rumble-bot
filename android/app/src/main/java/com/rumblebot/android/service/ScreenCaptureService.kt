@@ -418,7 +418,7 @@ class ScreenCaptureService : Service() {
         }
         val text = if (snapshot != null) {
             val s = snapshot.statistics
-            "${snapshot.status} · ${s.total}场 胜${s.wins} 负${s.losses} · 弧光${s.arcEnergy} · ${s.elapsedText}"
+            "${snapshot.status} · ${s.total}场 胜${s.winsCompact} 负${s.lossesCompact} · 弧光${s.arcEnergy} · ${s.elapsedText}"
         } else {
             "下拉通知栏点击「开始」即可运行（无需悬浮窗权限）"
         }

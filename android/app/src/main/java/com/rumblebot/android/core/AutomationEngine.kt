@@ -102,6 +102,8 @@ class AutomationEngine(
     private var winterTaskTabRequested = false
     private var autoQuestsExhausted = false
     private var questStartIndex = 0
+    private var currentBattleIsPvp = false
+    private var battleModeTagged = false
     private var normalListCandidate: PointD? = null
     private var mapSearch = MapSearchPolicy()
 
@@ -136,7 +138,15 @@ class AutomationEngine(
         if (next != phase) {
             phase = next
             phaseStartedMs = System.currentTimeMillis()
-            if (next == AutomationPhase.BATTLE) firstDeploymentSent = false
+            if (next == AutomationPhase.BATTLE) {
+                firstDeploymentSent = false
+                if (!battleModeTagged) {
+                    currentBattleIsPvp = navigationTarget == NavigationOwner.Arena
+                    battleModeTagged = true
+                }
+            } else if (next == AutomationPhase.PREPARING) {
+                battleModeTagged = false
+            }
             emit("I", "进入${next.title}阶段")
         }
         statusText = "运行中 · ${next.title}"
@@ -455,18 +465,27 @@ class AutomationEngine(
             if (!countedSettlement) {
                 statistics.total++
                 val btnText = TextSnapshot.cleaned(continueBtn.text)
+                fun addWin() {
+                    statistics.wins++
+                    if (currentBattleIsPvp) statistics.pvpWins++ else statistics.pveWins++
+                }
+                fun addLoss() {
+                    statistics.losses++
+                    if (currentBattleIsPvp) statistics.pvpLosses++ else statistics.pveLosses++
+                }
                 when {
-                    t.has("胜利") -> statistics.wins++
+                    t.has("胜利") -> addWin()
                     t.has("失败") || t.has("战败") || btnText.contains("再试一次") ||
                         t.has("再试一次", zone = TextZone.LOWER) ||
-                        t.has("世界地图", zone = TextZone.LOWER) -> statistics.losses++
+                        t.has("世界地图", zone = TextZone.LOWER) -> addLoss()
                     t.has("平局") -> statistics.draws++
-                    pendingSettlementOutcome == "win" -> statistics.wins++
-                    pendingSettlementOutcome == "loss" -> statistics.losses++
+                    pendingSettlementOutcome == "win" -> addWin()
+                    pendingSettlementOutcome == "loss" -> addLoss()
                     pendingSettlementOutcome == "draw" -> statistics.draws++
-                    btnText.contains("继续") && t.has("战斗奖励") -> statistics.wins++
+                    btnText.contains("继续") && t.has("战斗奖励") -> addWin()
                     else -> statistics.unknown++
                 }
+                battleModeTagged = false
                 pendingSettlementOutcome = null
                 settlementReward(t, frame)?.let { record(it, statistics) }
                 countedSettlement = true
@@ -475,7 +494,7 @@ class AutomationEngine(
                 } else ""
                 emit(
                     "I",
-                    "结算：${statistics.total}场 胜${statistics.wins} 负${statistics.losses}$extra 胜率${statistics.winRateText} 经验${statistics.experience} 弧光${statistics.arcEnergy}"
+                    "结算：${statistics.total}场 胜${statistics.winsCompact} 负${statistics.lossesCompact}$extra 胜率${statistics.winRateText} 经验${statistics.experience} 弧光${statistics.arcEnergy}"
                 )
             }
             if (limits.reached(statistics)) {
@@ -960,6 +979,8 @@ class AutomationEngine(
     }
 
     private suspend fun seasonal(frame: Frame, t: TextSnapshot): Boolean {
+        currentBattleIsPvp = false
+        battleModeTagged = true
         val isHalloween = config.mode == "halloween"
         val isWinter = config.mode == "winter"
         val difficulty = "普通难度合作"
@@ -1140,6 +1161,8 @@ class AutomationEngine(
     }
 
     private suspend fun arclight(frame: Frame, t: TextSnapshot, page: NavigationPage): Boolean {
+        currentBattleIsPvp = false
+        battleModeTagged = true
         transition(AutomationPhase.PREPARING)
         if (page == NavigationPage.Arclight || page == NavigationPage.UnownedDetail) {
             if (ArclightPage.isComplete(t)) {
@@ -1216,11 +1239,15 @@ class AutomationEngine(
         transition(AutomationPhase.PREPARING)
         if (NavigationPage.recognize(t) != NavigationPage.Map) {
             t.find("队列", zone = TextZone.LOWER)?.let {
+                currentBattleIsPvp = navigationTarget == NavigationOwner.Arena
+                battleModeTagged = true
                 tap(it, 2000L)
                 transition(AutomationPhase.QUEUE)
                 return true
             }
             pickQuestStartButton(t, questStartIndex)?.let { (btn, chosenIdx, total) ->
+                currentBattleIsPvp = false
+                battleModeTagged = true
                 questStartIndex++
                 emit("I", "选择任务 #${chosenIdx + 1}/$total：点击开始")
                 tap(btn, 1500L)
@@ -1239,8 +1266,15 @@ class AutomationEngine(
             }
         }
         if (navigationTarget == NavigationOwner.Arena) {
-            t.find("乱斗", zone = TextZone.LOWER)?.let { tap(it, 2000L); return true }
+            t.find("乱斗", zone = TextZone.LOWER)?.let {
+                currentBattleIsPvp = true
+                battleModeTagged = true
+                tap(it, 2000L)
+                return true
+            }
             t.find("竞技", zone = TextZone.FOOTER)?.let {
+                currentBattleIsPvp = true
+                battleModeTagged = true
                 tap(it)
                 navigation.didOpen(NavigationOwner.Arena)
                 emit("I", "已打开竞技界面")
@@ -1249,6 +1283,8 @@ class AutomationEngine(
         } else {
             if (isMap) {
                 t.find("任务", zone = TextZone.FOOTER)?.let {
+                    currentBattleIsPvp = false
+                    battleModeTagged = true
                     tap(it)
                     navigation.didOpen(NavigationOwner.Quests)
                     emit("I", "已打开任务界面")
