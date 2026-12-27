@@ -91,6 +91,7 @@ class AutomationEngine(
     private var pendingSettlementOutcome: String? = null
     private var firstDeploymentSent = false
     private var laneArrowChecked = false
+    private var lastPurpleArrowCheckMs = 0L
     private var snowLaneArrowClicked = false
     private var lastSnowArrowCheckMs = 0L
     private var forwardZoneCooldownUntilMs = 0L
@@ -681,6 +682,7 @@ class AutomationEngine(
         pendingBaseHpDropCount = 0
         playerHpBarBounds = null
         laneArrowChecked = false
+        lastPurpleArrowCheckMs = 0L
         snowLaneArrowClicked = false
         lastSnowArrowCheckMs = 0L
         forwardZoneCooldownUntilMs = 0L
@@ -727,9 +729,10 @@ class AutomationEngine(
             }
         }
 
-        // On the purple-wall bridge map, tap the upper-left lane-switch arrow once after battle start
-        // so units march down the middle bridge instead of the left path.
-        if (!laneArrowChecked && arrowRegionHeight > 0.0 && System.currentTimeMillis() - phaseStartedMs <= 6000L) {
+        // On the purple-wall bridge map, tap the upper-left lane-switch arrow once whenever visible
+        // (throttled every 1s with no 3.5s/6s cutoff so arena camera pans/intros never skip it).
+        if (!laneArrowChecked && arrowRegionHeight > 0.0 && arrowNowMs - lastPurpleArrowCheckMs >= SNOW_ARROW_CHECK_INTERVAL_MS) {
+            lastPurpleArrowCheckMs = arrowNowMs
             val area = frame.contentBounds
             if (hasPurpleUpperWall(frame, area)) {
                 val searchRegion = RectD(
@@ -742,7 +745,7 @@ class AutomationEngine(
                     "combat/lane_arrow_up.png",
                     frame,
                     searchRegion,
-                    threshold = 0.78,
+                    threshold = 0.72,
                     objectWidth = (area.width * 0.070)..(area.width * 0.135)
                 )
                 if (arrow != null) {
@@ -751,9 +754,6 @@ class AutomationEngine(
                     tapPoint(arrow.center, 450L)
                     return
                 }
-            }
-            if (System.currentTimeMillis() - phaseStartedMs >= 3500L) {
-                laneArrowChecked = true
             }
         }
         val hand = cardRecognizer.read(frame, e)
