@@ -10,7 +10,8 @@ import kotlin.math.sqrt
 
 data class TemplateMatch(
     val score: Double,
-    val center: PointD
+    val center: PointD,
+    val rect: RectD = RectD.EMPTY
 )
 
 /**
@@ -78,6 +79,7 @@ class TemplateLibrary(private val assets: AssetManager) {
         val maxDim = 22.0
         var bestScore = Double.NEGATIVE_INFINITY
         var bestCenter = PointD.ZERO
+        var bestRect = RectD.EMPTY
 
         val rMinX = r.minX.toInt()
         val rMinY = r.minY.toInt()
@@ -151,6 +153,7 @@ class TemplateLibrary(private val assets: AssetManager) {
                     if (score > bestScore) {
                         bestScore = score
                         bestCenter = PointD(fx + tw / 2.0, fy + th / 2.0)
+                        bestRect = RectD(fx.toDouble(), fy.toDouble(), tw.toDouble(), th.toDouble())
                     }
                     fx += fineStep
                 }
@@ -158,7 +161,7 @@ class TemplateLibrary(private val assets: AssetManager) {
             }
         }
 
-        return if (bestScore >= threshold) TemplateMatch(bestScore, bestCenter) else null
+        return if (bestScore >= threshold) TemplateMatch(bestScore, bestCenter, bestRect) else null
     }
 
     private fun ncc(

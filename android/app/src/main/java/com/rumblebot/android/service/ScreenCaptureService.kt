@@ -104,6 +104,14 @@ class ScreenCaptureService : Service() {
                 }
                 releaseProjection()
                 setupControllers()
+                if (intent.getBooleanExtra(EXTRA_AUTO_RUN, false)) {
+                    val bot = botController
+                    if (bot != null && !bot.isRunning) {
+                        bot.start()
+                        launchGameIfAvailable()
+                        updateNotification(BotController.latestSnapshot, force = true)
+                    }
+                }
             }
             ACTION_START -> {
                 shizukuOnlyMode = false
@@ -435,6 +443,7 @@ class ScreenCaptureService : Service() {
         const val ACTION_STOP = "com.rumblebot.android.action.STOP"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
+        const val EXTRA_AUTO_RUN = "auto_run"
         private const val CHANNEL_ID = "rumble_capture_channel"
         private const val NOTIFICATION_ID = 1001
 

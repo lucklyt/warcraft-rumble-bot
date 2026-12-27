@@ -5,6 +5,12 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.hypot
 
+data class DeployOutcome(
+    val point: PointD,
+    val strategy: String,
+    val hadOverlay: Boolean = true
+)
+
 /**
  * Full platform abstraction for screen capture, gestures, and system back/game launch.
  */
@@ -16,8 +22,9 @@ interface FullGameDevice {
         from: PointD,
         before: Frame,
         hud: CombatHUD,
-        fallback: PointD
-    ): Pair<PointD, String>
+        fallback: PointD,
+        hpBarBounds: RectD? = null
+    ): DeployOutcome
     suspend fun back(): Boolean
     suspend fun openGame(): Boolean
     suspend fun restartGame(): Boolean
@@ -61,6 +68,12 @@ class AutomationEngine(
     private var lastBattleOcrMs = 0L
     private var lastCameraPeekMs = 0L
     private var cameraAtTop = false
+    private var lastBaseThreatMs = 0L
+    private var baseCheckClearSinceMs = 0L
+    private var lastBaseThreatCheckMs = 0L
+    private var baseHpRatio = -1.0
+    private var pendingBaseHpDropCount = 0
+    private var playerHpBarBounds: RectD? = null
 
     private var unknownFrames = 0
     private var missingBattleFrames = 0
@@ -70,6 +83,10 @@ class AutomationEngine(
     private var countedTaskClaim = false
     private var pendingSettlementOutcome: String? = null
     private var firstDeploymentSent = false
+    private var laneArrowChecked = false
+    private var snowLaneArrowClicked = false
+    private var lastSnowArrowCheckMs = 0L
+    private var forwardZoneCooldownUntilMs = 0L
     private var objectiveCompleted = false
     private var winterTaskTabRequested = false
     private var autoQuestsExhausted = false
@@ -549,36 +566,8 @@ class AutomationEngine(
         return navigate(frame, t)
     }
 
-    private fun findYellowMapClaimButton(frame: Frame): PointD? {
-        val b = frame.contentBounds
-        val x0 = (b.minX + b.width * 0.08).toInt()
-        val x1 = (b.minX + b.width * 0.48).toInt()
-        val y0 = (b.minY + b.height * 0.78).toInt()
-        val y1 = (b.minY + b.height * 0.89).toInt()
-        if (x1 <= x0 || y1 <= y0) return null
-        val step = maxOf(3, (b.width / 180.0).toInt())
-        var yellow = 0
-        var green = 0
-        var samples = 0
-        var y = y0
-        while (y < y1) {
-            var x = x0
-            while (x < x1) {
-                val r = frame.red(x, y)
-                val g = frame.green(x, y)
-                val bl = frame.blue(x, y)
-                samples++
-                if (r > 180 && g > 140 && bl < 90 && r > bl * 2.2) yellow++
-                if (g > 160 && g > r * 1.25 && g > bl * 1.5) green++
-                x += step
-            }
-            y += step
-        }
-        val denom = samples.coerceAtLeast(1).toDouble()
-        return if (yellow / denom >= 0.18 && green / denom < 0.06) {
-            PointD((x0 + x1) / 2.0, (y0 + y1) / 2.0)
-        } else null
-    }
+    private fun findYellowMapClaimButton(frame: Frame): PointD? =
+        Companion.findYellowMapClaimButton(frame)
 
     private suspend fun navigate(frame: Frame, t: TextSnapshot): Boolean {
         val page = NavigationPage.recognize(t, frame)
@@ -654,18 +643,165 @@ class AutomationEngine(
         missingBattleFrames = 0
         lastCameraPeekMs = System.currentTimeMillis()
         cameraAtTop = false
+        lastBaseThreatMs = 0L
+        baseCheckClearSinceMs = lastCameraPeekMs
+        lastBaseThreatCheckMs = 0L
+        baseHpRatio = -1.0
+        pendingBaseHpDropCount = 0
+        playerHpBarBounds = null
+        laneArrowChecked = false
+        snowLaneArrowClicked = false
+        lastSnowArrowCheckMs = 0L
+        forwardZoneCooldownUntilMs = 0L
     }
 
     private suspend fun battle(frame: Frame, reading: EnergyReading) {
         val e = reading.value ?: return
         val hud = frame.combatHUD ?: return
+
+        // On the snow bridge map, the left lane-switch arrow may only appear after scrolling up.
+        // Click it once whenever it becomes visible during the battle.
+        val arrowTopY = (playerHpBarBounds?.let { it.maxY + it.height * 1.5 }
+            ?: (frame.contentBounds.minY + frame.contentBounds.height * 0.14))
+            .coerceIn(frame.contentBounds.minY, hud.top - 1.0)
+        val arrowRegionHeight = (hud.top - arrowTopY).coerceAtMost(frame.contentBounds.height * 0.56).coerceAtLeast(0.0)
+        val arrowNowMs = System.currentTimeMillis()
+        if (!snowLaneArrowClicked && arrowRegionHeight > 0.0 && arrowNowMs - lastSnowArrowCheckMs >= SNOW_ARROW_CHECK_INTERVAL_MS) {
+            lastSnowArrowCheckMs = arrowNowMs
+            val area = frame.contentBounds
+            if (hasSnowUpperGround(frame, area)) {
+                val searchRegion = RectD(
+                    area.minX,
+                    arrowTopY,
+                    area.width * 0.30,
+                    arrowRegionHeight
+                )
+                val arrow = templates.match(
+                    "combat/snow_lane_arrow.png",
+                    frame,
+                    searchRegion,
+                    threshold = 0.78,
+                    objectWidth = (area.width * 0.070)..(area.width * 0.135)
+                )
+                if (arrow != null) {
+                    snowLaneArrowClicked = true
+                    emit("I", "切换雪地路线：点击左侧箭头（${"%.2f".format(arrow.score)}）")
+                    tapPoint(arrow.center, 350L)
+                    return
+                }
+            }
+        }
+
+        // On the purple-wall bridge map, tap the upper-left lane-switch arrow once after battle start
+        // so units march down the middle bridge instead of the left path.
+        if (!laneArrowChecked && arrowRegionHeight > 0.0 && System.currentTimeMillis() - phaseStartedMs <= 6000L) {
+            val area = frame.contentBounds
+            if (hasPurpleUpperWall(frame, area)) {
+                val searchRegion = RectD(
+                    area.minX + area.width * 0.05,
+                    arrowTopY,
+                    area.width * 0.47,
+                    arrowRegionHeight
+                )
+                val arrow = templates.match(
+                    "combat/lane_arrow_up.png",
+                    frame,
+                    searchRegion,
+                    threshold = 0.78,
+                    objectWidth = (area.width * 0.070)..(area.width * 0.135)
+                )
+                if (arrow != null) {
+                    laneArrowChecked = true
+                    emit("I", "切换行军路线：点击上方箭头走中桥（${"%.2f".format(arrow.score)}）")
+                    tapPoint(arrow.center, 450L)
+                    return
+                }
+            }
+            if (System.currentTimeMillis() - phaseStartedMs >= 3500L) {
+                laneArrowChecked = true
+            }
+        }
         val hand = cardRecognizer.read(frame, e)
+        val nowMs = System.currentTimeMillis()
+        val b = frame.contentBounds
+
+        // Dynamically lock the top-left player base HP bar once per battle (resolution-, aspect-ratio-
+        // and notch-independent), then sample only its locked inner cavity (~120 px) on subsequent frames.
+        var hpBar = playerHpBarBounds
+        if (hpBar == null) {
+            hpBar = locatePlayerBaseHpBar(frame, b)
+            if (hpBar != null) {
+                playerHpBarBounds = hpBar
+            }
+        }
+        val currentHpRatio = if (hpBar != null) measurePlayerBaseHpRatio(frame, hpBar) else -1.0
+        var baseHpDropped = false
+        if (currentHpRatio >= 0.0) {
+            if (baseHpRatio < 0.0) {
+                if (currentHpRatio > 0.04) {
+                    baseHpRatio = currentHpRatio
+                }
+            } else if (currentHpRatio <= baseHpRatio - BASE_HP_DROP_THRESHOLD) {
+                pendingBaseHpDropCount++
+                if (pendingBaseHpDropCount >= 2) {
+                    baseHpDropped = true
+                    baseHpRatio = currentHpRatio
+                    pendingBaseHpDropCount = 0
+                }
+            } else {
+                pendingBaseHpDropCount = 0
+                if (currentHpRatio > baseHpRatio + 0.03) {
+                    baseHpRatio = currentHpRatio
+                }
+            }
+        }
+        if (baseHpDropped) {
+            lastBaseThreatMs = nowMs
+            baseCheckClearSinceMs = 0L
+        }
+
+        // At top/frontline view: snap back immediately on base HP drop, otherwise dip down
+        // periodically to verify no enemy is sneaking toward the base.
+        if (cameraAtTop) {
+            val needReturn = baseHpDropped || (nowMs - lastCameraPeekMs >= TOP_STAY_MS)
+            if (needReturn) {
+                val fromPt = PointD(b.midX, b.minY + b.height * 0.72)
+                val toPt = PointD(b.midX, b.minY + b.height * 0.22)
+                if (device.swipe(fromPt, toPt, 340L)) {
+                    cameraAtTop = false
+                    lastCameraPeekMs = nowMs
+                    lastSnowArrowCheckMs = 0L
+                    baseCheckClearSinceMs = if (baseHpDropped) 0L else nowMs
+                    emit(
+                        "I",
+                        if (baseHpDropped) "检测到基地掉血，立即切回基地防御" else "定时返回基地检测敌情"
+                    )
+                } else {
+                    lastCameraPeekMs = nowMs
+                }
+                return
+            }
+        } else {
+            // At base view: detect threats continuously (throttled) so we never switch away while defending.
+            var threatNow = baseHpDropped
+            if (!threatNow && nowMs - lastBaseThreatCheckMs >= BASE_THREAT_CHECK_INTERVAL_MS) {
+                lastBaseThreatCheckMs = nowMs
+                val enemy = enemyTargetPlanner.target(frame, hud, hpBar?.let { it.maxY + it.height * 1.1 })
+                threatNow = isBaseThreat(enemy, b)
+            }
+            if (threatNow) {
+                lastBaseThreatMs = nowMs
+                baseCheckClearSinceMs = 0L
+            } else if (baseCheckClearSinceMs == 0L) {
+                baseCheckClearSinceMs = nowMs
+            }
+        }
 
         val observed = placementPlanner.targets(frame)
-        val tracked = placementTracker.update(observed, frame, System.currentTimeMillis())
+        val tracked = placementTracker.update(observed, frame, nowMs)
         val fallback = tracked ?: PointD(
-            frame.contentBounds.midX,
-            frame.contentBounds.minY + (hud.top - frame.contentBounds.minY) * 0.60
+            b.midX,
+            b.minY + (hud.top - b.minY) * 0.60
         )
 
         val waitingCard = hand.firstOrNull { it.slot == policy.currentSlot }
@@ -686,47 +822,58 @@ class AutomationEngine(
             }
         }
         val card = policy.choose(stable)
-        if (card == null) {
-            // Symmetric base <-> forward camera patrol while waiting for energy:
-            // - At base: if an enemy is visible, stay to defend; otherwise peek up (+20%).
-            // - At forward view: after 5s, return down to base (-20%) to re-check for enemies.
-            val nowMs = System.currentTimeMillis()
-            if (nowMs - lastCameraPeekMs >= 5000L) {
-                val b = frame.contentBounds
-                if (!cameraAtTop) {
-                    val enemy = enemyTargetPlanner.target(frame, hud)
-                    val enemyAtBase = enemy != null &&
-                        enemy.source == "enemy" &&
-                        enemy.point.y >= b.minY + b.height * 0.48
-                    if (!enemyAtBase) {
-                        val fromPt = PointD(b.midX, b.minY + b.height * 0.28)
-                        val toPt = PointD(b.midX, b.minY + b.height * 0.66)
-                        device.swipe(fromPt, toPt, 320L)
-                        cameraAtTop = true
-                        lastCameraPeekMs = nowMs
-                        emit("I", "基地无近敌，上移镜头查看前线塔/集合石")
-                    } else {
-                        // Enemy present at base: keep checking from base view.
-                        lastCameraPeekMs = nowMs - 3000L
-                    }
-                } else {
-                    val fromPt = PointD(b.midX, b.minY + b.height * 0.66)
-                    val toPt = PointD(b.midX, b.minY + b.height * 0.28)
-                    device.swipe(fromPt, toPt, 320L)
-                    cameraAtTop = false
+
+        // Defense-first camera patrol while at base view:
+        // - If a threat is visible or recently hit the base (hold window), stay on base and defend.
+        // - Otherwise confirm the base stays clear for a short window, then scroll up to deploy
+        //   at the frontline (both when waiting for energy and before deploying an offensive card).
+        if (!cameraAtTop) {
+            val threatHoldActive = lastBaseThreatMs > 0L &&
+                (nowMs - lastBaseThreatMs < BASE_HOLD_AFTER_THREAT_MS)
+            val baseClearConfirmed = !threatHoldActive &&
+                baseCheckClearSinceMs > 0L &&
+                (nowMs - baseCheckClearSinceMs >= BASE_CLEAR_BEFORE_UP_MS)
+            val purpleArrowPending = !laneArrowChecked &&
+                (nowMs - phaseStartedMs <= 3500L) &&
+                hasPurpleUpperWall(frame, b)
+
+            val allowForwardScroll = firstDeploymentSent &&
+                (nowMs - phaseStartedMs >= FIRST_SCROLL_UP_DELAY_MS) &&
+                (nowMs >= forwardZoneCooldownUntilMs)
+
+            if (allowForwardScroll && baseClearConfirmed && !purpleArrowPending && (card == null || e < 9)) {
+                val fromPt = PointD(b.midX, b.minY + b.height * 0.22)
+                val toPt = PointD(b.midX, b.minY + b.height * 0.72)
+                if (device.swipe(fromPt, toPt, 340L)) {
+                    cameraAtTop = true
                     lastCameraPeekMs = nowMs
-                    emit("I", "返回基地视角检测敌情")
+                    lastSnowArrowCheckMs = 0L
+                    emit("I", "基地无敌情，上移镜头到前线部署")
+                } else {
+                    lastCameraPeekMs = nowMs
                 }
+                return
             }
+            if (card == null) return
+            // Brief base-check dwell before committing a ready card when base looks clear & gold won't cap.
+            if (allowForwardScroll && !threatHoldActive && !purpleArrowPending && e < 9 &&
+                baseCheckClearSinceMs > 0L &&
+                (nowMs - baseCheckClearSinceMs < BASE_CLEAR_BEFORE_UP_MS)
+            ) {
+                return
+            }
+        } else if (card == null) {
             return
         }
 
-        val (_, strategy) = device.deployUsingOverlay(
+        val outcome = device.deployUsingOverlay(
             from = card.center,
             before = frame,
             hud = hud,
-            fallback = fallback
+            fallback = fallback,
+            hpBarBounds = hpBar
         )
+        val strategy = outcome.strategy
         policy.didSendDrag(card.slot)
         statistics.deployments++
         lastActionMs = System.currentTimeMillis()
@@ -738,6 +885,19 @@ class AutomationEngine(
         previousCards = hand.filter { it.slot != card.slot }
         statusText = "已出牌 #${statistics.deployments}（$strategy）"
         publishSnapshot(running = true)
+
+        if (cameraAtTop && !outcome.hadOverlay) {
+            val fromPt = PointD(b.midX, b.minY + b.height * 0.72)
+            val toPt = PointD(b.midX, b.minY + b.height * 0.22)
+            if (device.swipe(fromPt, toPt, 340L)) {
+                cameraAtTop = false
+                lastCameraPeekMs = lastActionMs
+                lastSnowArrowCheckMs = 0L
+                baseCheckClearSinceMs = lastActionMs
+                forwardZoneCooldownUntilMs = lastActionMs + FORWARD_NO_OVERLAY_COOLDOWN_MS
+                emit("I", "前线暂无可用蓝区，切回基地部署")
+            }
+        }
     }
 
     private suspend fun seasonal(frame: Frame, t: TextSnapshot): Boolean {
@@ -884,7 +1044,11 @@ class AutomationEngine(
                 winterEntry?.let { entry ->
                     val label = if (deerMatch != null) "驯鹿头" else "水晶球"
                     emit("I", "打开冬幕节入口（$label ${"%.2f".format(entry.score)}）")
-                    val offsetY = if (deerMatch != null) area.height * 0.045 else area.height * 0.03
+                    val offsetY = if (entry.rect.height > 0.0) {
+                        entry.rect.height * (if (deerMatch != null) 0.50 else 0.20)
+                    } else {
+                        if (deerMatch != null) area.height * 0.045 else area.height * 0.03
+                    }
                     val target = PointD(entry.center.x, entry.center.y + offsetY)
                     tapPoint(target, 1500L)
                     navigation.didOpen(navigationTarget)
@@ -1053,6 +1217,14 @@ class AutomationEngine(
 
     companion object {
         private const val TAG = "RumbleBot"
+        private const val TOP_STAY_MS = 6500L
+        private const val BASE_CLEAR_BEFORE_UP_MS = 1800L
+        private const val BASE_HOLD_AFTER_THREAT_MS = 4500L
+        private const val BASE_THREAT_CHECK_INTERVAL_MS = 350L
+        private const val SNOW_ARROW_CHECK_INTERVAL_MS = 1000L
+        private const val FIRST_SCROLL_UP_DELAY_MS = 10_000L
+        private const val FORWARD_NO_OVERLAY_COOLDOWN_MS = 14_000L
+        private const val BASE_HP_DROP_THRESHOLD = 0.020
         private val PAGE_REGEX = Regex("^([0-9]{1,2})\\s*[/／]\\s*([0-9]{1,2})$")
         private val XP_BAR_REGEX = Regex("^([0-9]{1,6})\\s*[/／]\\s*([0-9]{3,7})$")
         private val GAIN_REGEX = Regex("^[+＋][0-9][0-9,]*(?:\\D{0,2})?$")
@@ -1218,6 +1390,304 @@ class AutomationEngine(
                 y += step
             }
             return samples > 0 && gemPixels.toDouble() / samples.toDouble() >= 0.025
+        }
+
+        private fun isBaseThreat(enemy: EnemyTarget?, area: RectD): Boolean {
+            if (enemy == null || enemy.source == "warning") return false
+            return enemy.source == "base_defense" || enemy.point.y >= area.minY + area.height * 0.40
+        }
+
+        private fun isHpBarBlue(r: Int, g: Int, b: Int): Boolean =
+            b > 165 && r < 115 && (b - r) > 95 && (b - g) > 45
+
+        private fun isHpBarTrackOrDrain(r: Int, g: Int, b: Int): Boolean {
+            val isNeutralDark = maxOf(r, g, b) < 115 && (r + g + b) < 260
+            val isRedFlashDark = r < 135 && g < 75 && b < 85
+            val isYellowDrain = r > 170 && g > 140 && b < 110
+            return isNeutralDark || isRedFlashDark || isYellowDrain
+        }
+
+        private fun isHpBarFramePixel(r: Int, g: Int, b: Int): Boolean =
+            maxOf(r, g, b) < 130 || (r < 155 && g < 95 && b < 95)
+
+        /**
+         * Dynamically locates the player's top-left base HP bar cavity inside the upper-left HUD
+         * using color + crisp dark top/bottom borders + rightward trace across empty/drain track
+         * to the metallic end cap. Independent of screen resolution, aspect ratio, and notch insets.
+         */
+        internal fun findYellowMapClaimButton(frame: Frame): PointD? {
+            val b = frame.contentBounds
+            // Search the broad lower-left half and locate the yellow button pill via connected components
+            // so tall phones/tablets don't miss a shifted button or tap a fixed rectangle center.
+            val search = RectD(
+                b.minX + b.width * 0.02,
+                b.minY + b.height * 0.65,
+                b.width * 0.54,
+                b.height * 0.30
+            )
+            if (search.isEmpty) return null
+            val step = maxOf(3, (b.width / 180.0).toInt())
+            val components = PixelComponents.find(frame, search, step) { r, g, bl ->
+                r > 180.0 && g > 140.0 && bl < 90.0 && r > bl * 2.2
+            }
+            val best = components
+                .filter { comp ->
+                    val r = comp.rect
+                    if (r.width < b.width * 0.16 || r.width > b.width * 0.50 || r.height <= 0.0) return@filter false
+                    val aspect = r.width / r.height
+                    val cellCols = maxOf(1.0, r.width / step.toDouble())
+                    val cellRows = maxOf(1.0, r.height / step.toDouble())
+                    val fill = comp.count.toDouble() / (cellCols * cellRows)
+                    aspect in 1.8..6.8 && fill >= 0.45
+                }
+                .maxByOrNull { it.count }
+                ?: return null
+
+            val r = best.rect
+            var green = 0
+            var samples = 0
+            var y = r.minY.toInt().coerceAtLeast(0)
+            val yEnd = r.maxY.toInt().coerceAtMost(frame.height)
+            val xEnd = r.maxX.toInt().coerceAtMost(frame.width)
+            while (y < yEnd) {
+                var x = r.minX.toInt().coerceAtLeast(0)
+                while (x < xEnd) {
+                    val red = frame.red(x, y)
+                    val grn = frame.green(x, y)
+                    val blu = frame.blue(x, y)
+                    samples++
+                    if (grn > 160 && grn > red * 1.25 && grn > blu * 1.5) green++
+                    x += step
+                }
+                y += step
+            }
+            if (samples > 0 && green.toDouble() / samples.toDouble() >= 0.08) return null
+            return PointD(r.midX, r.midY)
+        }
+
+        internal fun locatePlayerBaseHpBar(frame: Frame, area: RectD): RectD? {
+            val yMin = (area.minY + area.height * 0.02).toInt().coerceAtLeast(0)
+            val yMax = (area.minY + area.height * 0.22).toInt().coerceAtMost(frame.height)
+            val xMin = (area.minX + area.width * 0.06).toInt().coerceAtLeast(0)
+            val xMax = (area.minX + area.width * 0.49).toInt().coerceAtMost(frame.width)
+            if (xMax <= xMin || yMax <= yMin) return null
+
+            val stepX = maxOf(1, (area.width / 420.0).toInt())
+            val stepY = maxOf(1, (area.height / 600.0).toInt())
+
+            data class Run(val y: Int, val start: Int, val end: Int)
+            val rowRuns = ArrayList<Run>()
+            var y = yMin
+            while (y < yMax) {
+                var bestLen = 0
+                var bestStart = 0
+                var bestEnd = 0
+                var curStart = -1
+                var x = xMin
+                while (x < xMax) {
+                    if (isHpBarBlue(frame.red(x, y), frame.green(x, y), frame.blue(x, y))) {
+                        if (curStart < 0) curStart = x
+                    } else if (curStart >= 0) {
+                        val len = x - curStart
+                        if (len > bestLen) {
+                            bestLen = len
+                            bestStart = curStart
+                            bestEnd = x
+                        }
+                        curStart = -1
+                    }
+                    x += stepX
+                }
+                if (curStart >= 0) {
+                    val len = xMax - curStart
+                    if (len > bestLen) {
+                        bestLen = len
+                        bestStart = curStart
+                        bestEnd = xMax
+                    }
+                }
+                if (bestLen >= area.width * 0.03) {
+                    rowRuns.add(Run(y, bestStart, bestEnd))
+                }
+                y += stepY
+            }
+            if (rowRuns.isEmpty()) return null
+
+            val bands = ArrayList<MutableList<Run>>()
+            var current = mutableListOf(rowRuns[0])
+            for (i in 1 until rowRuns.size) {
+                val prev = current.last()
+                val rr = rowRuns[i]
+                if (rr.y - prev.y <= stepY * 2 && abs(rr.start - prev.start) <= area.width * 0.025) {
+                    current.add(rr)
+                } else {
+                    bands.add(current)
+                    current = mutableListOf(rr)
+                }
+            }
+            bands.add(current)
+
+            var bestScore = -1.0
+            var bestRect: RectD? = null
+            for (band in bands) {
+                val ty = band.first().y
+                val by = band.last().y
+                val bh = maxOf(stepY, by - ty + stepY)
+                if (bh < area.height * 0.005 || bh > area.height * 0.032) continue
+
+                val lx = band.map { it.start }.sorted()[band.size / 2]
+                val brx = band.map { it.end }.sorted()[band.size / 2]
+                val midY = (ty + by) / 2
+                val pad = maxOf(2, (bh * 0.35).toInt())
+
+                fun borderRatio(yy0Raw: Int, yy1Raw: Int): Double {
+                    val yy0 = yy0Raw.coerceAtLeast(0)
+                    val yy1 = yy1Raw.coerceAtMost(frame.height)
+                    if (yy1 <= yy0 || brx <= lx) return 0.0
+                    var dark = 0
+                    var samples = 0
+                    for (yy in yy0 until yy1) {
+                        var xx = lx
+                        while (xx < brx) {
+                            if (isHpBarFramePixel(frame.red(xx, yy), frame.green(xx, yy), frame.blue(xx, yy))) {
+                                dark++
+                            }
+                            samples++
+                            xx += stepX
+                        }
+                    }
+                    return if (samples > 0) dark.toDouble() / samples.toDouble() else 0.0
+                }
+
+                val td = borderRatio(ty - pad, ty)
+                val bd = borderRatio(by + 1, by + 1 + pad)
+                if (td < 0.30 || bd < 0.25) continue
+
+                var lxFine = lx
+                while (lxFine > xMin) {
+                    val nx = lxFine - 1
+                    if (isHpBarBlue(frame.red(nx, midY), frame.green(nx, midY), frame.blue(nx, midY))) {
+                        lxFine = nx
+                    } else {
+                        break
+                    }
+                }
+
+                var rx = brx
+                val maxRx = minOf((area.minX + area.width * 0.49).toInt().coerceAtMost(frame.width), lxFine + (area.width * 0.26).toInt())
+                var x = brx
+                var nonTrack = 0
+                val gapLimit = maxOf(3, (area.width * 0.003).toInt())
+                while (x < maxRx) {
+                    val r = frame.red(x, midY)
+                    val g = frame.green(x, midY)
+                    val bl = frame.blue(x, midY)
+                    // Bright metallic end-cap starts immediately after the empty track.
+                    if (minOf(r, minOf(g, bl)) >= 120) break
+                    if (isHpBarBlue(r, g, bl) || isHpBarTrackOrDrain(r, g, bl)) {
+                        rx = x
+                        nonTrack = 0
+                    } else {
+                        nonTrack += 1
+                        if (nonTrack >= gapLimit) break
+                    }
+                    x++
+                }
+
+                val totalW = rx - lxFine
+                val asp = totalW.toDouble() / bh.toDouble()
+                if (totalW < area.width * 0.10 || totalW > area.width * 0.28 || asp < 4.5 || asp > 20.0) {
+                    continue
+                }
+                val score = totalW * (td + bd)
+                if (score > bestScore) {
+                    bestScore = score
+                    bestRect = RectD(lxFine.toDouble(), ty.toDouble(), totalW.toDouble(), bh.toDouble())
+                }
+            }
+            return bestRect
+        }
+
+        internal fun measurePlayerBaseHpRatio(frame: Frame, bar: RectD): Double {
+            val lx = bar.minX.toInt().coerceAtLeast(0)
+            val rx = bar.maxX.toInt().coerceAtMost(frame.width - 1)
+            val ty = bar.minY.toInt().coerceAtLeast(0)
+            val by = bar.maxY.toInt().coerceAtMost(frame.height - 1)
+            val my = ((ty + by) / 2).coerceIn(0, frame.height - 1)
+            if (rx <= lx) return -1.0
+
+            val ys = if (by - ty < 8) {
+                intArrayOf(my)
+            } else {
+                intArrayOf((my - 2).coerceAtLeast(0), my, (my + 2).coerceAtMost(frame.height - 1))
+            }
+            val stepX = maxOf(1, (rx - lx) / 120)
+            var best = 0.0
+            for (y in ys) {
+                var blue = 0
+                var total = 0
+                var x = lx
+                while (x <= rx) {
+                    total++
+                    if (isHpBarBlue(frame.red(x, y), frame.green(x, y), frame.blue(x, y))) blue++
+                    x += stepX
+                }
+                if (total > 0) {
+                    val ratio = blue.toDouble() / total.toDouble()
+                    if (ratio > best) best = ratio
+                }
+            }
+            return best
+        }
+
+        private fun hasSnowUpperGround(frame: Frame, area: RectD): Boolean {
+            val x0 = area.minX.toInt().coerceAtLeast(0)
+            val x1 = (area.minX + area.width * 0.35).toInt().coerceAtMost(frame.width)
+            val y0 = (area.minY + area.height * 0.18).toInt().coerceAtLeast(0)
+            val y1 = (area.minY + area.height * 0.48).toInt().coerceAtMost(frame.height)
+            if (x1 <= x0 || y1 <= y0) return false
+            val step = maxOf(2, (area.width / 100.0).toInt())
+            var hits = 0
+            var samples = 0
+            var y = y0
+            while (y < y1) {
+                var x = x0
+                while (x < x1) {
+                    val r = frame.red(x, y)
+                    val g = frame.green(x, y)
+                    val b = frame.blue(x, y)
+                    if (b > 170 && b > r + 18 && g > r + 8) hits++
+                    samples++
+                    x += step
+                }
+                y += step
+            }
+            return samples > 0 && hits.toDouble() / samples.toDouble() >= 0.30
+        }
+
+        private fun hasPurpleUpperWall(frame: Frame, area: RectD): Boolean {
+            val x0 = (area.minX + area.width * 0.15).toInt().coerceAtLeast(0)
+            val x1 = (area.minX + area.width * 0.50).toInt().coerceAtMost(frame.width)
+            val y0 = (area.minY + area.height * 0.18).toInt().coerceAtLeast(0)
+            val y1 = (area.minY + area.height * 0.34).toInt().coerceAtMost(frame.height)
+            if (x1 <= x0 || y1 <= y0) return false
+            val step = maxOf(2, (area.width / 120.0).toInt())
+            var hits = 0
+            var samples = 0
+            var y = y0
+            while (y < y1) {
+                var x = x0
+                while (x < x1) {
+                    val r = frame.red(x, y)
+                    val g = frame.green(x, y)
+                    val b = frame.blue(x, y)
+                    if (r > 100 && b > 135 && b > g * 1.45 && r > g * 1.15) hits++
+                    samples++
+                    x += step
+                }
+                y += step
+            }
+            return samples > 0 && hits.toDouble() / samples.toDouble() >= 0.05
         }
 
         fun experienceTomeChoice(

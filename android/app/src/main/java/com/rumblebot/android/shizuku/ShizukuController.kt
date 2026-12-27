@@ -184,7 +184,7 @@ object ShizukuController {
                 .daemon(false)
                 .processNameSuffix("shizuku_shell")
                 .debuggable(false)
-                .version(3)
+                .version(4)
             Shizuku.bindUserService(args, serviceConnection)
             notifyStatus()
         } catch (e: Throwable) {
@@ -194,13 +194,14 @@ object ShizukuController {
         }
     }
 
-    suspend fun ensureReady(timeoutMs: Long = 2000L): Boolean {
+    suspend fun ensureReady(timeoutMs: Long = 3500L): Boolean {
         if (isReady) return true
-        if (!hasPermission()) return false
-        bindServiceIfPossible()
         var waited = 0L
         while (waited < timeoutMs) {
             if (isReady) return true
+            if (hasPermission()) {
+                bindServiceIfPossible()
+            }
             delay(100L)
             waited += 100L
         }
@@ -271,6 +272,30 @@ object ShizukuController {
                 svc.keyEvent(4)
             } catch (e: Throwable) {
                 Log.w(TAG, "back failed", e)
+                false
+            }
+        }
+    }
+
+    suspend fun home(): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val svc = shellService ?: return@withLock false
+            try {
+                svc.keyEvent(3)
+            } catch (e: Throwable) {
+                Log.w(TAG, "home failed", e)
+                false
+            }
+        }
+    }
+
+    suspend fun forceStop(packageName: String): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val svc = shellService ?: return@withLock false
+            try {
+                svc.forceStop(packageName)
+            } catch (e: Throwable) {
+                Log.w(TAG, "forceStop failed", e)
                 false
             }
         }

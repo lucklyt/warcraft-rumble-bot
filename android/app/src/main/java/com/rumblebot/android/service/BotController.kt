@@ -2,11 +2,22 @@ package com.rumblebot.android.service
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.util.Log
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.rumblebot.android.core.AutomationEngine
 import com.rumblebot.android.core.CombatHUD
 import com.rumblebot.android.core.ConfigStore
 import com.rumblebot.android.core.ControlMethod
+import com.rumblebot.android.core.DeployOutcome
 import com.rumblebot.android.core.DeploymentOverlay
 import com.rumblebot.android.core.EnemyTargetPlanner
 import com.rumblebot.android.core.EnergyRecognizer
@@ -44,6 +55,11 @@ class BotController(
 
     private var job: Job? = null
     private var lastSavedStatsMs: Long = 0L
+    private val isDebuggable = (captureService.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    private var debugShotSeq = 0
+    private var debugSeqInitialized = false
+    private var lastLoggedStatus = ""
+    private var lastLoggedMsg = ""
 
     @Volatile
     private var activeMethod: ControlMethod = ControlMethod.ACCESSIBILITY
@@ -90,16 +106,25 @@ class BotController(
             from: PointD,
             before: Frame,
             hud: CombatHUD,
-            fallback: PointD
-        ): Pair<PointD, String> {
+            fallback: PointD,
+            hpBarBounds: com.rumblebot.android.core.RectD?
+        ): DeployOutcome {
             val jitterFrom = PointD(
                 from.x + Random.nextDouble(-10.0, 10.0),
                 from.y + Random.nextDouble(-10.0, 10.0)
             )
             val rawLiftY = before.contentBounds.minY + (hud.top - before.contentBounds.minY) * 0.56
-            // Keep target safely below top portraits/timer/pause bar (0.18) and above hand cancel line.
-            val minSafeY = before.contentBounds.minY + before.contentBounds.height * 0.18
-            val maxSafeY = hud.top - hud.energyBounds.height * 0.45
+            // Anchor top safety bounds to the dynamically located HP bar when available so
+            // notches/tall aspect ratios stay clear of portraits/timer/pause bar.
+            val enemyScanTop = hpBarBounds?.let { it.maxY + it.height * 1.1 }
+            val overlayTop = hpBarBounds?.let { it.maxY + it.height * 3.8 }
+            val minSafeY = (hpBarBounds?.let { it.maxY + it.height * 5.0 }
+                ?: (before.contentBounds.minY + before.contentBounds.height * 0.18))
+                .coerceIn(before.contentBounds.minY, (hud.top - hud.energyBounds.height * 0.5).coerceAtLeast(before.contentBounds.minY))
+            val maxSafeY = minOf(
+                hud.top - hud.energyBounds.height * 0.45,
+                before.contentBounds.minY + before.contentBounds.height * 0.77
+            )
             val lift = PointD(
                 (before.contentBounds.midX + Random.nextDouble(-18.0, 18.0))
                     .coerceIn(before.contentBounds.minX + 24.0, before.contentBounds.maxX - 24.0),
@@ -108,7 +133,7 @@ class BotController(
             Log.d(TAG, "Deploy [${activeMethod.code}] frame=${before.width}x${before.height} from=$jitterFrom lift=$lift fallback=$fallback")
 
             if (activeMethod == ControlMethod.SHIZUKU) {
-                if (!ShizukuController.isReady) return fallback to "Shizuku 未就绪"
+                if (!ShizukuController.isReady) return DeployOutcome(fallback, "Shizuku 未就绪", hadOverlay = false)
                 try {
                     ShizukuController.motionEvent("DOWN", jitterFrom)
                     delay(Random.nextLong(40L, 66L))
@@ -116,10 +141,11 @@ class BotController(
                     ShizukuController.smoothMove(jitterFrom, lift, durationMs = Random.nextLong(175L, 225L))
                     delay(Random.nextLong(100L, 135L))
                     val held = ShizukuController.captureFrame() ?: captureService.getLatestFrame() ?: before
-                    val overlay = DeploymentOverlay.detect(before, held, hud)
-                    val enemy = enemyTargetPlanner.target(held, hud)
+                    val overlay = DeploymentOverlay.detect(before, held, hud, overlayTop)
+                    val enemy = enemyTargetPlanner.target(held, hud, enemyScanTop)
                     val pick = overlay?.chooseTarget(enemy?.point)
-                    val rawTarget = pick?.point ?: enemy?.point ?: fallback
+                    val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
+                    val rawTarget = pick?.point ?: directEnemy ?: fallback
                     val target = PointD(
                         (rawTarget.x + Random.nextDouble(-8.0, 8.0))
                             .coerceIn(before.contentBounds.minX + 16.0, before.contentBounds.maxX - 16.0),
@@ -131,7 +157,10 @@ class BotController(
                     ShizukuController.motionEvent("UP", target)
                     val strategy = formatStrategy(pick, enemy)
                     Log.d(TAG, "Deploy[shizuku] target=$target strategy=$strategy zones=${pick?.zoneCount ?: 0} overlay=${overlay != null} enemy=${enemy != null}")
-                    return target to strategy
+                    if (isDebuggable) {
+                        saveDebugDeploy(held, enemy, target, strategy, pick?.zoneCount ?: 0, overlay != null)
+                    }
+                    return DeployOutcome(target, strategy, hadOverlay = overlay != null)
                 } catch (e: Exception) {
                     ShizukuController.motionEvent("CANCEL", jitterFrom)
                     throw e
@@ -139,22 +168,23 @@ class BotController(
             }
 
             val acc = RumbleAccessibilityService.instance
-                ?: return fallback to "无障碍未连接"
+                ?: return DeployOutcome(fallback, "无障碍未连接", hadOverlay = false)
 
             val stroke = acc.dragHold(jitterFrom, lift, durationMs = Random.nextLong(160L, 200L))
             if (stroke == null) {
                 Log.w(TAG, "dragHold failed, fallback swipe")
                 delay(80L)
                 val swiped = acc.swipe(jitterFrom, fallback, durationMs = Random.nextLong(270L, 330L))
-                return fallback to (if (swiped) "直接拖拽" else "手势取消")
+                return DeployOutcome(fallback, if (swiped) "直接拖拽" else "手势取消", hadOverlay = false)
             }
 
             delay(Random.nextLong(80L, 105L))
             val held = captureService.getLatestFrame() ?: before
-            val overlay = DeploymentOverlay.detect(before, held, hud)
-            val enemy = enemyTargetPlanner.target(held, hud)
+            val overlay = DeploymentOverlay.detect(before, held, hud, overlayTop)
+            val enemy = enemyTargetPlanner.target(held, hud, enemyScanTop)
             val pick = overlay?.chooseTarget(enemy?.point)
-            val rawTarget = pick?.point ?: enemy?.point ?: fallback
+            val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
+            val rawTarget = pick?.point ?: directEnemy ?: fallback
             val target = PointD(
                 (rawTarget.x + Random.nextDouble(-8.0, 8.0))
                     .coerceIn(before.contentBounds.minX + 16.0, before.contentBounds.maxX - 16.0),
@@ -168,18 +198,108 @@ class BotController(
                 Log.w(TAG, "releaseDrag failed, fallback swipe")
                 delay(80L)
                 val swiped = acc.swipe(jitterFrom, target, durationMs = Random.nextLong(280L, 340L))
-                return target to (if (swiped) "直接拖拽" else "手势取消")
+                return DeployOutcome(target, if (swiped) "直接拖拽" else "手势取消", hadOverlay = overlay != null)
             }
 
             val strategy = formatStrategy(pick, enemy)
             Log.d(TAG, "Deploy target=$target strategy=$strategy zones=${pick?.zoneCount ?: 0} overlay=${overlay != null} enemy=${enemy != null}")
-            return target to strategy
+            if (isDebuggable) {
+                saveDebugDeploy(held, enemy, target, strategy, pick?.zoneCount ?: 0, overlay != null)
+            }
+            return DeployOutcome(target, strategy, hadOverlay = overlay != null)
+        }
+
+        private fun saveDebugDeploy(
+            frame: Frame,
+            enemy: com.rumblebot.android.core.EnemyTarget?,
+            target: PointD,
+            strategy: String,
+            zones: Int,
+            hasOverlay: Boolean
+        ) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val dir = File(captureService.filesDir, "debug_deploys")
+                    if (!dir.exists()) dir.mkdirs()
+                    if (!debugSeqInitialized) {
+                        debugSeqInitialized = true
+                        val maxExisting = dir.listFiles { f -> f.name.endsWith(".jpg") }
+                            ?.mapNotNull { Regex("""deploy_(\d+)\.jpg""").matchEntire(it.name)?.groupValues?.get(1)?.toIntOrNull() }
+                            ?.filter { it < 900 || it >= 1000 }
+                            ?.maxOrNull() ?: 0
+                        debugShotSeq = maxExisting
+                    }
+                    val seq = ++debugShotSeq
+                    // Evict oldest screenshots by lastModified so lexicographical wraparound never deletes fresh shots.
+                    val existing = dir.listFiles { f -> f.name.endsWith(".jpg") }?.sortedBy { it.lastModified() } ?: emptyList()
+                    if (existing.size >= 60) {
+                        existing.take(existing.size - 59).forEach { it.delete() }
+                    }
+                    val bmp = Bitmap.createBitmap(frame.width, frame.height, Bitmap.Config.ARGB_8888)
+                    val pixels = IntArray(frame.width * frame.height)
+                    for (y in 0 until frame.height) {
+                        for (x in 0 until frame.width) {
+                            pixels[y * frame.width + x] = Color.rgb(
+                                frame.red(x, y),
+                                frame.green(x, y),
+                                frame.blue(x, y)
+                            )
+                        }
+                    }
+                    bmp.setPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
+                    val canvas = Canvas(bmp)
+                    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        textSize = (frame.width * 0.028f).coerceAtLeast(28f)
+                        isFakeBoldText = true
+                        setShadowLayer(4f, 0f, 2f, Color.BLACK)
+                    }
+                    if (enemy != null) {
+                        val ePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.YELLOW
+                            style = Paint.Style.STROKE
+                            strokeWidth = 6f
+                        }
+                        val ex = enemy.point.x.toFloat()
+                        val ey = enemy.point.y.toFloat()
+                        canvas.drawCircle(ex, ey, 38f, ePaint)
+                        canvas.drawLine(ex - 55f, ey, ex + 55f, ey, ePaint)
+                        canvas.drawLine(ex, ey - 55f, ex, ey + 55f, ePaint)
+                        textPaint.color = Color.YELLOW
+                        canvas.drawText("E:${enemy.source}(${enemy.neighbors})", ex + 44f, ey + 12f, textPaint)
+                    }
+                    val tPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.GREEN
+                        style = Paint.Style.STROKE
+                        strokeWidth = 6f
+                    }
+                    val tx = target.x.toFloat()
+                    val ty = target.y.toFloat()
+                    canvas.drawCircle(tx, ty, 32f, tPaint)
+                    canvas.drawLine(tx - 48f, ty, tx + 48f, ty, tPaint)
+                    canvas.drawLine(tx, ty - 48f, tx, ty + 48f, tPaint)
+                    textPaint.color = Color.GREEN
+                    canvas.drawText("DEPLOY $strategy", 24f, 96f, textPaint)
+
+                    val file = File(dir, "deploy_${"%05d".format(seq)}.jpg")
+                    FileOutputStream(file).use { out ->
+                        bmp.compress(Bitmap.CompressFormat.JPEG, 78, out)
+                    }
+                    bmp.recycle()
+                    val logLine = "#${"%05d".format(seq)} strategy=$strategy zones=$zones overlay=$hasOverlay " +
+                        "enemy=${enemy?.let { "${it.source}(${it.neighbors})@(${it.point.x.toInt()},${it.point.y.toInt()})" } ?: "none"} " +
+                        "target=(${target.x.toInt()},${target.y.toInt()})\n"
+                    File(dir, "log.txt").appendText(logLine)
+                } catch (e: Exception) {
+                    Log.w(TAG, "saveDebugDeploy failed: ${e.message}")
+                }
+            }
         }
 
         private fun formatStrategy(
             pick: DeploymentOverlay.PickResult?,
             enemy: com.rumblebot.android.core.EnemyTarget?
         ): String = when {
+            pick != null && pick.choseDefenseZone && enemy != null -> "回防蓝区(${pick.zoneCount}区)贴敌(${enemy.neighbors})"
             pick != null && pick.choseUpperZone && enemy != null -> "上方蓝区(${pick.zoneCount}区)贴敌(${enemy.neighbors})"
             pick != null && pick.choseUpperZone -> "上方蓝区(${pick.zoneCount}区)"
             pick != null && enemy != null -> "蓝区贴敌(${enemy.neighbors})"
@@ -211,8 +331,9 @@ class BotController(
 
         override suspend fun restartGame(): Boolean {
             if (activeMethod == ControlMethod.SHIZUKU) {
-                // Force stop via shell isn't exposed; go home via keyevent 3 and relaunch.
-                ShizukuController.back()
+                if (!ShizukuController.forceStop(GAME_PACKAGE)) {
+                    ShizukuController.home()
+                }
             } else {
                 val acc = RumbleAccessibilityService.instance
                 acc?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
@@ -230,7 +351,7 @@ class BotController(
             onSnapshot(latestSnapshot.copy(running = false, status = "请先开启无障碍服务"))
             return
         }
-        if (activeMethod == ControlMethod.SHIZUKU && !ShizukuController.hasPermission()) {
+        if (activeMethod == ControlMethod.SHIZUKU && ShizukuController.isRunning() && !ShizukuController.hasPermission()) {
             onSnapshot(latestSnapshot.copy(running = false, status = "请先授权 Shizuku"))
             return
         }
@@ -260,6 +381,11 @@ class BotController(
                         lastSavedStatsMs = now
                         configStore.saveStatistics(snapshot.statistics)
                     }
+                    if (isDebuggable && (snapshot.status != lastLoggedStatus || snapshot.lastLog != lastLoggedMsg)) {
+                        lastLoggedStatus = snapshot.status
+                        lastLoggedMsg = snapshot.lastLog
+                        appendEventLog(snapshot)
+                    }
                     onSnapshot(snapshot)
                     onSnapshotGlobal?.invoke(snapshot)
                 }
@@ -278,6 +404,27 @@ class BotController(
             }
         }
         job = currentRunJob
+    }
+
+    private fun appendEventLog(snapshot: EngineSnapshot) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val dir = File(captureService.filesDir, "debug_deploys")
+                if (!dir.exists()) dir.mkdirs()
+                val logFile = File(dir, "events.log")
+                if (logFile.exists() && logFile.length() > 300_000L) {
+                    val bytes = logFile.readBytes()
+                    val start = (bytes.size - 200_000).coerceAtLeast(0)
+                    logFile.writeBytes(bytes.copyOfRange(start, bytes.size))
+                }
+                val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+                val s = snapshot.statistics
+                val line = "$ts | run=${snapshot.running} | ${snapshot.status} | ${snapshot.lastLog} | " +
+                    "W=${s.wins} L=${s.losses} T=${s.total} D=${s.deployments} Arc=${s.arcEnergy}\n"
+                logFile.appendText(line)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun stop() {

@@ -143,6 +143,11 @@ class ShellUserService : IShellService.Stub() {
     override fun keyEvent(keyCode: Int): Boolean =
         exec("input", "keyevent", keyCode.toString())
 
+    override fun forceStop(packageName: String): Boolean {
+        if (!packageName.matches(Regex("^[a-zA-Z0-9._]+$"))) return false
+        return exec("am", "force-stop", packageName)
+    }
+
     override fun captureToFd(fd: ParcelFileDescriptor?): Boolean {
         if (fd == null) return false
         return try {

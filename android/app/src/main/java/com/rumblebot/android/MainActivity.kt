@@ -239,6 +239,29 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "未检测到《魔兽大作战》($GAME_PACKAGE)", Toast.LENGTH_SHORT).show()
             }
         }
+        handleAutoStartIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAutoStartIntent(intent)
+    }
+
+    private fun handleAutoStartIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("auto_start_bot", false) != true) return
+        if (selectedControlMethod != ControlMethod.SHIZUKU) return
+        ShizukuController.bindServiceIfPossible()
+        val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
+            action = ScreenCaptureService.ACTION_START_SHIZUKU
+            putExtra(ScreenCaptureService.EXTRA_AUTO_RUN, true)
+        }
+        ContextCompat.startForegroundService(this, serviceIntent)
+        packageManager.getLaunchIntentForPackage(GAME_PACKAGE)?.let { launch ->
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launch)
+        }
+        finish()
     }
 
     private fun applyGameTheme() {
