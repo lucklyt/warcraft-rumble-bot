@@ -18,7 +18,8 @@ class EnemyTargetPlanner {
         frame: Frame,
         hud: CombatHUD,
         topHudBottom: Double? = null,
-        cameraAtTop: Boolean = false
+        cameraAtTop: Boolean = false,
+        excludeRect: RectD? = null
     ): EnemyTarget? {
         val v = frame.contentBounds
         val glyph = hud.slots.sumOf { it.costBounds.height } / max(1, hud.slots.size)
@@ -42,6 +43,13 @@ class EnemyTargetPlanner {
 
         val targets = ArrayList<PointD>()
         val safe = region.insetBy(glyph * 0.6, glyph * 0.4)
+        val paddedExclude = excludeRect?.insetBy(-glyph * 0.4, -glyph * 0.4)
+        fun isExcluded(rect: RectD? = null, point: PointD? = null): Boolean {
+            val ex = paddedExclude ?: return false
+            if (rect != null && ex.contains(PointD(rect.midX, rect.midY))) return true
+            if (point != null && ex.contains(point)) return true
+            return false
+        }
 
         for (component in components) {
             val r = component.rect
@@ -95,6 +103,7 @@ class EnemyTargetPlanner {
                         r.midX.coerceIn(safe.minX, safe.maxX),
                         (r.maxY + offset).coerceIn(safe.minY, safe.maxY)
                     )
+                    if (isExcluded(rect = r, point = p)) continue
                     if (targets.none { hypot(it.x - p.x, it.y - p.y) < glyph * 1.4 }) {
                         targets.add(p)
                     }
@@ -104,7 +113,7 @@ class EnemyTargetPlanner {
 
         // Detect full-HP enemy white level digits framed by a crimson halo + dark border
         // (covers full-HP enemies whose HP bar isn't drawn yet).
-        addWhiteEnemyBadges(frame, region, safe, glyph, step, targets)
+        addWhiteEnemyBadges(frame, region, safe, glyph, step, targets, paddedExclude)
 
         if (targets.isNotEmpty()) {
             val radius = glyph * 5.0
@@ -278,7 +287,8 @@ class EnemyTargetPlanner {
         safe: RectD,
         glyph: Double,
         step: Int,
-        targets: MutableList<PointD>
+        targets: MutableList<PointD>,
+        paddedExclude: RectD? = null
     ) {
         val xStart = region.minX.toInt().coerceAtLeast(0)
         val yStart = region.minY.toInt().coerceAtLeast(0)
@@ -351,6 +361,7 @@ class EnemyTargetPlanner {
             val rw = (x1 - x0).toDouble()
             val rh = (y1 - y0).toDouble()
             if (rw !in (glyph * 0.14)..(glyph * 0.95) || rh !in (glyph * 0.18)..(glyph * 2.6)) continue
+            if (paddedExclude != null && paddedExclude.contains(PointD((x0 + x1) / 2.0, (y0 + y1) / 2.0))) continue
 
             val rx0 = (x0 - 5).coerceAtLeast(0)
             val rx1 = (x1 + 5).coerceAtMost(frame.width)

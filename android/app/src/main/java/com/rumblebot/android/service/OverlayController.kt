@@ -19,6 +19,7 @@ import android.widget.TextView
 import androidx.appcompat.widget.AppCompatButton
 import com.rumblebot.android.R
 import com.rumblebot.android.core.EngineSnapshot
+import com.rumblebot.android.core.RectD
 import com.rumblebot.android.ui.WarcraftTheme
 import kotlin.math.abs
 
@@ -220,10 +221,31 @@ class OverlayController(
 
             root.addView(bubble)
             root.addView(panel)
+            root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateScreenBounds() }
             rootContainer = root
             windowManager.addView(root, params)
+            updateScreenBounds()
             applySnapshot(lastSnapshot)
         }
+    }
+
+    private fun updateScreenBounds() {
+        val root = rootContainer ?: run {
+            currentScreenBounds = null
+            return
+        }
+        val params = layoutParams
+        val w = root.width.takeIf { it > 0 } ?: params?.width?.takeIf { it > 0 } ?: 0
+        val h = root.height.takeIf { it > 0 } ?: params?.height?.takeIf { it > 0 } ?: 0
+        if (w <= 0 || h <= 0) {
+            currentScreenBounds = null
+            return
+        }
+        val loc = IntArray(2)
+        root.getLocationOnScreen(loc)
+        val x = if (loc[0] != 0 || loc[1] != 0) loc[0] else (params?.x ?: 0)
+        val y = if (loc[0] != 0 || loc[1] != 0) loc[1] else (params?.y ?: 0)
+        currentScreenBounds = RectD(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble())
     }
 
     private fun setExpanded(expand: Boolean) {
@@ -236,6 +258,7 @@ class OverlayController(
             windowManager.updateViewLayout(root, params)
         } catch (_: IllegalArgumentException) {
         }
+        root.post { updateScreenBounds() }
     }
 
     fun updateSnapshot(snapshot: EngineSnapshot) {
@@ -280,6 +303,7 @@ class OverlayController(
             statsText = null
             toggleButton = null
             layoutParams = null
+            currentScreenBounds = null
         }
     }
 
@@ -316,6 +340,7 @@ class OverlayController(
                                 windowManager.updateViewLayout(it, params)
                             } catch (_: IllegalArgumentException) {
                             }
+                            updateScreenBounds()
                         }
                     }
                     true
@@ -327,5 +352,10 @@ class OverlayController(
                 else -> false
             }
         }
+    }
+
+    companion object {
+        @Volatile
+        var currentScreenBounds: RectD? = null
     }
 }

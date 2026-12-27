@@ -229,6 +229,17 @@ class PerceptionCoreTest {
         dirtHeldBuf.fillRect(340, 1260, 1340, 1880, 112, 137, 203)
         val dirtOverlay = DeploymentOverlay.detect(dirtBefore, dirtHeldBuf.toFrame(), hud)
         assertNotNull("Warm brown-dirt blue overlay should be detected", dirtOverlay)
+
+        // Yellow-sand beach blue overlay rgb(165, 172, 209) where b - r = 44 must form 1 solid zone (not shatter)
+        // while dark teal river rgb(14, 83, 79) must be ignored.
+        val sandBeforeBuf = CanvasBuffer(w, h, bgR = 225, bgG = 190, bgB = 110)
+        sandBeforeBuf.fillRect(600, 900, 980, 1220, 14, 83, 79)
+        val sandHeldBuf = CanvasBuffer(w, h, bgR = 225, bgG = 190, bgB = 110)
+        sandHeldBuf.fillRect(600, 900, 980, 1220, 14, 83, 79)
+        sandHeldBuf.fillRect(300, 1280, 1380, 1880, 165, 172, 209)
+        val sandOverlay = DeploymentOverlay.detect(sandBeforeBuf.toFrame(), sandHeldBuf.toFrame(), hud)
+        assertNotNull("Yellow-sand beach blue overlay should be detected", sandOverlay)
+        assertEquals(1, sandOverlay!!.chooseTarget(null).zoneCount)
     }
 
     @Test
@@ -322,6 +333,36 @@ class PerceptionCoreTest {
         assertNotNull("Dark-crimson top border HP bar should be detected", topTarget)
         assertEquals("enemy", topTarget!!.source)
 
+        // 5b. Draggable floating overlay bounds must exclude false enemy locks anywhere on screen
+        val floatingBuf = CanvasBuffer(w, h, bgR = 145, bgG = 135, bgB = 115)
+        floatingBuf.fillRect(520, 720, 570, 750, 25, 20, 20)
+        floatingBuf.fillRect(524, 724, 566, 746, 165, 48, 45)
+        floatingBuf.fillRect(530, 727, 560, 743, 245, 245, 245)
+        val draggedOverlayRect = RectD(490.0, 680.0, 120.0, 120.0)
+        assertNull(
+            "Enemy detection inside draggable floating overlay bounds must be excluded",
+            EnemyTargetPlanner().target(floatingBuf.toFrame(), hud, excludeRect = draggedOverlayRect)
+        )
+        assertNotNull(
+            "Same badge outside floating overlay bounds must still be detected",
+            EnemyTargetPlanner().target(floatingBuf.toFrame(), hud, excludeRect = RectD(20.0, 300.0, 120.0, 120.0))
+        )
+
+        // 5c. Ranged base defense kiting against right-flank attacker stays on inner/tower-shielded side
+        val flankEnemy = PointD(1080.0, 1470.0)
+        val flankDef = overlay.chooseTarget(
+            enemyTarget = flankEnemy,
+            enemyIsBaseDefense = true,
+            cardCost = 2,
+            glyph = 72.0,
+            cardRole = CardRole.RANGED
+        )
+        assertEquals("拉扯回防", flankDef.tacticalNote)
+        assertTrue(
+            "Ranged defender should stay inside flank enemy (<=1080), got ${flankDef.point.x}",
+            flankDef.point.x <= flankEnemy.x
+        )
+
         // 6. DeploymentPolicy rewindTo restores bounced slot while keeping 0->1->2->3
         val policy = DeploymentPolicy()
         policy.didSendDrag(0)
@@ -393,14 +434,27 @@ class PerceptionCoreTest {
     @Test
     fun talentFingerprintMatcher_loadsBinaryTableAndClassifiesKeyMinis() {
         val assetFile = java.io.File("src/main/assets/combat/talent_fingerprints.bin")
+        val koboldFile = java.io.File("src/main/assets/combat/kobold_statue.bin")
         assertTrue("Missing talent_fingerprints.bin at ${assetFile.absolutePath}", assetFile.isFile)
-        val matcher = assetFile.inputStream().use { TalentFingerprintMatcher.fromStream(it) }
+        assertTrue("Missing kobold_statue.bin at ${koboldFile.absolutePath}", koboldFile.isFile)
+        val kobold = koboldFile.inputStream().use { TalentFingerprintMatcher.loadKoboldStatue(it) }
+        assertEquals(16, kobold.gridSize)
+        val matcher = assetFile.inputStream().use { TalentFingerprintMatcher.fromStream(it, kobold) }
         assertEquals(277, matcher.entryCount)
+        assertTrue(matcher.hasKoboldStatue)
         assertEquals(CardRole.TANK, matcher.findBySlug("thrall"))
         assertEquals(CardRole.RANGED, matcher.findBySlug("witch-doctor"))
         assertEquals(CardRole.MELEE, matcher.findBySlug("spiderlings"))
         assertEquals(CardRole.FLYING, matcher.findBySlug("dire-batlings"))
         assertEquals(CardRole.SPELL, matcher.findBySlug("blizzard"))
         assertEquals(CardRole.UNBOUND, matcher.findBySlug("quilboar"))
+
+        // Uniform flat background and simple vertical bar must NOT match Kobold Miner statue.
+        val flat = CanvasBuffer(1680, 2520, bgR = 92, bgG = 98, bgB = 112).toFrame()
+        val costRect = RectD(560.0, 2305.0, 70.0, 87.0)
+        assertNull(matcher.matchKoboldStatue(flat, costRect))
+        val barBuf = CanvasBuffer(1680, 2520, bgR = 92, bgG = 98, bgB = 112)
+        barBuf.fillRect(570, 2120, 620, 2290, 220, 200, 120)
+        assertNull(matcher.matchKoboldStatue(barBuf.toFrame(), costRect))
     }
 }

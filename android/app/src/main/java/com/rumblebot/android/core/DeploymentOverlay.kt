@@ -240,10 +240,16 @@ data class DeploymentOverlay(
                     zoneMinDist < glyph * 2.2 -> {
                         tacticalNote = "拉扯回防"
                         val idealDist = glyph * 2.7
+                        val enemyDistFromMid = abs(enemyTarget.x - zoneMidX)
                         zonePoints.minByOrNull { pt ->
                             val d = hypot(pt.x - enemyTarget.x, pt.y - enemyTarget.y)
                             val backBonus = if (pt.y >= enemyTarget.y) glyph * 0.25 else 0.0
-                            abs(d - idealDist) - backBonus
+                            // Keep ranged defenders on the tower-shielded inner/opposite side of the base
+                            // instead of spawning further outside behind incoming enemy waves.
+                            val outsidePenalty = if (enemyDistFromMid > glyph * 0.8 &&
+                                abs(pt.x - zoneMidX) > enemyDistFromMid
+                            ) glyph * 0.9 else 0.0
+                            abs(d - idealDist) - backBonus + outsidePenalty
                         } ?: pointOf(selectedZone.safestIndex, rMinX, rMinY)
                     }
                     else -> {
@@ -363,9 +369,10 @@ data class DeploymentOverlay(
                     val r = held.red(px, py)
                     val g = held.green(px, py)
                     val b = held.blue(px, py)
-                    // Calibrated against both cool snow/stone blue overlays (rgb(177,174,254)) and warm brown-dirt
-                    // overlays (rgb(112,137,203)) while static snow/water is filtered per-zone via changedMask.
-                    if (b > 150 && g > 90 && b - g > 32 && b - r > 50) {
+                    // Calibrated against cool snow/stone blue overlays (rgb(177,174,254)), warm brown-dirt
+                    // overlays (rgb(112,137,203)), and yellow-sand beach overlays (rgb(165,172,209)).
+                    // Static snow/water is filtered per-zone via changedMask.
+                    if (b > 150 && g > 90 && b - g > 28 && b - r > 36) {
                         val idx = y * cols + x
                         distances[idx] = infinity
                         area++

@@ -159,7 +159,13 @@ class BotController(
                     delay(Random.nextLong(100L, 135L))
                     val held = ShizukuController.captureFrame() ?: captureService.getLatestFrame() ?: before
                     val overlay = DeploymentOverlay.detect(before, held, hud, overlayTop)
-                    val enemy = enemyTargetPlanner.target(held, hud, enemyScanTop, cameraAtTop)
+                    val enemy = enemyTargetPlanner.target(
+                        held,
+                        hud,
+                        enemyScanTop,
+                        cameraAtTop,
+                        excludeRect = OverlayController.currentScreenBounds
+                    )
                     val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
                     val isDirectDropRole = (cardRole == CardRole.SPELL || cardRole == CardRole.UNBOUND) && directEnemy != null
                     val pick = if (isDirectDropRole) null else overlay?.let {
@@ -216,7 +222,13 @@ class BotController(
             delay(Random.nextLong(80L, 105L))
             val held = captureService.getLatestFrame() ?: before
             val overlay = DeploymentOverlay.detect(before, held, hud, overlayTop)
-            val enemy = enemyTargetPlanner.target(held, hud, enemyScanTop, cameraAtTop)
+            val enemy = enemyTargetPlanner.target(
+                        held,
+                        hud,
+                        enemyScanTop,
+                        cameraAtTop,
+                        excludeRect = OverlayController.currentScreenBounds
+                    )
             val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
             val isDirectDropRole = (cardRole == CardRole.SPELL || cardRole == CardRole.UNBOUND) && directEnemy != null
             val pick = if (isDirectDropRole) null else overlay?.let {
@@ -438,6 +450,7 @@ class BotController(
                 templates = templates,
                 initialStatistics = initialStats,
                 talentMatcher = talentMatcher,
+                overlayBoundsProvider = { OverlayController.currentScreenBounds },
                 onSnapshot = { snapshot ->
                     latestSnapshot = snapshot
                     val now = System.currentTimeMillis()

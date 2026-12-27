@@ -132,6 +132,52 @@ def main():
 
     print(f"Wrote {OUT_PATH}: {len(buf)} bytes, {len(entries)} entries, role_counts={role_counts}")
 
+    write_kobold_statue()
+
+
+KOBOLD_SPRITE_PATH = os.path.join(
+    MINIAPP_DIR, "output", "kobold-combathud", "unitui_unit_kobold", "spr_Statue_Kobold_Pose.png"
+)
+KOBOLD_OUT_PATH = os.path.join(
+    os.path.dirname(OUT_PATH), "kobold_statue.bin"
+)
+KOBOLD_GRID = 16
+
+
+def write_kobold_statue():
+    if not os.path.isfile(KOBOLD_SPRITE_PATH):
+        print(f"Skipping Kobold statue (missing {KOBOLD_SPRITE_PATH})")
+        return
+    rgba = np.asarray(Image.open(KOBOLD_SPRITE_PATH).convert("RGBA"), dtype=np.float32)
+    alpha = rgba[:, :, 3] / 255.0
+    bg = np.array([92.0, 98.0, 112.0], dtype=np.float32)
+    rgb = rgba[:, :, :3] * alpha[:, :, None] + bg[None, None, :] * (1.0 - alpha[:, :, None])
+    luma = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).convert("L")
+    l_arr = np.asarray(luma.resize((KOBOLD_GRID + 2, KOBOLD_GRID + 2), Image.BILINEAR), dtype=np.float32)
+    gx = l_arr[1:-1, 2:] - l_arr[1:-1, :-2]
+    gy = l_arr[2:, 1:-1] - l_arr[:-2, 1:-1]
+
+    def quantize(vec):
+        v = vec.reshape(-1).astype(np.float32)
+        v = v - v.mean()
+        v = v / (float(np.linalg.norm(v)) + 1e-6)
+        max_abs = max(1e-6, float(np.max(np.abs(v))))
+        return np.clip(np.round(v * (127.0 / max_abs)), -127, 127).astype(np.int8).tobytes()
+
+    mag = np.sqrt(gx * gx + gy * gy)
+    gxgy = np.concatenate([gx.reshape(-1), gy.reshape(-1)])
+
+    out = bytearray()
+    out.extend(b"RMSK")
+    out.extend(struct.pack(">HH", 1, KOBOLD_GRID))
+    out.extend(quantize(mag))
+    out.extend(quantize(gxgy))
+
+    os.makedirs(os.path.dirname(KOBOLD_OUT_PATH), exist_ok=True)
+    with open(KOBOLD_OUT_PATH, "wb") as f:
+        f.write(out)
+    print(f"Wrote {KOBOLD_OUT_PATH}: {len(out)} bytes (grid={KOBOLD_GRID})")
+
 
 if __name__ == "__main__":
     main()

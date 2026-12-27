@@ -49,6 +49,7 @@ class AutomationEngine(
     private val templates: TemplateLibrary,
     private val initialStatistics: RunStatistics = RunStatistics(),
     private val talentMatcher: TalentFingerprintMatcher? = null,
+    private val overlayBoundsProvider: () -> RectD? = { null },
     private val onSnapshot: (EngineSnapshot) -> Unit
 ) {
     private val cardRecognizer = CardRecognizer(energyRecognizer)
@@ -809,7 +810,12 @@ class AutomationEngine(
             var threatNow = baseHpDropped
             if (!threatNow && nowMs - lastBaseThreatCheckMs >= BASE_THREAT_CHECK_INTERVAL_MS) {
                 lastBaseThreatCheckMs = nowMs
-                val enemy = enemyTargetPlanner.target(frame, hud, hpBar?.let { it.maxY + it.height * 1.1 })
+                val enemy = enemyTargetPlanner.target(
+                    frame,
+                    hud,
+                    hpBar?.let { it.maxY + it.height * 1.1 },
+                    excludeRect = overlayBoundsProvider()
+                )
                 threatNow = isBaseThreat(enemy, b)
             }
             if (threatNow) {
@@ -892,8 +898,14 @@ class AutomationEngine(
         val slotGeometry = hud.slots.getOrNull(card.slot)
         val identified = if (slotGeometry != null) {
             talentMatcher?.match(frame, slotGeometry.costBounds, card.cost)
+                ?: if (card.cost == 1) talentMatcher?.matchKoboldStatue(frame, slotGeometry.costBounds) else null
         } else null
-        val resolvedRole = identified?.role ?: card.role
+        // Do not blindly assume untalented 1-cost cards are Kobold Miners when the statue matcher is loaded;
+        // other 1-cost minis (e.g. Defias Bandits, Angry Chickens) can also lack talents.
+        val resolvedRole = identified?.role ?: when {
+            card.cost == 1 && talentMatcher?.hasKoboldStatue == true -> CardRole.MELEE
+            else -> card.role
+        }
         val resolvedName = identified?.let { "${it.nameZh}(${"%.2f".format(it.score)})" }
 
         val outcome = device.deployUsingOverlay(
@@ -1268,8 +1280,8 @@ class AutomationEngine(
         private const val BASE_HOLD_AFTER_THREAT_MS = 4500L
         private const val BASE_THREAT_CHECK_INTERVAL_MS = 350L
         private const val SNOW_ARROW_CHECK_INTERVAL_MS = 1000L
-        private const val FIRST_SCROLL_UP_DELAY_MS = 10_000L
-        private const val FORWARD_NO_OVERLAY_COOLDOWN_MS = 16_000L
+        private const val FIRST_SCROLL_UP_DELAY_MS = 22_000L
+        private const val FORWARD_NO_OVERLAY_COOLDOWN_MS = 28_000L
         private const val BASE_HP_DROP_THRESHOLD = 0.020
         private val PAGE_REGEX = Regex("^([0-9]{1,2})\\s*[/／]\\s*([0-9]{1,2})$")
         private val XP_BAR_REGEX = Regex("^([0-9]{1,6})\\s*[/／]\\s*([0-9]{3,7})$")
