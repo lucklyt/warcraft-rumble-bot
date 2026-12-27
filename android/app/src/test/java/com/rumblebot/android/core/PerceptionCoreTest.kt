@@ -248,4 +248,133 @@ class PerceptionCoreTest {
         greenBuf.fillRect(110, 1760, 440, 1860, 40, 200, 60)
         assertNull(AutomationEngine.findYellowMapClaimButton(greenBuf.toFrame()))
     }
+
+    @Test
+    fun tacticalDeployment_coversMinerDefenseKitingLaneSplitAndPolicyRewind() {
+        val w = 1680
+        val h = 2520
+        val hud = testHud(w, h)
+        val before = CanvasBuffer(w, h, bgR = 145, bgG = 135, bgB = 115).toFrame()
+        val heldBuf = CanvasBuffer(w, h, bgR = 145, bgG = 135, bgB = 115)
+        // Central blue base deployment zone x=[340..1340], y=[1260..1860]
+        heldBuf.fillRect(340, 1260, 1340, 1860, 100, 145, 205)
+        val overlay = DeploymentOverlay.detect(before, heldBuf.toFrame(), hud)!!
+
+        // 1. 1-cost Kobold Miner aims toward safe gold vein ("采矿")
+        val minePick = overlay.chooseTarget(
+            enemyTarget = PointD(400.0, 900.0),
+            cardCost = 1,
+            goldVeins = listOf(PointD(1280.0, 1180.0)),
+            glyph = 72.0
+        )
+        assertEquals("采矿", minePick.tacticalNote)
+        assertTrue("Miner should aim toward right vein >= 1150, got ${minePick.point.x}", minePick.point.x >= 1150.0)
+
+        // 2. 1-cost Kobold Miner dodges to opposite lane when enemy guards the vein ("避战采矿")
+        val dodgePick = overlay.chooseTarget(
+            enemyTarget = PointD(480.0, 1050.0),
+            cardCost = 1,
+            goldVeins = emptyList(),
+            glyph = 72.0
+        )
+        assertEquals("避战采矿", dodgePick.tacticalNote)
+        assertTrue("Miner should dodge to right side > 950, got ${dodgePick.point.x}", dodgePick.point.x > 950.0)
+
+        // 3. In-zone defense: 2-cost ranged kites at stand-off range >= 2*glyph; 5-cost tank body-blocks closer
+        val inZoneEnemy = PointD(840.0, 1420.0)
+        val rangedDef = overlay.chooseTarget(
+            enemyTarget = inZoneEnemy,
+            enemyIsBaseDefense = true,
+            cardCost = 2,
+            glyph = 72.0
+        )
+        assertEquals("拉扯回防", rangedDef.tacticalNote)
+        val rangedDist = kotlin.math.hypot(rangedDef.point.x - inZoneEnemy.x, rangedDef.point.y - inZoneEnemy.y)
+        assertTrue("Ranged defense should kite >= 144px away, got $rangedDist", rangedDist >= 144.0)
+
+        val tankDef = overlay.chooseTarget(
+            enemyTarget = inZoneEnemy,
+            enemyIsBaseDefense = true,
+            cardCost = 5,
+            glyph = 72.0
+        )
+        assertEquals("前顶拦截", tankDef.tacticalNote)
+        val tankDist = kotlin.math.hypot(tankDef.point.x - inZoneEnemy.x, tankDef.point.y - inZoneEnemy.y)
+        assertTrue("Tank should intercept closer than ranged ($tankDist < $rangedDist)", tankDist < rangedDist)
+
+        // 4. Open field avoids dead-center 50% X ("分路推进")
+        val splitPick = overlay.chooseTarget(
+            enemyTarget = null,
+            cardCost = 3,
+            glyph = 72.0,
+            deployParity = 0
+        )
+        assertEquals("分路推进", splitPick.tacticalNote)
+        assertTrue("Open field should split off center (840), got ${splitPick.point.x}", abs(splitPick.point.x - 840.0) >= 120.0)
+
+        // 5. Camera-at-top EnemyTargetPlanner + dark-crimson rgb(97,0,0) top border
+        val crimsonBuf = CanvasBuffer(w, h, bgR = 145, bgG = 135, bgB = 115)
+        crimsonBuf.fillRect(1440, 1200, 1560, 1205, 97, 0, 0) // dark crimson top border
+        crimsonBuf.fillRect(1440, 1228, 1560, 1233, 57, 0, 0) // dark bottom border
+        crimsonBuf.fillRect(1445, 1205, 1495, 1228, 240, 72, 61) // red fill
+        crimsonBuf.fillRect(1495, 1205, 1560, 1228, 105, 24, 21) // dark maroon track
+        val topTarget = EnemyTargetPlanner().target(crimsonBuf.toFrame(), hud, cameraAtTop = true)
+        assertNotNull("Dark-crimson top border HP bar should be detected", topTarget)
+        assertEquals("enemy", topTarget!!.source)
+
+        // 6. DeploymentPolicy rewindTo restores bounced slot while keeping 0->1->2->3
+        val policy = DeploymentPolicy()
+        policy.didSendDrag(0)
+        assertEquals(1, policy.currentSlot)
+        policy.rewindTo(0)
+        assertEquals(0, policy.currentSlot)
+
+        // 7. Visual CardRole: bare grey stone to the right of [1] -> no talent box (MINER);
+        //    dark-bordered colored square to the right of [1] -> has talent box (SQUISHY_SUPPORT)
+        val cardRecognizer = CardRecognizer(null)
+        val costRect = RectD(836.0, 2292.0, 32.0, 72.0)
+        val minerBuf = CanvasBuffer(w, h, bgR = 70, bgG = 71, bgB = 87)
+        val hasBoxMiner = cardRecognizer.hasRightTalentBox(minerBuf.toFrame(), costRect)
+        assertTrue("Kobold Miner [1] should not have right talent box", !hasBoxMiner)
+
+        val spellBuf = CanvasBuffer(w, h, bgR = 70, bgG = 71, bgB = 87)
+        spellBuf.fillRect(888, 2292, 956, 2364, 24, 24, 28) // dark frame
+        spellBuf.fillRect(896, 2300, 948, 2356, 190, 90, 220) // colored trait icon
+        val hasBoxSpell = cardRecognizer.hasRightTalentBox(spellBuf.toFrame(), costRect)
+        assertTrue("Non-miner 1-cost card should have right talent box", hasBoxSpell)
+
+        // Non-miner 1-cost card with cardRole = SQUISHY_SUPPORT must NOT trigger mining
+        val nonMinerPick = overlay.chooseTarget(
+            enemyTarget = PointD(400.0, 900.0),
+            cardCost = 1,
+            goldVeins = listOf(PointD(1280.0, 1180.0)),
+            glyph = 72.0,
+            cardRole = CardRole.SQUISHY_SUPPORT
+        )
+        assertTrue("Non-miner 1-cost card should not enter mining branch", nonMinerPick.tacticalNote != "采矿" && nonMinerPick.tacticalNote != "避战采矿")
+
+        // 8. Yellow-green pumpkin slime rgb(210,204,30) rejected as gold vein; warm amber-gold ore detected;
+        //    vein inside solid blue overlay ignored
+        val veinBuf = CanvasBuffer(w, h, bgR = 145, bgG = 135, bgB = 115)
+        // False yellow-green pumpkin slime on stone
+        veinBuf.fillRect(800, 1500, 880, 1580, 95, 95, 95)
+        veinBuf.fillRect(820, 1520, 860, 1560, 210, 204, 30)
+        // Real amber-gold vein on stone pedestal with warm rim
+        veinBuf.fillRect(1380, 680, 1490, 790, 100, 100, 100)
+        veinBuf.fillRect(1400, 735, 1470, 770, 185, 130, 45)
+        veinBuf.fillRect(1415, 700, 1455, 740, 245, 185, 35)
+        val detectedVeins = TacticalPlanner.detectGoldVeins(veinBuf.toFrame(), RectD(0.0, 400.0, 1680.0, 1600.0), 72.0)
+        assertEquals(1, detectedVeins.size)
+        assertTrue("Real amber vein near x=1435 should be detected, got ${detectedVeins[0].x}", abs(detectedVeins[0].x - 1435.0) <= 45.0)
+
+        // Vein coordinate inside solid blue overlay must be filtered out by cellDistanceAt >= 3
+        val insideBluePick = overlay.chooseTarget(
+            enemyTarget = null,
+            cardCost = 1,
+            goldVeins = listOf(PointD(840.0, 1560.0)),
+            glyph = 72.0,
+            cardRole = CardRole.MINER
+        )
+        assertEquals("Inside-blue fake vein should be filtered, falling back to dodge/split", "避战采矿", insideBluePick.tacticalNote)
+    }
 }

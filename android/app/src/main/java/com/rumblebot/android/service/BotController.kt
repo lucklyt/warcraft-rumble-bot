@@ -14,6 +14,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.rumblebot.android.core.AutomationEngine
+import com.rumblebot.android.core.CardRole
 import com.rumblebot.android.core.CombatHUD
 import com.rumblebot.android.core.ConfigStore
 import com.rumblebot.android.core.ControlMethod
@@ -26,7 +27,9 @@ import com.rumblebot.android.core.EngineSnapshot
 import com.rumblebot.android.core.Frame
 import com.rumblebot.android.core.FullGameDevice
 import com.rumblebot.android.core.PointD
+import com.rumblebot.android.core.RectD
 import com.rumblebot.android.core.RunStatistics
+import com.rumblebot.android.core.TacticalPlanner
 import com.rumblebot.android.core.TemplateLibrary
 import com.rumblebot.android.core.TextRecognizer
 import com.rumblebot.android.shizuku.ShizukuController
@@ -107,7 +110,11 @@ class BotController(
             before: Frame,
             hud: CombatHUD,
             fallback: PointD,
-            hpBarBounds: com.rumblebot.android.core.RectD?
+            hpBarBounds: RectD?,
+            cardCost: Int?,
+            cameraAtTop: Boolean,
+            deployParity: Int,
+            cardRole: CardRole?
         ): DeployOutcome {
             val jitterFrom = PointD(
                 from.x + Random.nextDouble(-10.0, 10.0),
@@ -124,6 +131,13 @@ class BotController(
             val maxSafeY = minOf(
                 hud.top - hud.energyBounds.height * 0.45,
                 before.contentBounds.minY + before.contentBounds.height * 0.77
+            )
+            val glyph = hud.slots.sumOf { it.costBounds.height } / maxOf(1, hud.slots.size)
+            val tacticalRegion = RectD(
+                before.contentBounds.minX,
+                minSafeY,
+                before.contentBounds.width,
+                (maxSafeY - minSafeY).coerceAtLeast(1.0)
             )
             val lift = PointD(
                 (before.contentBounds.midX + Random.nextDouble(-18.0, 18.0))
@@ -142,8 +156,23 @@ class BotController(
                     delay(Random.nextLong(100L, 135L))
                     val held = ShizukuController.captureFrame() ?: captureService.getLatestFrame() ?: before
                     val overlay = DeploymentOverlay.detect(before, held, hud, overlayTop)
-                    val enemy = enemyTargetPlanner.target(held, hud, enemyScanTop)
-                    val pick = overlay?.chooseTarget(enemy?.point)
+                    val enemy = enemyTargetPlanner.target(held, hud, enemyScanTop, cameraAtTop)
+                    val pick = overlay?.let {
+                        val veins = if (cardRole == CardRole.MINER || (cardRole == null && cardCost == 1) || enemy == null) {
+                            TacticalPlanner.detectGoldVeins(held, tacticalRegion, glyph)
+                        } else emptyList()
+                        val allies = TacticalPlanner.detectFriendlyUnits(held, tacticalRegion, glyph)
+                        it.chooseTarget(
+                            enemyTarget = enemy?.point,
+                            enemyIsBaseDefense = enemy?.source == "base_defense",
+                            cardCost = cardCost,
+                            goldVeins = veins,
+                            friendlyUnits = allies,
+                            glyph = glyph,
+                            deployParity = deployParity,
+                            cardRole = cardRole
+                        )
+                    }
                     val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
                     val rawTarget = pick?.point ?: directEnemy ?: fallback
                     val target = PointD(
@@ -158,7 +187,7 @@ class BotController(
                     val strategy = formatStrategy(pick, enemy)
                     Log.d(TAG, "Deploy[shizuku] target=$target strategy=$strategy zones=${pick?.zoneCount ?: 0} overlay=${overlay != null} enemy=${enemy != null}")
                     if (isDebuggable) {
-                        saveDebugDeploy(held, enemy, target, strategy, pick?.zoneCount ?: 0, overlay != null)
+                        saveDebugDeploy(held, enemy, target, strategy, pick?.zoneCount ?: 0, overlay != null, cardCost, cameraAtTop, cardRole)
                     }
                     return DeployOutcome(target, strategy, hadOverlay = overlay != null)
                 } catch (e: Exception) {
@@ -181,8 +210,23 @@ class BotController(
             delay(Random.nextLong(80L, 105L))
             val held = captureService.getLatestFrame() ?: before
             val overlay = DeploymentOverlay.detect(before, held, hud, overlayTop)
-            val enemy = enemyTargetPlanner.target(held, hud, enemyScanTop)
-            val pick = overlay?.chooseTarget(enemy?.point)
+            val enemy = enemyTargetPlanner.target(held, hud, enemyScanTop, cameraAtTop)
+            val pick = overlay?.let {
+                val veins = if (cardRole == CardRole.MINER || (cardRole == null && cardCost == 1) || enemy == null) {
+                    TacticalPlanner.detectGoldVeins(held, tacticalRegion, glyph)
+                } else emptyList()
+                val allies = TacticalPlanner.detectFriendlyUnits(held, tacticalRegion, glyph)
+                it.chooseTarget(
+                    enemyTarget = enemy?.point,
+                    enemyIsBaseDefense = enemy?.source == "base_defense",
+                    cardCost = cardCost,
+                    goldVeins = veins,
+                    friendlyUnits = allies,
+                    glyph = glyph,
+                    deployParity = deployParity,
+                    cardRole = cardRole
+                )
+            }
             val directEnemy = enemy?.takeIf { it.source != "warning" }?.point
             val rawTarget = pick?.point ?: directEnemy ?: fallback
             val target = PointD(
@@ -204,7 +248,7 @@ class BotController(
             val strategy = formatStrategy(pick, enemy)
             Log.d(TAG, "Deploy target=$target strategy=$strategy zones=${pick?.zoneCount ?: 0} overlay=${overlay != null} enemy=${enemy != null}")
             if (isDebuggable) {
-                saveDebugDeploy(held, enemy, target, strategy, pick?.zoneCount ?: 0, overlay != null)
+                saveDebugDeploy(held, enemy, target, strategy, pick?.zoneCount ?: 0, overlay != null, cardCost, cameraAtTop, cardRole)
             }
             return DeployOutcome(target, strategy, hadOverlay = overlay != null)
         }
@@ -215,7 +259,10 @@ class BotController(
             target: PointD,
             strategy: String,
             zones: Int,
-            hasOverlay: Boolean
+            hasOverlay: Boolean,
+            cardCost: Int? = null,
+            cameraAtTop: Boolean = false,
+            cardRole: CardRole? = null
         ) {
             scope.launch(Dispatchers.IO) {
                 try {
@@ -278,14 +325,15 @@ class BotController(
                     canvas.drawLine(tx - 48f, ty, tx + 48f, ty, tPaint)
                     canvas.drawLine(tx, ty - 48f, tx, ty + 48f, tPaint)
                     textPaint.color = Color.GREEN
-                    canvas.drawText("DEPLOY $strategy", 24f, 96f, textPaint)
+                    val roleTag = cardRole?.label?.let { "·$it" } ?: ""
+                    canvas.drawText("DEPLOY [费${cardCost ?: "?"}$roleTag] $strategy", 24f, 96f, textPaint)
 
                     val file = File(dir, "deploy_${"%05d".format(seq)}.jpg")
                     FileOutputStream(file).use { out ->
                         bmp.compress(Bitmap.CompressFormat.JPEG, 78, out)
                     }
                     bmp.recycle()
-                    val logLine = "#${"%05d".format(seq)} strategy=$strategy zones=$zones overlay=$hasOverlay " +
+                    val logLine = "#${"%05d".format(seq)} cost=${cardCost ?: "?"} role=${cardRole?.label ?: "?"} camTop=$cameraAtTop strategy=$strategy zones=$zones overlay=$hasOverlay " +
                         "enemy=${enemy?.let { "${it.source}(${it.neighbors})@(${it.point.x.toInt()},${it.point.y.toInt()})" } ?: "none"} " +
                         "target=(${target.x.toInt()},${target.y.toInt()})\n"
                     File(dir, "log.txt").appendText(logLine)
@@ -298,14 +346,18 @@ class BotController(
         private fun formatStrategy(
             pick: DeploymentOverlay.PickResult?,
             enemy: com.rumblebot.android.core.EnemyTarget?
-        ): String = when {
-            pick != null && pick.choseDefenseZone && enemy != null -> "回防蓝区(${pick.zoneCount}区)贴敌(${enemy.neighbors})"
-            pick != null && pick.choseUpperZone && enemy != null -> "上方蓝区(${pick.zoneCount}区)贴敌(${enemy.neighbors})"
-            pick != null && pick.choseUpperZone -> "上方蓝区(${pick.zoneCount}区)"
-            pick != null && enemy != null -> "蓝区贴敌(${enemy.neighbors})"
-            pick != null -> "蓝区内部"
-            enemy != null -> "敌方目标(${enemy.neighbors})"
-            else -> "战场兜底"
+        ): String {
+            val base = when {
+                pick != null && pick.choseDefenseZone && enemy != null -> "回防蓝区(${pick.zoneCount}区)贴敌(${enemy.neighbors})"
+                pick != null && pick.choseUpperZone && enemy != null -> "上方蓝区(${pick.zoneCount}区)贴敌(${enemy.neighbors})"
+                pick != null && pick.choseUpperZone -> "上方蓝区(${pick.zoneCount}区)"
+                pick != null && enemy != null -> "蓝区贴敌(${enemy.neighbors})"
+                pick != null -> "蓝区内部"
+                enemy != null -> "敌方目标(${enemy.neighbors})"
+                else -> "战场兜底"
+            }
+            val note = pick?.tacticalNote.orEmpty()
+            return if (note.isNotEmpty()) "$base·$note" else base
         }
 
         override suspend fun back(): Boolean {

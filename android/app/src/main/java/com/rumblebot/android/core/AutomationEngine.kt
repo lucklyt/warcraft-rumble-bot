@@ -23,7 +23,11 @@ interface FullGameDevice {
         before: Frame,
         hud: CombatHUD,
         fallback: PointD,
-        hpBarBounds: RectD? = null
+        hpBarBounds: RectD? = null,
+        cardCost: Int? = null,
+        cameraAtTop: Boolean = false,
+        deployParity: Int = 0,
+        cardRole: CardRole? = null
     ): DeployOutcome
     suspend fun back(): Boolean
     suspend fun openGame(): Boolean
@@ -87,6 +91,10 @@ class AutomationEngine(
     private var snowLaneArrowClicked = false
     private var lastSnowArrowCheckMs = 0L
     private var forwardZoneCooldownUntilMs = 0L
+    private var consecutiveNoOverlayDeploys = 0
+    private var pendingBounceSlot: Int = -1
+    private var pendingBounceEnergy: Int = -1
+    private var pendingBounceAtMs: Long = 0L
     private var objectiveCompleted = false
     private var winterTaskTabRequested = false
     private var autoQuestsExhausted = false
@@ -653,6 +661,10 @@ class AutomationEngine(
         snowLaneArrowClicked = false
         lastSnowArrowCheckMs = 0L
         forwardZoneCooldownUntilMs = 0L
+        consecutiveNoOverlayDeploys = 0
+        pendingBounceSlot = -1
+        pendingBounceEnergy = -1
+        pendingBounceAtMs = 0L
     }
 
     private suspend fun battle(frame: Frame, reading: EnergyReading) {
@@ -724,6 +736,15 @@ class AutomationEngine(
         val hand = cardRecognizer.read(frame, e)
         val nowMs = System.currentTimeMillis()
         val b = frame.contentBounds
+
+        if (pendingBounceSlot >= 0 && nowMs - pendingBounceAtMs >= 450L) {
+            if (nowMs - pendingBounceAtMs <= 2200L && e >= pendingBounceEnergy) {
+                policy.rewindTo(pendingBounceSlot)
+                if (statistics.deployments > 0) statistics.deployments--
+                emit("I", "出牌未生效（无蓝区退回），回退槽位${pendingBounceSlot + 1}重放")
+            }
+            pendingBounceSlot = -1
+        }
 
         // Dynamically lock the top-left player base HP bar once per battle (resolution-, aspect-ratio-
         // and notch-independent), then sample only its locked inner cavity (~120 px) on subsequent frames.
@@ -871,7 +892,11 @@ class AutomationEngine(
             before = frame,
             hud = hud,
             fallback = fallback,
-            hpBarBounds = hpBar
+            hpBarBounds = hpBar,
+            cardCost = card.cost,
+            cameraAtTop = cameraAtTop,
+            deployParity = statistics.deployments,
+            cardRole = card.role
         )
         val strategy = outcome.strategy
         policy.didSendDrag(card.slot)
@@ -886,15 +911,26 @@ class AutomationEngine(
         statusText = "已出牌 #${statistics.deployments}（$strategy）"
         publishSnapshot(running = true)
 
-        if (cameraAtTop && !outcome.hadOverlay) {
-            val fromPt = PointD(b.midX, b.minY + b.height * 0.72)
-            val toPt = PointD(b.midX, b.minY + b.height * 0.22)
-            if (device.swipe(fromPt, toPt, 340L)) {
+        consecutiveNoOverlayDeploys = if (outcome.hadOverlay) 0 else (consecutiveNoOverlayDeploys + 1)
+        if (!outcome.hadOverlay) {
+            pendingBounceSlot = card.slot
+            pendingBounceEnergy = e
+            pendingBounceAtMs = lastActionMs
+        }
+
+        if ((cameraAtTop && !outcome.hadOverlay) || (!cameraAtTop && consecutiveNoOverlayDeploys >= 2)) {
+            // Wait for any illegal-drop bounce animation to finish before swiping back to base.
+            delay(400L)
+            val fromPt = PointD(b.midX, b.minY + b.height * 0.76)
+            val toPt = PointD(b.midX, b.minY + b.height * 0.18)
+            if (device.swipe(fromPt, toPt, 360L)) {
                 cameraAtTop = false
-                lastCameraPeekMs = lastActionMs
+                val swipeDoneMs = System.currentTimeMillis()
+                lastCameraPeekMs = swipeDoneMs
                 lastSnowArrowCheckMs = 0L
-                baseCheckClearSinceMs = lastActionMs
-                forwardZoneCooldownUntilMs = lastActionMs + FORWARD_NO_OVERLAY_COOLDOWN_MS
+                baseCheckClearSinceMs = swipeDoneMs
+                forwardZoneCooldownUntilMs = swipeDoneMs + FORWARD_NO_OVERLAY_COOLDOWN_MS
+                consecutiveNoOverlayDeploys = 0
                 emit("I", "前线暂无可用蓝区，切回基地部署")
             }
         }
@@ -1223,7 +1259,7 @@ class AutomationEngine(
         private const val BASE_THREAT_CHECK_INTERVAL_MS = 350L
         private const val SNOW_ARROW_CHECK_INTERVAL_MS = 1000L
         private const val FIRST_SCROLL_UP_DELAY_MS = 10_000L
-        private const val FORWARD_NO_OVERLAY_COOLDOWN_MS = 14_000L
+        private const val FORWARD_NO_OVERLAY_COOLDOWN_MS = 16_000L
         private const val BASE_HP_DROP_THRESHOLD = 0.020
         private val PAGE_REGEX = Regex("^([0-9]{1,2})\\s*[/／]\\s*([0-9]{1,2})$")
         private val XP_BAR_REGEX = Regex("^([0-9]{1,6})\\s*[/／]\\s*([0-9]{3,7})$")

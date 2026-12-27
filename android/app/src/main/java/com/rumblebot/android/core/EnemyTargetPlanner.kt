@@ -14,7 +14,12 @@ data class EnemyTarget(val point: PointD, val neighbors: Int, val source: String
  *    so units still intercept on the correct lane when no enemy HP bar is currently in view.
  */
 class EnemyTargetPlanner {
-    fun target(frame: Frame, hud: CombatHUD, topHudBottom: Double? = null): EnemyTarget? {
+    fun target(
+        frame: Frame,
+        hud: CombatHUD,
+        topHudBottom: Double? = null,
+        cameraAtTop: Boolean = false
+    ): EnemyTarget? {
         val v = frame.contentBounds
         val glyph = hud.slots.sumOf { it.costBounds.height } / max(1, hud.slots.size)
         if (glyph <= 0.0) return null
@@ -104,7 +109,7 @@ class EnemyTargetPlanner {
         if (targets.isNotEmpty()) {
             val radius = glyph * 5.0
             val defenseLineY = v.minY + v.height * 0.45
-            val baseThreats = targets.filter { it.y >= defenseLineY }
+            val baseThreats = if (cameraAtTop) emptyList() else targets.filter { it.y >= defenseLineY }
             val candidates = baseThreats.ifEmpty { targets }
             val defending = baseThreats.isNotEmpty()
             var best = candidates[0]
@@ -161,8 +166,11 @@ class EnemyTargetPlanner {
             var samples = 0
             for (y in y0 until y1) {
                 for (x in x0 until x1) {
-                    val mx = max(frame.red(x, y), max(frame.green(x, y), frame.blue(x, y)))
-                    if (mx < 90) dark++
+                    val r = frame.red(x, y)
+                    val g = frame.green(x, y)
+                    val b = frame.blue(x, y)
+                    val mx = max(r, max(g, b))
+                    if (mx < 90 || (r < 115 && g < 35 && b < 35)) dark++
                     samples++
                 }
             }
@@ -198,8 +206,11 @@ class EnemyTargetPlanner {
             var samples = 0
             for (y in ry0 until ry1) {
                 for (x in x0 until x1) {
-                    val mx = max(frame.red(x, y), max(frame.green(x, y), frame.blue(x, y)))
-                    if (mx < 90) dark++
+                    val r = frame.red(x, y)
+                    val g = frame.green(x, y)
+                    val b = frame.blue(x, y)
+                    val mx = max(r, max(g, b))
+                    if (mx < 90 || (r < 115 && g < 35 && b < 35)) dark++
                     samples++
                 }
             }

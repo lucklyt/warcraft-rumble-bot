@@ -154,6 +154,12 @@ enum class CardAvailability {
     READY, UNAFFORDABLE, UNCERTAIN, EMPTY
 }
 
+enum class CardRole(val label: String) {
+    MINER("矿工"),
+    HEAVY_FRONTLINE("前排"),
+    SQUISHY_SUPPORT("后排")
+}
+
 data class CardReading(
     val slot: Int,
     val cost: Int?,
@@ -162,7 +168,8 @@ data class CardReading(
     val goldenBase: Double,
     val reason: String,
     val center: PointD,
-    val artwork: RectD
+    val artwork: RectD,
+    val role: CardRole = CardRole.SQUISHY_SUPPORT
 )
 
 class CardRecognizer(private val glyphs: EnergyRecognizer?) {
@@ -232,6 +239,12 @@ class CardRecognizer(private val glyphs: EnergyRecognizer?) {
                     CardAvailability.UNCERTAIN to "缺少费用、能量或可用状态证据"
             }
 
+            val role = when {
+                cost == 1 && !hasRightTalentBox(frame, geometry.costBounds) -> CardRole.MINER
+                cost != null && cost >= 4 -> CardRole.HEAVY_FRONTLINE
+                else -> CardRole.SQUISHY_SUPPORT
+            }
+
             CardReading(
                 slot = slot,
                 cost = cost,
@@ -240,9 +253,39 @@ class CardRecognizer(private val glyphs: EnergyRecognizer?) {
                 goldenBase = golden,
                 reason = reason,
                 center = geometry.center,
-                artwork = art
+                artwork = art,
+                role = role
             )
         }
+    }
+
+    internal fun hasRightTalentBox(frame: Frame, costBounds: RectD): Boolean {
+        val x0 = (costBounds.maxX + costBounds.height * 0.28).toInt().coerceAtLeast(0)
+        val x1 = (costBounds.maxX + costBounds.height * 1.32).toInt().coerceAtMost(frame.width)
+        val y0 = costBounds.minY.toInt().coerceAtLeast(0)
+        val y1 = costBounds.maxY.toInt().coerceAtMost(frame.height)
+        if (x1 <= x0 || y1 <= y0) return false
+        var dark = 0
+        var colorful = 0
+        var samples = 0
+        var y = y0
+        while (y < y1) {
+            var x = x0
+            while (x < x1) {
+                val r = frame.red(x, y)
+                val g = frame.green(x, y)
+                val b = frame.blue(x, y)
+                val mx = max(r, max(g, b))
+                val mn = min(r, min(g, b))
+                samples++
+                if (mx < 52) dark++
+                else if (mx > 90 && mx - mn > 42) colorful++
+                x += 2
+            }
+            y += 2
+        }
+        return samples > 0 &&
+            (dark.toDouble() / samples.toDouble() >= 0.08 || colorful.toDouble() / samples.toDouble() >= 0.12)
     }
 }
 
@@ -260,6 +303,10 @@ class DeploymentPolicy {
     fun didSendDrag(slot: Int) {
         if (slot != currentSlot) return
         currentSlot = (currentSlot + 1) % 4
+    }
+
+    fun rewindTo(slot: Int) {
+        currentSlot = slot.coerceIn(0, 3)
     }
 
     fun reset() {
