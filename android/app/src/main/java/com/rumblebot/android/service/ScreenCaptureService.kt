@@ -91,7 +91,7 @@ class ScreenCaptureService : Service() {
                 }
                 return START_NOT_STICKY
             }
-            ACTION_START_SHIZUKU -> {
+            ACTION_START_SHIZUKU, ACTION_START_ACCESSIBILITY -> {
                 shizukuOnlyMode = true
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     startForeground(
@@ -439,6 +439,7 @@ class ScreenCaptureService : Service() {
     companion object {
         const val ACTION_START = "com.rumblebot.android.action.START"
         const val ACTION_START_SHIZUKU = "com.rumblebot.android.action.START_SHIZUKU"
+        const val ACTION_START_ACCESSIBILITY = "com.rumblebot.android.action.START_ACCESSIBILITY"
         const val ACTION_TOGGLE_RUN = "com.rumblebot.android.action.TOGGLE_RUN"
         const val ACTION_STOP = "com.rumblebot.android.action.STOP"
         const val EXTRA_RESULT_CODE = "result_code"

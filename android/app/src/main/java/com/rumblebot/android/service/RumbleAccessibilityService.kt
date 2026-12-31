@@ -2,15 +2,20 @@ package com.rumblebot.android.service
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.graphics.Bitmap
 import android.graphics.Path
+import android.os.Build
 import android.util.Log
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import com.rumblebot.android.core.Frame
 import com.rumblebot.android.core.PointD
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.math.hypot
 import kotlin.random.Random
@@ -35,12 +40,86 @@ class RumbleAccessibilityService : AccessibilityService() {
         // No ongoing speech or feedback to interrupt.
     }
 
+    private val captureMutex = Mutex()
+    private val screenshotExecutor = Executors.newSingleThreadExecutor()
+
     override fun onDestroy() {
+        screenshotExecutor.shutdownNow()
         if (instance === this) {
             instance = null
             onConnectionChanged?.invoke(false)
         }
         super.onDestroy()
+    }
+
+    /**
+     * Captures the screen via AccessibilityService.takeScreenshot() on Android 11+ (API 30+),
+     * avoiding any separate MediaProjection screen-recording permission dialog.
+     */
+    suspend fun captureFrame(): Frame? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return captureMutex.withLock {
+            for (attempt in 1..3) {
+                val outcome = withTimeoutOrNull(1800L) {
+                    suspendCancellableCoroutine<Pair<Frame?, Int>> { continuation ->
+                        try {
+                            takeScreenshot(
+                                Display.DEFAULT_DISPLAY,
+                                screenshotExecutor,
+                                object : TakeScreenshotCallback {
+                                    override fun onSuccess(screenshot: ScreenshotResult) {
+                                        var hw: Bitmap? = null
+                                        var soft: Bitmap? = null
+                                        val frame = try {
+                                            hw = Bitmap.wrapHardwareBuffer(
+                                                screenshot.hardwareBuffer,
+                                                screenshot.colorSpace
+                                            )
+                                            soft = hw?.copy(Bitmap.Config.ARGB_8888, false)
+                                            soft?.let { Frame.fromBitmap(it) }
+                                        } catch (e: Exception) {
+                                            Log.w(TAG, "takeScreenshot decode failed: ${e.message}")
+                                            null
+                                        } finally {
+                                            soft?.recycle()
+                                            hw?.recycle()
+                                            try {
+                                                screenshot.hardwareBuffer.close()
+                                            } catch (_: Exception) {
+                                            }
+                                        }
+                                        if (continuation.isActive) {
+                                            continuation.resume(Pair(frame, 0))
+                                        }
+                                    }
+
+                                    override fun onFailure(errorCode: Int) {
+                                        Log.w(TAG, "takeScreenshot failed code=$errorCode")
+                                        if (continuation.isActive) {
+                                            continuation.resume(Pair(null, errorCode))
+                                        }
+                                    }
+                                }
+                            )
+                        } catch (e: Exception) {
+                            Log.w(TAG, "takeScreenshot threw: ${e.message}")
+                            if (continuation.isActive) {
+                                continuation.resume(Pair(null, -1))
+                            }
+                        }
+                    }
+                }
+                val frame = outcome?.first
+                if (frame != null) return@withLock frame
+                val err = outcome?.second ?: -1
+                if (err == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && attempt < 3) {
+                    delay(220L)
+                } else {
+                    break
+                }
+            }
+            null
+        }
     }
 
     suspend fun tap(point: PointD, durationMs: Long = 60L): Boolean {

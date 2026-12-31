@@ -252,10 +252,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleAutoStartIntent(intent: Intent?) {
         if (intent?.getBooleanExtra("auto_start_bot", false) != true) return
-        if (selectedControlMethod != ControlMethod.SHIZUKU) return
-        ShizukuController.bindServiceIfPossible()
+        val action = when {
+            selectedControlMethod == ControlMethod.SHIZUKU -> {
+                ShizukuController.bindServiceIfPossible()
+                ScreenCaptureService.ACTION_START_SHIZUKU
+            }
+            selectedControlMethod == ControlMethod.ACCESSIBILITY &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                RumbleAccessibilityService.isConnected ->
+                ScreenCaptureService.ACTION_START_ACCESSIBILITY
+            else -> return
+        }
         val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
-            action = ScreenCaptureService.ACTION_START_SHIZUKU
+            this.action = action
             putExtra(ScreenCaptureService.EXTRA_AUTO_RUN, true)
         }
         ContextCompat.startForegroundService(this, serviceIntent)
@@ -392,6 +401,14 @@ class MainActivity : AppCompatActivity() {
             ShizukuController.bindServiceIfPossible()
             val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
                 action = ScreenCaptureService.ACTION_START_SHIZUKU
+            }
+            ContextCompat.startForegroundService(this, serviceIntent)
+            Toast.makeText(this, hint, Toast.LENGTH_SHORT).show()
+            refreshStatus()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Android 11+ AccessibilityService uses takeScreenshot() — no MediaProjection popup needed!
+            val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
+                action = ScreenCaptureService.ACTION_START_ACCESSIBILITY
             }
             ContextCompat.startForegroundService(this, serviceIntent)
             Toast.makeText(this, hint, Toast.LENGTH_SHORT).show()

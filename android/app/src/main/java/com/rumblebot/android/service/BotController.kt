@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.os.Build
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
@@ -82,10 +83,13 @@ class BotController(
 
     private val device = object : FullGameDevice {
         override suspend fun capture(): Frame? {
-            return if (activeMethod == ControlMethod.SHIZUKU) {
-                ShizukuController.captureFrame() ?: captureService.getLatestFrame()
-            } else {
-                captureService.getLatestFrame()
+            return when {
+                activeMethod == ControlMethod.SHIZUKU ->
+                    ShizukuController.captureFrame() ?: captureService.getLatestFrame()
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                    RumbleAccessibilityService.instance?.captureFrame() ?: captureService.getLatestFrame()
+                else ->
+                    captureService.getLatestFrame()
             }
         }
 
@@ -221,7 +225,9 @@ class BotController(
             }
 
             delay(Random.nextLong(80L, 105L))
-            val held = captureService.getLatestFrame() ?: before
+            val held = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) acc.captureFrame() else null)
+                ?: captureService.getLatestFrame()
+                ?: before
             val overlay = DeploymentOverlay.detect(before, held, hud, overlayTop)
             val enemy = enemyTargetPlanner.target(
                         held,
