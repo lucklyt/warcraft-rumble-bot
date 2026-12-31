@@ -258,6 +258,29 @@ class PerceptionCoreTest {
         val greenBuf = CanvasBuffer(w, h)
         greenBuf.fillRect(110, 1760, 440, 1860, 40, 200, 60)
         assertNull(AutomationEngine.findYellowMapClaimButton(greenBuf.toFrame()))
+
+        // Upper daily-reward "领取奖励!" pill (y=1750) + right "竞技" pill (y=1980) with NO lower-left yellow pill -> null
+        val dailyOnlyBuf = CanvasBuffer(w, h)
+        dailyOnlyBuf.fillRect(60, 1705, 420, 1795, 240, 195, 40) // upper daily reward pill
+        dailyOnlyBuf.fillRect(600, 1930, 960, 2030, 240, 195, 40) // right-side "竞技" pill
+        assertNull("Upper daily reward pill must be ignored when aligned with 竞技 row", AutomationEngine.findYellowMapClaimButton(dailyOnlyBuf.toFrame()))
+
+        // Both upper daily-reward pill (y=1750) and lower-left quest "领取!" pill (y=1980) -> picks lower-left pill!
+        dailyOnlyBuf.fillRect(60, 1930, 460, 2030, 240, 195, 40)
+        val questHit = AutomationEngine.findYellowMapClaimButton(dailyOnlyBuf.toFrame())
+        assertNotNull("Lower-row quest claim pill aligned with 竞技 must be detected", questHit)
+        assertTrue("Expected Y near 1980, got ${questHit!!.y}", abs(questHit.y - 1980.0) <= 20.0)
+
+        // OCR token test: ignore upper "领取奖励!" and pick lower-row "领取!" aligned with "竞技"
+        val vp = RectD(0.0, 0.0, 1206.0, 2622.0)
+        val arenaTok = TextToken("竞技", 0.98f, RectD(760.0, 2120.0, 160.0, 70.0))
+        val dailyTok = TextToken("领取奖励!", 0.98f, RectD(180.0, 1890.0, 200.0, 60.0))
+        assertNull(AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(arenaTok, dailyTok), vp)))
+
+        val questTok = TextToken("领取!", 0.98f, RectD(220.0, 2120.0, 160.0, 70.0))
+        val pickedTok = AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(arenaTok, dailyTok, questTok), vp))
+        assertNotNull(pickedTok)
+        assertEquals(questTok.rect, pickedTok!!.rect)
     }
 
     @Test

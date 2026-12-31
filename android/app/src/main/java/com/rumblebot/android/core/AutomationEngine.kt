@@ -528,19 +528,23 @@ class AutomationEngine(
             tap(claimBtn, 1300L)
             return true
         }
-        // Do NOT tap the Map screen's daily-reward "领取奖励!" button (it accidentally opens the XP tome picker).
+        // On the Map screen, ignore the upper daily-reward "领取奖励!" button (which opens the XP tome picker),
+        // but still allow clicking the lower-row normal quest "领取!" button aligned with "竞技".
         val isMapScreen = NavigationPage.recognize(t, frame) == NavigationPage.Map ||
             (t.has("地图", zone = TextZone.FOOTER) && t.has("竞技", zone = TextZone.FOOTER))
-        if (!isMapScreen) {
-            (t.find("领取奖励", zone = TextZone.LOWER) ?: claimBtn)?.let {
-                if (phase == AutomationPhase.BATTLE) {
-                    missingBattleFrames = 0
-                    transition(AutomationPhase.RECOVERY)
-                }
-                emit("I", "点击领取奖励")
-                tap(it, 1300L)
-                return true
+        val mapOrPopupClaim = if (isMapScreen) {
+            findMapQuestClaimToken(t)
+        } else {
+            t.find("领取奖励", zone = TextZone.LOWER) ?: claimBtn
+        }
+        mapOrPopupClaim?.let {
+            if (phase == AutomationPhase.BATTLE) {
+                missingBattleFrames = 0
+                transition(AutomationPhase.RECOVERY)
             }
+            emit("I", if (isMapScreen) "点击地图任务领取按钮" else "点击领取奖励")
+            tap(it, 1300L)
+            return true
         }
 
         // 11. Guard transient HUD loss during battle
@@ -618,8 +622,16 @@ class AutomationEngine(
 
         return when (navigation.decide(page, navigationTarget, fingerprint)) {
             NavigationAction.PROCEED -> {
-                // Intentionally skip the Map screen's yellow daily-reward "领取奖励!" pill
-                // so the bot never accidentally triggers the daily XP tome picker.
+                // On the Map screen, only tap a yellow quest "领取!" pill aligned on the same row as "竞技",
+                // never the upper daily-reward "领取奖励!" pill next to the 3 glowing tome books.
+                if (page == NavigationPage.Map) {
+                    val arenaY = t.find("竞技", zone = TextZone.FOOTER)?.center?.y
+                    findYellowMapClaimButton(frame, arenaY)?.let { claimCenter ->
+                        emit("I", "快检命中地图任务黄色领取按钮，立即领取")
+                        tapPoint(claimCenter, 1200L)
+                        return true
+                    }
+                }
                 when (navigationTarget) {
                     is NavigationOwner.Seasonal -> seasonal(frame, t)
                     NavigationOwner.Arclight -> arclight(frame, t, page)
@@ -1480,6 +1492,20 @@ class AutomationEngine(
             return settlementReward(t, frame)
         }
 
+        internal fun findMapQuestClaimToken(t: TextSnapshot): TextToken? {
+            val arena = t.find("竞技", zone = TextZone.FOOTER) ?: return null
+            return t.tokens
+                .filter { tok ->
+                    if (tok.confidence < 0.25f) return@filter false
+                    if (!TextZone.FOOTER.contains(tok.rect.midY, t.viewport)) return@filter false
+                    if (tok.center.x >= t.viewport.midX) return@filter false
+                    val c = TextSnapshot.cleaned(tok.text)
+                    c.contains("领取") && !c.contains("奖励") &&
+                        kotlin.math.abs(tok.center.y - arena.center.y) <= maxOf(arena.rect.height, tok.rect.height) * 1.6
+                }
+                .maxByOrNull { it.confidence }
+        }
+
         fun hasPurpleXpGem(frame: Frame, gainRect: RectD): Boolean {
             val h = gainRect.height.coerceAtLeast(16.0)
             val region = RectD(
@@ -1533,10 +1559,31 @@ class AutomationEngine(
          * using color + crisp dark top/bottom borders + rightward trace across empty/drain track
          * to the metallic end cap. Independent of screen resolution, aspect ratio, and notch insets.
          */
-        internal fun findYellowMapClaimButton(frame: Frame): PointD? {
+        internal fun findYellowMapClaimButton(frame: Frame, arenaCenterY: Double? = null): PointD? {
             val b = frame.contentBounds
-            // Search the broad lower-left half and locate the yellow button pill via connected components
-            // so tall phones/tablets don't miss a shifted button or tap a fixed rectangle center.
+            val step = maxOf(3, (b.width / 180.0).toInt())
+            // Anchor on the right-side yellow "竞技" pill so we strictly reject the upper daily-reward "领取奖励!" row.
+            val rowAnchorY = arenaCenterY ?: run {
+                val rightSearch = RectD(
+                    b.minX + b.width * 0.50,
+                    b.minY + b.height * 0.65,
+                    b.width * 0.48,
+                    b.height * 0.30
+                )
+                if (rightSearch.isEmpty) null else {
+                    PixelComponents.find(frame, rightSearch, step) { r, g, bl ->
+                        r > 180.0 && g > 140.0 && bl < 90.0 && r > bl * 2.2
+                    }.filter { comp ->
+                        val r = comp.rect
+                        if (r.width < b.width * 0.16 || r.width > b.width * 0.50 || r.height <= 0.0) return@filter false
+                        val aspect = r.width / r.height
+                        val fill = comp.count.toDouble() / (maxOf(1.0, r.width / step.toDouble()) * maxOf(1.0, r.height / step.toDouble()))
+                        aspect in 1.8..6.8 && fill >= 0.45
+                    }.maxByOrNull { it.count }?.rect?.midY
+                }
+            }
+
+            // Search the broad lower-left half and locate the yellow quest "领取!" pill via connected components.
             val search = RectD(
                 b.minX + b.width * 0.02,
                 b.minY + b.height * 0.65,
@@ -1544,19 +1591,22 @@ class AutomationEngine(
                 b.height * 0.30
             )
             if (search.isEmpty) return null
-            val step = maxOf(3, (b.width / 180.0).toInt())
             val components = PixelComponents.find(frame, search, step) { r, g, bl ->
                 r > 180.0 && g > 140.0 && bl < 90.0 && r > bl * 2.2
             }
+            val minFill = if (rowAnchorY != null) 0.22 else 0.45
             val best = components
                 .filter { comp ->
                     val r = comp.rect
                     if (r.width < b.width * 0.16 || r.width > b.width * 0.50 || r.height <= 0.0) return@filter false
+                    if (rowAnchorY != null && kotlin.math.abs(r.midY - rowAnchorY) > maxOf(r.height * 1.1, b.height * 0.045)) {
+                        return@filter false
+                    }
                     val aspect = r.width / r.height
                     val cellCols = maxOf(1.0, r.width / step.toDouble())
                     val cellRows = maxOf(1.0, r.height / step.toDouble())
                     val fill = comp.count.toDouble() / (cellCols * cellRows)
-                    aspect in 1.8..6.8 && fill >= 0.45
+                    aspect in 1.8..6.8 && fill >= minFill
                 }
                 .maxByOrNull { it.count }
                 ?: return null
