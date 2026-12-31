@@ -528,14 +528,19 @@ class AutomationEngine(
             tap(claimBtn, 1300L)
             return true
         }
-        (t.find("领取奖励", zone = TextZone.LOWER) ?: claimBtn)?.let {
-            if (phase == AutomationPhase.BATTLE) {
-                missingBattleFrames = 0
-                transition(AutomationPhase.RECOVERY)
+        // Do NOT tap the Map screen's daily-reward "领取奖励!" button (it accidentally opens the XP tome picker).
+        val isMapScreen = NavigationPage.recognize(t, frame) == NavigationPage.Map ||
+            (t.has("地图", zone = TextZone.FOOTER) && t.has("竞技", zone = TextZone.FOOTER))
+        if (!isMapScreen) {
+            (t.find("领取奖励", zone = TextZone.LOWER) ?: claimBtn)?.let {
+                if (phase == AutomationPhase.BATTLE) {
+                    missingBattleFrames = 0
+                    transition(AutomationPhase.RECOVERY)
+                }
+                emit("I", "点击领取奖励")
+                tap(it, 1300L)
+                return true
             }
-            emit("I", "点击领取奖励")
-            tap(it, 1300L)
-            return true
         }
 
         // 11. Guard transient HUD loss during battle
@@ -613,13 +618,8 @@ class AutomationEngine(
 
         return when (navigation.decide(page, navigationTarget, fingerprint)) {
             NavigationAction.PROCEED -> {
-                if (page == NavigationPage.Map) {
-                    findYellowMapClaimButton(frame)?.let { claimCenter ->
-                        emit("I", "快检命中地图黄色领取按钮，立即领取")
-                        tapPoint(claimCenter, 1200L)
-                        return true
-                    }
-                }
+                // Intentionally skip the Map screen's yellow daily-reward "领取奖励!" pill
+                // so the bot never accidentally triggers the daily XP tome picker.
                 when (navigationTarget) {
                     is NavigationOwner.Seasonal -> seasonal(frame, t)
                     NavigationOwner.Arclight -> arclight(frame, t, page)
