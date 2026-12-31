@@ -249,7 +249,9 @@ class PerceptionCoreTest {
         val yellowBuf = CanvasBuffer(w, h)
         // Shifted yellow "Claim" pill button in lower-left
         yellowBuf.fillRect(110, 1760, 440, 1860, 240, 195, 40)
-        val hit = AutomationEngine.findYellowMapClaimButton(yellowBuf.toFrame())
+        // Without a right-side "竞技" row anchor, an unanchored yellow pill must be rejected
+        assertNull("Unanchored yellow pill without 竞技 row must be rejected", AutomationEngine.findYellowMapClaimButton(yellowBuf.toFrame()))
+        val hit = AutomationEngine.findYellowMapClaimButton(yellowBuf.toFrame(), arenaCenterY = 1810.0)
         assertNotNull(hit)
         assertTrue("Expected X near 275, got ${hit!!.x}", abs(hit.x - 275.0) <= 12.0)
         assertTrue("Expected Y near 1810, got ${hit.y}", abs(hit.y - 1810.0) <= 12.0)
@@ -257,7 +259,7 @@ class PerceptionCoreTest {
         // Green button should be rejected
         val greenBuf = CanvasBuffer(w, h)
         greenBuf.fillRect(110, 1760, 440, 1860, 40, 200, 60)
-        assertNull(AutomationEngine.findYellowMapClaimButton(greenBuf.toFrame()))
+        assertNull(AutomationEngine.findYellowMapClaimButton(greenBuf.toFrame(), arenaCenterY = 1810.0))
 
         // Upper daily-reward "领取奖励!" pill (y=1750) + right "竞技" pill (y=1980) with NO lower-left yellow pill -> null
         val dailyOnlyBuf = CanvasBuffer(w, h)

@@ -624,7 +624,7 @@ class AutomationEngine(
             NavigationAction.PROCEED -> {
                 // On the Map screen, only tap a yellow quest "领取!" pill aligned on the same row as "竞技",
                 // never the upper daily-reward "领取奖励!" pill next to the 3 glowing tome books.
-                if (page == NavigationPage.Map) {
+                if (page == NavigationPage.Map && !t.has("加载中")) {
                     val arenaY = t.find("竞技", zone = TextZone.FOOTER)?.center?.y
                     findYellowMapClaimButton(frame, arenaY)?.let { claimCenter ->
                         emit("I", "快检命中地图任务黄色领取按钮，立即领取")
@@ -1562,7 +1562,8 @@ class AutomationEngine(
         internal fun findYellowMapClaimButton(frame: Frame, arenaCenterY: Double? = null): PointD? {
             val b = frame.contentBounds
             val step = maxOf(3, (b.width / 180.0).toInt())
-            // Anchor on the right-side yellow "竞技" pill so we strictly reject the upper daily-reward "领取奖励!" row.
+            // Anchor strictly on the right-side yellow "竞技" pill so we never click an unanchored
+            // upper daily-reward "领取奖励!" pill on fade-in or partial frames.
             val rowAnchorY = arenaCenterY ?: run {
                 val rightSearch = RectD(
                     b.minX + b.width * 0.50,
@@ -1581,7 +1582,7 @@ class AutomationEngine(
                         aspect in 1.8..6.8 && fill >= 0.45
                     }.maxByOrNull { it.count }?.rect?.midY
                 }
-            }
+            } ?: return null
 
             // Search the broad lower-left half and locate the yellow quest "领取!" pill via connected components.
             val search = RectD(
@@ -1594,19 +1595,18 @@ class AutomationEngine(
             val components = PixelComponents.find(frame, search, step) { r, g, bl ->
                 r > 180.0 && g > 140.0 && bl < 90.0 && r > bl * 2.2
             }
-            val minFill = if (rowAnchorY != null) 0.22 else 0.45
             val best = components
                 .filter { comp ->
                     val r = comp.rect
                     if (r.width < b.width * 0.16 || r.width > b.width * 0.50 || r.height <= 0.0) return@filter false
-                    if (rowAnchorY != null && kotlin.math.abs(r.midY - rowAnchorY) > maxOf(r.height * 1.1, b.height * 0.045)) {
+                    if (kotlin.math.abs(r.midY - rowAnchorY) > maxOf(r.height * 1.1, b.height * 0.045)) {
                         return@filter false
                     }
                     val aspect = r.width / r.height
                     val cellCols = maxOf(1.0, r.width / step.toDouble())
                     val cellRows = maxOf(1.0, r.height / step.toDouble())
                     val fill = comp.count.toDouble() / (cellCols * cellRows)
-                    aspect in 1.8..6.8 && fill >= minFill
+                    aspect in 1.8..6.8 && fill >= 0.22
                 }
                 .maxByOrNull { it.count }
                 ?: return null
