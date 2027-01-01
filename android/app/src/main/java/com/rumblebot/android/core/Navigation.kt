@@ -1,9 +1,15 @@
 package com.rumblebot.android.core
 
-enum class SeasonalEvent(val title: String) {
-    HALLOWEEN("万圣节"),
-    WINTER("冬幕节"),
-    ARTHAS("阿尔萨斯")
+enum class SeasonalEvent(val title: String, val keywords: List<String>) {
+    HALLOWEEN("万圣节", listOf("万圣节", "hallow'send", "hallowsend", "halloween")),
+    WINTER("冬幕节", listOf("冬幕节", "winterveil")),
+    ARTHAS("阿尔萨斯", listOf("阿尔萨斯", "arthas", "lichking"));
+
+    fun title(lang: AppLanguage): String = if (!lang.isEnglish) title else when (this) {
+        HALLOWEEN -> "Hallow's End"
+        WINTER -> "Winter Veil"
+        ARTHAS -> "Arthas"
+    }
 }
 
 sealed class NavigationOwner {
@@ -13,12 +19,14 @@ sealed class NavigationOwner {
     data class Seasonal(val event: SeasonalEvent) : NavigationOwner()
 
     val title: String
-        get() = when (this) {
-            Arena -> "竞技"
-            Quests -> "普通任务"
-            Arclight -> "弧光任务"
-            is Seasonal -> event.title
-        }
+        get() = title(AppLanguage.ZH)
+
+    fun title(lang: AppLanguage): String = when (this) {
+        Arena -> if (lang.isEnglish) "PvP" else "竞技"
+        Quests -> if (lang.isEnglish) "Quests" else "普通任务"
+        Arclight -> if (lang.isEnglish) "Arclight" else "弧光任务"
+        is Seasonal -> event.title(lang)
+    }
 
     companion object {
         fun target(mode: String, questsExhausted: Boolean = false): NavigationOwner = when (mode) {
@@ -47,7 +55,10 @@ sealed class NavigationPage {
     data object Protected : NavigationPage()
 
     val title: String
-        get() = when (this) {
+        get() = title(AppLanguage.ZH)
+
+    fun title(lang: AppLanguage): String = if (!lang.isEnglish) {
+        when (this) {
             Map -> "地图"
             Arena -> "竞技页面"
             Quests -> "普通任务页面"
@@ -60,74 +71,92 @@ sealed class NavigationPage {
             Authentication -> "账号选择或登录页面"
             Protected -> "匹配、战斗或结算页面"
         }
+    } else {
+        when (this) {
+            Map -> "Map"
+            Arena -> "PvP"
+            Quests -> "Quests"
+            Arclight -> "Arclight Surge"
+            is Seasonal -> (event?.title(lang) ?: "Event")
+            UnownedDetail -> "Event Detail"
+            Other -> "Other Page"
+            Unknown -> "Unknown"
+            Loading -> "Loading"
+            Authentication -> "Login / Account"
+            Protected -> "Queue / Battle / Settlement"
+        }
+    }
 
     companion object {
-        private val MATCHING_KEYWORDS = listOf("正在寻找伙伴", "正在为你匹配", "匹配中", "正在匹配", "正在寻找对手")
-        private val OTHER_PANELS = listOf("商店", "军队", "公会", "地下城", "收藏")
+        fun isMatching(t: TextSnapshot): Boolean = GameText.hasMatching(t)
 
-        fun isMatching(t: TextSnapshot): Boolean = MATCHING_KEYWORDS.any { t.has(it) }
-
-        fun isAuthentication(t: TextSnapshot): Boolean =
-            t.has("选择通行证") || t.has("以游客身份继续") || t.has("登录或创建") ||
-                (t.has("战网通行证") && t.has("登录"))
+        fun isAuthentication(t: TextSnapshot): Boolean = GameText.hasAuthentication(t)
 
         fun recognize(t: TextSnapshot, frame: Frame? = null): NavigationPage {
             if (isAuthentication(t)) return Authentication
             val hasTimer = t.hasTimer
-            if (isMatching(t) || hasTimer || t.has("暂停") ||
-                (t.has("重来") && t.has("投降")) ||
-                t.has("继续", zone = TextZone.LOWER) ||
-                t.find("胜利", exact = true, zone = TextZone.CONTENT) != null ||
-                t.find("失败", exact = true, zone = TextZone.CONTENT) != null ||
-                t.find("平局", exact = true, zone = TextZone.CONTENT) != null
+            val isLoadingText = GameText.hasLoading(t)
+            if (isMatching(t) || hasTimer || (!isLoadingText && GameText.hasPause(t)) ||
+                (t.hasAny(GameText.RESTART) && t.hasAny(GameText.SURRENDER)) ||
+                GameText.hasContinue(t, TextZone.LOWER) ||
+                GameText.findVictory(t, TextZone.CONTENT) != null ||
+                GameText.findDefeat(t, TextZone.CONTENT) != null ||
+                GameText.findDraw(t, TextZone.CONTENT) != null
             ) {
                 return Protected
             }
 
-            val event = SeasonalEvent.entries.firstOrNull { t.has(it.title, zone = TextZone.HEADER) }
-            val detail = t.has("开始", zone = TextZone.LOWER) && t.has("返回", zone = TextZone.FOOTER)
-            val queue = t.has("队列", zone = TextZone.LOWER)
-            val cooperative = t.has("普通难度合作") || t.has("英雄难度合作")
+            val event = SeasonalEvent.entries.firstOrNull { ev ->
+                t.hasAny(ev.keywords, zone = TextZone.HEADER)
+            }
+            val detail = GameText.hasStartOrPlay(t, TextZone.LOWER) && GameText.hasBack(t, TextZone.FOOTER)
+            val queue = GameText.hasQueue(t, TextZone.LOWER)
+            val cooperative = t.hasAny(GameText.NORMAL_COOP) || t.hasAny(GameText.HEROIC_COOP)
             if (AutomationEngine.eventList(t) || cooperative ||
-                (event != null && (detail || queue || t.has("挑战", zone = TextZone.TABS) || t.has("奖励", zone = TextZone.TABS)))
+                (event != null && (detail || queue || t.hasAny(GameText.CHALLENGES_TAB, zone = TextZone.TABS) || t.hasAny(GameText.REWARDS_TAB, zone = TextZone.TABS)))
             ) {
                 return Seasonal(event)
             }
 
-            if (t.has("乱斗", zone = TextZone.LOWER) || t.has("好友决斗") ||
-                (t.has("竞技", zone = TextZone.CONTENT) && (t.has("赛季") || detail || queue))
-            ) {
+            if (GameText.isArenaScreen(t)) {
                 return Arena
             }
 
             if (ArclightPage.matches(t, frame)) return Arclight
 
-            if (t.has("选择任务") || t.has("每日任务") ||
-                (t.has("任务", zone = TextZone.CONTENT) &&
-                    (t.has("经验") || t.has("开始", zone = TextZone.LOWER) || detail || queue))
-            ) {
+            if (GameText.isQuestsScreen(t)) {
                 return Quests
             }
 
-            if (OTHER_PANELS.any { t.find(it, exact = true, zone = TextZone.CONTENT) != null }) {
+            if (GameText.OTHER_PANELS.any { t.find(it, exact = true, zone = TextZone.CONTENT) != null }) {
                 return Other
             }
 
-            if (t.has("地图", zone = TextZone.FOOTER) ||
-                t.has("新奖励", zone = TextZone.FOOTER) ||
-                (t.find("任务", exact = false, zone = TextZone.FOOTER) != null &&
-                    (t.has("竞技", zone = TextZone.FOOTER) || t.has("奖励", zone = TextZone.FOOTER)))
+            if (GameText.hasMapTab(t, TextZone.FOOTER) ||
+                t.hasAny(GameText.NEW_REWARD, zone = TextZone.FOOTER) ||
+                (GameText.hasQuestFooter(t, TextZone.FOOTER) &&
+                    (GameText.hasArenaFooter(t, TextZone.FOOTER) || t.hasAny(GameText.REWARD_WORD, zone = TextZone.FOOTER))) ||
+                (GameText.hasArenaFooter(t, TextZone.FOOTER) &&
+                    !GameText.hasBack(t, TextZone.FOOTER) &&
+                    !GameText.hasRumble(t, TextZone.LOWER) &&
+                    !GameText.hasStartOrPlay(t, TextZone.LOWER)) ||
+                (frame != null &&
+                    !isLoadingText &&
+                    !GameText.hasBack(t, TextZone.FOOTER) &&
+                    !detail &&
+                    !queue &&
+                    AutomationEngine.hasMapButtonRowVisual(frame))
             ) {
                 return Map
             }
 
             if (detail || queue) return UnownedDetail
-            if (t.has("返回", zone = TextZone.FOOTER) || t.has("关闭", zone = TextZone.ANY)) return Other
+            if (GameText.hasBack(t, TextZone.FOOTER) || GameText.findClose(t, TextZone.ANY) != null) return Other
 
             val words = t.tokens.filter { it.confidence >= 0.25f }.map { it.text.uppercase() }
             val splash = words.any { it.contains("BLIZZARD") || it.contains("ENTERTAINMENT") } ||
                 (words.any { it.contains("WARCRAFT") } && words.any { it.contains("RUMBLE") })
-            if (t.has("加载") || t.has("连接中") || words.size < 3 || (words.size < 8 && splash)) {
+            if (isLoadingText || words.size < 3 || (words.size < 8 && splash)) {
                 return Loading
             }
             return Unknown

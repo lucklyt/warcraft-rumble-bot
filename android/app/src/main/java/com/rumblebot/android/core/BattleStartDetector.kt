@@ -37,18 +37,46 @@ class BattleStartDetector {
             ?.rect
     }
 
+    fun findStrictDisc(frame: Frame): RectD? {
+        val c = frame.contentBounds
+        val search = RectD(
+            c.minX + c.width * 0.28,
+            c.minY + c.height * 0.64,
+            c.width * 0.44,
+            c.height * 0.34
+        )
+        val step = max(3, (c.width / 220.0).toInt())
+        val components = PixelComponents.find(frame, search, step) { r, g, b ->
+            r > 180.0 && g > 130.0 && b < 120.0 && r > b * 1.9
+        }
+        return components
+            .filter { comp ->
+                val r = comp.rect
+                val aspect = if (r.height > 0.0) r.width / r.height else 0.0
+                val fill = (comp.count * step * step).toDouble() / max(1.0, r.width * r.height)
+                r.width in (c.width * 0.12)..(c.width * 0.38) &&
+                    r.height in (c.width * 0.09)..(c.width * 0.36) &&
+                    aspect in 0.65..1.55 &&
+                    abs(r.midX - c.midX) < c.width * 0.12 &&
+                    r.midY >= c.minY + c.height * 0.72 &&
+                    fill >= 0.35
+            }
+            .maxByOrNull { it.count }
+            ?.rect
+    }
+
     fun find(frame: Frame, text: TextSnapshot, templates: TemplateLibrary): TemplateMatch? {
         if (AutomationEngine.eventList(text) ||
-            text.has("返回", zone = TextZone.FOOTER) ||
-            text.has("奖励任务") ||
-            text.has("选择任务")
+            GameText.hasBack(text, TextZone.FOOTER) ||
+            text.hasAny(listOf("奖励任务", "bonusquest", "时间剩余", "timeremaining")) ||
+            GameText.isQuestSelectionHint(text)
         ) {
             return null
         }
 
         val candidates = text.tokens.filter {
-            it.confidence >= 0.25f &&
-                TextSnapshot.cleaned(it.text).trim('!') == "开始" &&
+            it.confidence >= 0.05f &&
+                GameText.isBattleStartLabel(it.text) &&
                 TextZone.LOWER.contains(it.rect.midY, text.viewport)
         }
 

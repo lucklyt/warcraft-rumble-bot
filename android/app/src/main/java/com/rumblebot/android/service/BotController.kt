@@ -14,6 +14,7 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.rumblebot.android.core.AppLanguage
 import com.rumblebot.android.core.AutomationEngine
 import com.rumblebot.android.core.CardRole
 import com.rumblebot.android.core.CombatHUD
@@ -55,7 +56,7 @@ class BotController(
     private val configStore = ConfigStore(captureService)
     private val energyRecognizer by lazy { EnergyRecognizer.fromAssets(captureService.assets) }
     private val talentMatcher by lazy { TalentFingerprintMatcher.fromAssets(captureService.assets) }
-    private val textRecognizer by lazy { TextRecognizer() }
+    private val textRecognizer by lazy { TextRecognizer(languageProvider = { configStore.load().appLanguage }) }
     private val templates by lazy { TemplateLibrary(captureService.assets) }
     private val enemyTargetPlanner = EnemyTargetPlanner()
 
@@ -429,13 +430,14 @@ class BotController(
     fun start(overrideConfig: EngineConfig? = null) {
         if (isRunning) return
         val config = overrideConfig ?: configStore.load()
+        val isEn = config.appLanguage.isEnglish
         activeMethod = config.controllerType
         if (activeMethod == ControlMethod.ACCESSIBILITY && !RumbleAccessibilityService.isConnected) {
-            onSnapshot(latestSnapshot.copy(running = false, status = "请先开启无障碍服务"))
+            onSnapshot(latestSnapshot.copy(running = false, status = if (isEn) "Enable Accessibility first" else "请先开启无障碍服务"))
             return
         }
         if (activeMethod == ControlMethod.SHIZUKU && ShizukuController.isRunning() && !ShizukuController.hasPermission()) {
-            onSnapshot(latestSnapshot.copy(running = false, status = "请先授权 Shizuku"))
+            onSnapshot(latestSnapshot.copy(running = false, status = if (isEn) "Grant Shizuku first" else "请先授权 Shizuku"))
             return
         }
         val previousJob = job
@@ -444,7 +446,7 @@ class BotController(
             previousJob?.cancel()
             previousJob?.join()
             if (activeMethod == ControlMethod.SHIZUKU && !ShizukuController.ensureReady()) {
-                val err = latestSnapshot.copy(running = false, status = "Shizuku 服务连接失败")
+                val err = latestSnapshot.copy(running = false, status = if (isEn) "Shizuku connection failed" else "Shizuku 服务连接失败")
                 latestSnapshot = err
                 onSnapshot(err)
                 onSnapshotGlobal?.invoke(err)
@@ -481,7 +483,10 @@ class BotController(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "AutomationEngine error", e)
-                val err = latestSnapshot.copy(running = false, status = "运行异常：${e.message ?: "未知"}")
+                val err = latestSnapshot.copy(
+                    running = false,
+                    status = if (isEn) "Error: ${e.message ?: "unknown"}" else "运行异常：${e.message ?: "未知"}"
+                )
                 configStore.saveStatistics(err.statistics)
                 latestSnapshot = err
                 onSnapshot(err)
@@ -516,7 +521,8 @@ class BotController(
         job?.cancel()
         job = null
         configStore.saveStatistics(latestSnapshot.statistics)
-        val stopped = latestSnapshot.copy(running = false, status = "已停止")
+        val isEn = configStore.load().appLanguage.isEnglish
+        val stopped = latestSnapshot.copy(running = false, status = if (isEn) "Stopped" else "已停止")
         latestSnapshot = stopped
         onSnapshot(stopped)
         onSnapshotGlobal?.invoke(stopped)

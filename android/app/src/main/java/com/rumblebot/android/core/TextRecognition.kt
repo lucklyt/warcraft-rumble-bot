@@ -3,7 +3,9 @@ package com.rumblebot.android.core
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.max
 
@@ -38,20 +40,28 @@ class TextSnapshot(
     val hasTimer: Boolean
         get() = tokens.any { token ->
             val cleanedText = cleaned(token.text)
+            val spaced = token.text.replace("\u3000", " ").replace("：", ":").trim()
             TextZone.HEADER.contains(token.rect.midY, viewport) &&
                 !cleanedText.contains("场") &&
                 !cleanedText.contains("胜") &&
                 !cleanedText.contains("负") &&
                 !cleanedText.contains("识别") &&
                 !cleanedText.contains("运行") &&
-                TIMER_REGEX.containsMatchIn(cleanedText)
+                !cleanedText.contains("g·") &&
+                !cleanedText.contains("stop") &&
+                !cleanedText.contains("idle") &&
+                !cleanedText.contains("slot") &&
+                !cleanedText.contains("running") &&
+                !cleanedText.contains("detect") &&
+                TIMER_REGEX.containsMatchIn(spaced)
         }
 
     fun find(target: String, exact: Boolean = false, zone: TextZone = TextZone.ANY): TextToken? {
         val cleanedTarget = cleaned(target)
+        val minConf = if (cleanedTarget.length >= 2) 0.05f else 0.25f
         return tokens
             .filter {
-                it.confidence >= 0.25f &&
+                it.confidence >= minConf &&
                     zone.contains(it.rect.midY, viewport) &&
                     if (exact) cleaned(it.text) == cleanedTarget
                     else cleaned(it.text).contains(cleanedTarget)
@@ -62,32 +72,66 @@ class TextSnapshot(
     fun has(target: String, zone: TextZone = TextZone.ANY): Boolean =
         find(target, zone = zone) != null
 
+    fun findAny(targets: List<String>, exact: Boolean = false, zone: TextZone = TextZone.ANY): TextToken? =
+        targets.mapNotNull { find(it, exact = exact, zone = zone) }
+            .maxByOrNull { it.confidence }
+
+    fun hasAny(targets: List<String>, exact: Boolean = false, zone: TextZone = TextZone.ANY): Boolean =
+        findAny(targets, exact = exact, zone = zone) != null
+
     companion object {
         // Reject HH:MM:SS elapsed runtime strings (like our own overlay's "6:20:20")
-        private val TIMER_REGEX = Regex("(?<![0-9:：])[0-9][:：][0-5][0-9](?![0-9:：])")
+        // while still matching ML Kit tokens where the pause icon `||` merges as "3:30 0" or "3:30 11".
+        private val TIMER_REGEX = Regex("(?<![0-9:：])[0-4][:：][0-5][0-9](?![:：])(?:(?=[^0-9])|(?=(?:0|11)$)|$)")
 
         fun cleaned(text: String): String =
             text.replace(" ", "")
                 .replace("\u3000", "")
                 .replace("！", "!")
+                .replace("：", ":")
+                .lowercase(Locale.ROOT)
                 .replace("晋通难度合作", "普通难度合作")
                 .replace("竟技", "竞技")
+                .replace("竞枝", "竞技")
+                .replace("竟枝", "竞技")
                 .replace("地圍", "地图")
+                .replace("地围", "地图")
+                .replace("地圈", "地图")
+                .replace("地國", "地图")
+                .replace("任多", "任务")
+                .replace("仕务", "任务")
+                .replace("任努", "任务")
+                .replace("江始", "开始")
     }
 }
 
 /**
  * Offline Chinese + Latin OCR powered by Google ML Kit.
- * Mirrors `TextRecognizer` from `native/Core/Perception.swift`.
+ * Switches between Chinese and dedicated Latin recognizers based on [languageProvider].
  */
-class TextRecognizer {
-    private val client by lazy {
+class TextRecognizer(
+    private val languageProvider: () -> AppLanguage = { AppLanguage.ZH }
+) {
+    @Volatile
+    private var chineseInitialized = false
+
+    @Volatile
+    private var latinInitialized = false
+
+    private val chineseClient by lazy {
+        chineseInitialized = true
         TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+    }
+
+    private val latinClient by lazy {
+        latinInitialized = true
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
 
     suspend fun recognize(frame: Frame, region: RectD? = null): TextSnapshot {
         val rect = (region ?: frame.contentBounds).intersection(frame.bounds).integral()
         val bitmap = frame.cropBitmap(rect) ?: return TextSnapshot(emptyList(), frame.contentBounds)
+        val client = if (languageProvider().isEnglish) latinClient else chineseClient
         return try {
             val image = InputImage.fromBitmap(bitmap, 0)
             val result = suspendCancellableCoroutine<List<TextToken>> { cont ->
@@ -127,7 +171,11 @@ class TextRecognizer {
 
     fun close() {
         try {
-            client.close()
+            if (chineseInitialized) chineseClient.close()
+        } catch (_: Exception) {
+        }
+        try {
+            if (latinInitialized) latinClient.close()
         } catch (_: Exception) {
         }
     }

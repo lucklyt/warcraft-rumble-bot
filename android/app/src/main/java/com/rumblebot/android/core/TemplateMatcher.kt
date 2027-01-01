@@ -18,7 +18,7 @@ data class TemplateMatch(
  * Multi-scale normalized cross-correlation (NCC) template matcher.
  * Mirrors `TemplateLibrary` from `native/Core/Perception.swift`.
  */
-class TemplateLibrary(private val assets: AssetManager) {
+class TemplateLibrary(private val assets: AssetManager?) {
     private data class GrayImage(val width: Int, val height: Int, val data: DoubleArray)
 
     private val cache = HashMap<String, GrayImage?>()
@@ -26,7 +26,7 @@ class TemplateLibrary(private val assets: AssetManager) {
     private fun loadTemplate(name: String): GrayImage? {
         if (cache.containsKey(name)) return cache[name]
         val img = try {
-            assets.open(name).use { stream ->
+            assets?.open(name)?.use { stream ->
                 val bmp = BitmapFactory.decodeStream(stream) ?: return@use null
                 val w = bmp.width
                 val h = bmp.height

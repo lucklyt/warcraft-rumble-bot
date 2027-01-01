@@ -410,30 +410,48 @@ class ScreenCaptureService : Service() {
             stopIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val lang = ConfigStore(this).load().appLanguage
+        val isEn = lang.isEnglish
         val running = snapshot?.running ?: (botController?.isRunning == true)
+        val baseTitle = if (isEn) "Rumble Bot" else getString(R.string.notification_title)
         val title = if (running) {
-            "${getString(R.string.notification_title)} · 运行中"
+            "$baseTitle · ${if (isEn) "Running" else "运行中"}"
         } else {
-            "${getString(R.string.notification_title)} · 待机"
+            "$baseTitle · ${if (isEn) "Idle" else "待机"}"
         }
         val text = if (snapshot != null) {
             val s = snapshot.statistics
-            "${snapshot.status} · ${s.total}场 胜${s.winsCompact} 负${s.lossesCompact} · 弧光${s.arcEnergy} · ${s.elapsedText}"
+            val stText = if (!snapshot.running && snapshot.status == "待机") {
+                if (isEn) "Idle" else "待机"
+            } else snapshot.status
+            if (isEn) {
+                "$stText · ${s.total}G W${s.winsCompact} L${s.lossesCompact} · Arc ${s.arcEnergy} · ${s.elapsedText}"
+            } else {
+                "$stText · ${s.total}场 胜${s.winsCompact} 负${s.lossesCompact} · 弧光${s.arcEnergy} · ${s.elapsedText}"
+            }
         } else {
-            "下拉通知栏点击「开始」即可运行（无需悬浮窗权限）"
+            if (isEn) "Pull down notification to Start/Stop (no overlay needed)"
+            else "下拉通知栏点击「开始」即可运行（无需悬浮窗权限）"
         }
         val toggleIcon = if (running) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
-        val toggleLabel = if (running) "停止" else "开始"
+        val toggleLabel = if (running) (if (isEn) "Stop" else "停止") else (if (isEn) "Start" else "开始")
+        val exitLabel = if (isEn) "Exit" else "退出"
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(toggleIcon)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(pendingOpen)
             .addAction(toggleIcon, toggleLabel, pendingToggle)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "退出", pendingStop)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, exitLabel, pendingStop)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .build()
+    }
+
+    fun refreshLanguage() {
+        val lang = ConfigStore(this).load().appLanguage
+        overlayController?.updateLanguage(lang)
+        updateNotification(BotController.latestSnapshot, force = true)
     }
 
     companion object {

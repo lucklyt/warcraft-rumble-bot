@@ -2,7 +2,7 @@ package com.rumblebot.android.core
 
 object ArclightPage {
     private val PROGRESS_REGEX = Regex("^[0-5]/5$")
-    private val COIN_BONUS_REGEX = Regex("^\\+[46]0[0-9A-Za-z金币]?$")
+    private val COIN_BONUS_REGEX = Regex("^\\+[46]0[0-9a-z金币]?$")
 
     private fun progress(t: TextSnapshot): String? =
         t.tokens.firstOrNull {
@@ -31,10 +31,10 @@ object ArclightPage {
     fun isComplete(t: TextSnapshot): Boolean = progress(t) == "5/5"
 
     fun matches(t: TextSnapshot, frame: Frame?): Boolean {
-        if (!t.has("返回", zone = TextZone.FOOTER)) return false
-        if (t.has("弧光", zone = TextZone.CONTENT) || t.has("战队成员会替换")) return true
+        if (!GameText.hasBack(t, TextZone.FOOTER)) return false
+        if (t.hasAny(GameText.ARCLIGHT_KEYWORDS, zone = TextZone.CONTENT)) return true
 
-        val surgeList = progress(t) != null && (t.has("奖励", zone = TextZone.CONTENT) || isComplete(t))
+        val surgeList = progress(t) != null && (t.hasAny(GameText.REWARD_WORD, zone = TextZone.CONTENT) || isComplete(t))
         val coinBonus = t.tokens.any {
             it.confidence >= 0.25f &&
                 TextZone.CONTENT.contains(it.rect.midY, t.viewport) &&

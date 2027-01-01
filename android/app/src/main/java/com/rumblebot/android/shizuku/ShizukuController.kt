@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import com.rumblebot.android.core.AppLanguage
 import com.rumblebot.android.core.Frame
 import com.rumblebot.android.core.PointD
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,15 @@ enum class ShizukuStatus(val label: String) {
     NOT_RUNNING("Shizuku：未启动"),
     NO_PERMISSION("Shizuku：待授权"),
     CONNECTING("Shizuku：连接中"),
-    READY("Shizuku：已就绪")
+    READY("Shizuku：已就绪");
+
+    fun label(lang: AppLanguage): String = if (!lang.isEnglish) label else when (this) {
+        NOT_INSTALLED -> "Shizuku: Not Installed"
+        NOT_RUNNING -> "Shizuku: Not Running"
+        NO_PERMISSION -> "Shizuku: Need Permission"
+        CONNECTING -> "Shizuku: Connecting"
+        READY -> "Shizuku: Ready"
+    }
 }
 
 /**

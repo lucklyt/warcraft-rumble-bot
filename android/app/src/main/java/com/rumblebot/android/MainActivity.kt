@@ -19,6 +19,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.rumblebot.android.core.AppLanguage
 import com.rumblebot.android.core.BotMode
 import com.rumblebot.android.core.ConfigStore
 import com.rumblebot.android.core.ControlMethod
@@ -35,6 +36,17 @@ import com.rumblebot.android.ui.WarcraftTheme
 class MainActivity : AppCompatActivity() {
 
     private lateinit var configStore: ConfigStore
+    private lateinit var tvAppTitle: TextView
+    private lateinit var tvStatsHeader: TextView
+    private lateinit var tvLabelBattles: TextView
+    private lateinit var tvLabelRecord: TextView
+    private lateinit var tvLabelElapsed: TextView
+    private lateinit var tvLabelExp: TextView
+    private lateinit var tvLabelArc: TextView
+    private lateinit var tvLabelMode: TextView
+    private lateinit var tvLabelControl: TextView
+    private lateinit var tvLabelUiMode: TextView
+    private lateinit var tvLabelLanguage: TextView
     private lateinit var tvServiceBadge: TextView
     private lateinit var tvStatBattles: TextView
     private lateinit var tvStatRecord: TextView
@@ -43,18 +55,27 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatExp: TextView
     private lateinit var tvStatArc: TextView
     private lateinit var tvLastLog: TextView
+    private lateinit var btnResetStats: Button
+    private lateinit var btnSaveConfig: Button
+    private lateinit var btnLaunchGame: Button
     private lateinit var btnAccessibility: Button
     private lateinit var btnOverlay: Button
     private lateinit var btnMethodAccessibility: Button
     private lateinit var btnMethodShizuku: Button
     private lateinit var btnUiOverlay: Button
     private lateinit var btnUiNotification: Button
+    private lateinit var btnLangZh: Button
+    private lateinit var btnLangEn: Button
     private lateinit var btnServiceToggle: Button
     private lateinit var spinnerMode: Spinner
 
     private val modes = BotMode.entries
     private var selectedControlMethod: ControlMethod = ControlMethod.ACCESSIBILITY
     private var selectedUiMode: UiMode = UiMode.OVERLAY
+    private var selectedLanguage: AppLanguage = AppLanguage.ZH
+
+    private fun isEn(): Boolean = selectedLanguage.isEnglish
+    private fun tr(zh: String, en: String): String = if (isEn()) en else zh
 
     private val projectionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -66,10 +87,10 @@ class MainActivity : AppCompatActivity() {
                     putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
                 }
                 ContextCompat.startForegroundService(this, serviceIntent)
-                Toast.makeText(this, "悬浮助手已启动，请切换到《魔兽大作战》", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("悬浮助手已启动，请切换到《魔兽大作战》", "Overlay started, switch to Warcraft Rumble"), Toast.LENGTH_SHORT).show()
                 refreshStatus()
             } else {
-                Toast.makeText(this, "未授予录屏权限，无法启动识别", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("未授予录屏权限，无法启动识别", "Screen capture permission denied"), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -84,6 +105,17 @@ class MainActivity : AppCompatActivity() {
 
         configStore = ConfigStore(this)
 
+        tvAppTitle = findViewById(R.id.tvAppTitle)
+        tvStatsHeader = findViewById(R.id.tvStatsHeader)
+        tvLabelBattles = findViewById(R.id.tvLabelBattles)
+        tvLabelRecord = findViewById(R.id.tvLabelRecord)
+        tvLabelElapsed = findViewById(R.id.tvLabelElapsed)
+        tvLabelExp = findViewById(R.id.tvLabelExp)
+        tvLabelArc = findViewById(R.id.tvLabelArc)
+        tvLabelMode = findViewById(R.id.tvLabelMode)
+        tvLabelControl = findViewById(R.id.tvLabelControl)
+        tvLabelUiMode = findViewById(R.id.tvLabelUiMode)
+        tvLabelLanguage = findViewById(R.id.tvLabelLanguage)
         tvServiceBadge = findViewById(R.id.tvServiceBadge)
         tvStatBattles = findViewById(R.id.tvStatBattles)
         tvStatRecord = findViewById(R.id.tvStatRecord)
@@ -92,49 +124,61 @@ class MainActivity : AppCompatActivity() {
         tvStatExp = findViewById(R.id.tvStatExp)
         tvStatArc = findViewById(R.id.tvStatArc)
         tvLastLog = findViewById(R.id.tvLastLog)
+        btnResetStats = findViewById(R.id.btnResetStats)
+        btnSaveConfig = findViewById(R.id.btnSaveConfig)
+        btnLaunchGame = findViewById(R.id.btnLaunchGame)
         btnAccessibility = findViewById(R.id.btnAccessibility)
         btnOverlay = findViewById(R.id.btnOverlay)
         btnMethodAccessibility = findViewById(R.id.btnMethodAccessibility)
         btnMethodShizuku = findViewById(R.id.btnMethodShizuku)
         btnUiOverlay = findViewById(R.id.btnUiOverlay)
         btnUiNotification = findViewById(R.id.btnUiNotification)
+        btnLangZh = findViewById(R.id.btnLangZh)
+        btnLangEn = findViewById(R.id.btnLangEn)
         btnServiceToggle = findViewById(R.id.btnServiceToggle)
         spinnerMode = findViewById(R.id.spinnerMode)
 
         ShizukuController.init(this)
         applyGameTheme()
 
-        val adapter = ArrayAdapter(
-            this,
-            R.layout.spinner_item,
-            modes.map { it.label }
-        )
-        adapter.setDropDownViewResource(R.layout.spinner_item)
-        spinnerMode.adapter = adapter
-
         loadConfigToUI()
+        applyLanguage()
 
-        findViewById<Button>(R.id.btnSaveConfig).setOnClickListener {
+        btnSaveConfig.setOnClickListener {
             saveConfigFromUI(silent = false)
         }
 
-        findViewById<Button>(R.id.btnResetStats).setOnClickListener {
+        btnResetStats.setOnClickListener {
             if (ScreenCaptureService.isRunning && BotController.latestSnapshot.running) {
-                Toast.makeText(this, "请先停止运行再清零统计", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("请先停止运行再清零统计", "Stop the bot before resetting stats"), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             WarcraftTheme.showConfirmDialog(
                 context = this,
-                title = "清零战况统计",
-                message = "确定要将所有场次、胜负、经验、弧光和运行时间清零吗？",
-                confirmText = "确定清零",
-                cancelText = "取消"
+                title = tr("清零战况统计", "Reset Statistics"),
+                message = tr("确定要将所有场次、胜负、经验、弧光和运行时间清零吗？", "Clear all battles, wins/losses, XP, Arc Energy, and runtime?"),
+                confirmText = tr("确定清零", "Reset"),
+                cancelText = tr("取消", "Cancel")
             ) {
                 configStore.resetStatistics()
                 BotController.resetCachedStatistics()
                 renderSnapshot(BotController.latestSnapshot)
-                Toast.makeText(this, "统计数据已清零", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("统计数据已清零", "Statistics cleared"), Toast.LENGTH_SHORT).show()
             }
+        }
+
+        btnLangZh.setOnClickListener {
+            selectedLanguage = AppLanguage.ZH
+            saveConfigFromUI(silent = true)
+            applyLanguage()
+            Toast.makeText(this, "已切换为中文（默认识别中文游戏界面）", Toast.LENGTH_SHORT).show()
+        }
+
+        btnLangEn.setOnClickListener {
+            selectedLanguage = AppLanguage.EN
+            saveConfigFromUI(silent = true)
+            applyLanguage()
+            Toast.makeText(this, "Switched to English (Game OCR: English)", Toast.LENGTH_SHORT).show()
         }
 
         btnMethodAccessibility.setOnClickListener {
@@ -170,7 +214,7 @@ class MainActivity : AppCompatActivity() {
                 val st = ShizukuController.status(this)
                 when (st) {
                     ShizukuStatus.NOT_INSTALLED ->
-                        Toast.makeText(this, "请先安装 Shizuku 应用", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, tr("请先安装 Shizuku 应用", "Install Shizuku app first"), Toast.LENGTH_SHORT).show()
                     ShizukuStatus.NOT_RUNNING ->
                         ShizukuController.openShizukuApp()
                     ShizukuStatus.NO_PERMISSION ->
@@ -178,7 +222,7 @@ class MainActivity : AppCompatActivity() {
                     ShizukuStatus.CONNECTING ->
                         ShizukuController.bindServiceIfPossible()
                     ShizukuStatus.READY ->
-                        Toast.makeText(this, "Shizuku 已就绪", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, tr("Shizuku 已就绪", "Shizuku is ready"), Toast.LENGTH_SHORT).show()
                 }
             } else {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -193,7 +237,7 @@ class MainActivity : AppCompatActivity() {
                 )
                 startActivity(intent)
             } else {
-                Toast.makeText(this, "悬浮窗权限已开启", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("悬浮窗权限已开启", "Overlay permission granted"), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -206,17 +250,17 @@ class MainActivity : AppCompatActivity() {
                 refreshStatus()
             } else {
                 if (selectedUiMode == UiMode.OVERLAY && !Settings.canDrawOverlays(this)) {
-                    Toast.makeText(this, "请先开启悬浮窗权限，或切换为「通知栏」模式", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, tr("请先开启悬浮窗权限，或切换为「通知栏」模式", "Enable Overlay permission or switch to Notification"), Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
                 if (selectedControlMethod == ControlMethod.ACCESSIBILITY) {
                     if (!RumbleAccessibilityService.isConnected) {
-                        Toast.makeText(this, "请先开启无障碍手势服务", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, tr("请先开启无障碍手势服务", "Enable Accessibility Service first"), Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }
                 } else {
                     if (!ShizukuController.hasPermission()) {
-                        Toast.makeText(this, "请先启动并授权 Shizuku", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, tr("请先启动并授权 Shizuku", "Start and grant Shizuku first"), Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }
                 }
@@ -238,7 +282,7 @@ class MainActivity : AppCompatActivity() {
             if (launch != null) {
                 startActivity(launch)
             } else {
-                Toast.makeText(this, "未检测到《魔兽大作战》($GAME_PACKAGE)", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("未检测到《魔兽大作战》($GAME_PACKAGE)", "Warcraft Rumble ($GAME_PACKAGE) not installed"), Toast.LENGTH_SHORT).show()
             }
         }
         handleAutoStartIntent(intent)
@@ -353,14 +397,79 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun updateLanguageButtons() {
+        val isZh = !selectedLanguage.isEnglish
+        WarcraftTheme.styleButton(
+            btnLangZh,
+            if (isZh) R.drawable.game_btn_gold else R.drawable.game_btn_neutral,
+            WarcraftTheme.PARCHMENT,
+            edgeDp = 9f
+        )
+        WarcraftTheme.styleButton(
+            btnLangEn,
+            if (!isZh) R.drawable.game_btn_gold else R.drawable.game_btn_neutral,
+            WarcraftTheme.PARCHMENT,
+            edgeDp = 9f
+        )
+    }
+
+    private fun applyLanguage() {
+        val savedSelection = spinnerMode.selectedItemPosition.takeIf { it >= 0 }
+            ?: modes.indexOfFirst { it.code == configStore.load().mode }.coerceAtLeast(0)
+        val adapter = ArrayAdapter(
+            this,
+            R.layout.spinner_item,
+            modes.map { it.label(selectedLanguage) }
+        )
+        adapter.setDropDownViewResource(R.layout.spinner_item)
+        spinnerMode.adapter = adapter
+        spinnerMode.setSelection(savedSelection.coerceIn(0, modes.lastIndex))
+
+        tvAppTitle.text = tr("魔兽大作战小助手", "Warcraft Rumble Bot")
+        tvStatsHeader.text = tr("战况统计", "Statistics")
+        btnResetStats.text = tr("清零", "Reset")
+        tvLabelBattles.text = tr("总场次", "Battles")
+        tvLabelRecord.text = tr("胜 / 负", "W / L")
+        tvLabelElapsed.text = tr("运行时间", "Runtime")
+        tvLabelExp.text = tr("经验", "XP")
+        tvLabelArc.text = tr("弧光", "Arc")
+        tvLabelMode.text = tr("作战模式", "Mode")
+        tvLabelControl.text = tr("控制方式", "Controller")
+        btnMethodAccessibility.text = ControlMethod.ACCESSIBILITY.label(selectedLanguage)
+        btnMethodShizuku.text = ControlMethod.SHIZUKU.label(selectedLanguage)
+        tvLabelUiMode.text = tr("交互方式", "UI Mode")
+        btnUiOverlay.text = UiMode.OVERLAY.label(selectedLanguage)
+        btnUiNotification.text = UiMode.NOTIFICATION.label(selectedLanguage)
+        tvLabelLanguage.text = tr("语言 / Language", "Language / 语言")
+        btnSaveConfig.text = tr("保存设置", "Save Settings")
+        btnLaunchGame.text = tr("打开《魔兽大作战》", "Launch Warcraft Rumble")
+
+        updateLanguageButtons()
+        refreshStatus()
+        val snap = if (BotController.latestSnapshot.running ||
+            BotController.latestSnapshot.statistics.total > 0 ||
+            BotController.latestSnapshot.statistics.deployments > 0
+        ) {
+            BotController.latestSnapshot
+        } else {
+            BotController.latestSnapshot.copy(statistics = configStore.loadStatistics())
+        }
+        renderSnapshot(snap)
+        ScreenCaptureService.instance?.refreshLanguage()
+    }
+
     private fun loadConfigToUI() {
         val cfg = configStore.load()
         val idx = modes.indexOfFirst { it.code == cfg.mode }.coerceAtLeast(0)
-        spinnerMode.setSelection(idx)
         selectedControlMethod = cfg.controllerType
         selectedUiMode = cfg.uiControlMode
+        selectedLanguage = cfg.appLanguage
         updateMethodButtons()
         updateUiModeButtons()
+        updateLanguageButtons()
+        if (spinnerMode.adapter != null && idx in 0 until spinnerMode.adapter.count) {
+            spinnerMode.setSelection(idx)
+        }
     }
 
     private fun saveConfigFromUI(silent: Boolean) {
@@ -369,13 +478,17 @@ class MainActivity : AppCompatActivity() {
             EngineConfig(
                 mode = selected.code,
                 controlMethod = selectedControlMethod.code,
-                uiMode = selectedUiMode.code
+                uiMode = selectedUiMode.code,
+                language = selectedLanguage.code
             )
         )
         if (!silent) {
             Toast.makeText(
                 this,
-                "已保存：${selected.label} · ${selectedControlMethod.label} · ${selectedUiMode.label}",
+                tr(
+                    "已保存：${selected.label} · ${selectedControlMethod.label(selectedLanguage)} · ${selectedUiMode.label(selectedLanguage)}",
+                    "Saved: ${selected.label(selectedLanguage)} · ${selectedControlMethod.label(selectedLanguage)} · ${selectedUiMode.label(selectedLanguage)}"
+                ),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -392,9 +505,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun startOverlayService() {
         val hint = if (selectedUiMode == UiMode.NOTIFICATION) {
-            "通知栏助手已启动，下拉通知栏可随时开始/停止"
+            tr("通知栏助手已启动，下拉通知栏可随时开始/停止", "Notification bot started; pull down to Start/Stop")
         } else {
-            "悬浮助手已启动，请切换到《魔兽大作战》"
+            tr("悬浮助手已启动，请切换到《魔兽大作战》", "Overlay started, switch to Warcraft Rumble")
         }
         if (selectedControlMethod == ControlMethod.SHIZUKU) {
             // Shizuku captures directly via privileged `screencap` — no screen-recording popup needed!
@@ -427,7 +540,7 @@ class MainActivity : AppCompatActivity() {
 
         if (selectedControlMethod == ControlMethod.SHIZUKU) {
             val shizukuStatus = ShizukuController.status(this)
-            btnAccessibility.text = shizukuStatus.label
+            btnAccessibility.text = shizukuStatus.label(selectedLanguage)
             WarcraftTheme.styleButton(
                 btnAccessibility,
                 if (shizukuStatus == ShizukuStatus.READY) R.drawable.game_btn_green else R.drawable.game_btn_neutral,
@@ -436,9 +549,9 @@ class MainActivity : AppCompatActivity() {
             )
         } else {
             btnAccessibility.text = when {
-                accOk -> "无障碍：已连接"
-                accEnabled -> "无障碍：连接中"
-                else -> "1. 开启无障碍"
+                accOk -> tr("无障碍：已连接", "Accessibility: Connected")
+                accEnabled -> tr("无障碍：连接中", "Accessibility: Connecting")
+                else -> tr("1. 开启无障碍", "1. Accessibility")
             }
             WarcraftTheme.styleButton(
                 btnAccessibility,
@@ -452,7 +565,7 @@ class MainActivity : AppCompatActivity() {
             btnOverlay.visibility = View.GONE
         } else {
             btnOverlay.visibility = View.VISIBLE
-            btnOverlay.text = if (overlayOk) "悬浮窗：已开启" else "2. 开启悬浮窗"
+            btnOverlay.text = if (overlayOk) tr("悬浮窗：已开启", "Overlay: Granted") else tr("2. 开启悬浮窗", "2. Overlay Perm")
             WarcraftTheme.styleButton(
                 btnOverlay,
                 if (overlayOk) R.drawable.game_btn_green else R.drawable.game_btn_neutral,
@@ -462,10 +575,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnServiceToggle.text = when {
-            running && selectedUiMode == UiMode.NOTIFICATION -> "停止通知栏助手"
-            running -> "停止悬浮助手"
-            selectedUiMode == UiMode.NOTIFICATION -> "启动通知栏助手"
-            else -> "启动悬浮助手"
+            running && selectedUiMode == UiMode.NOTIFICATION -> tr("停止通知栏助手", "Stop Notification Bot")
+            running -> tr("停止悬浮助手", "Stop Overlay Bot")
+            selectedUiMode == UiMode.NOTIFICATION -> tr("启动通知栏助手", "Start Notification Bot")
+            else -> tr("启动悬浮助手", "Start Overlay Bot")
         }
         WarcraftTheme.styleButton(
             btnServiceToggle,
@@ -474,7 +587,7 @@ class MainActivity : AppCompatActivity() {
             edgeDp = 12f
         )
 
-        tvServiceBadge.text = if (running) "● 运行中" else "○ 待机"
+        tvServiceBadge.text = if (running) tr("● 运行中", "● Running") else tr("○ 待机", "○ Idle")
         tvServiceBadge.setTextColor(if (running) WarcraftTheme.SUCCESS else WarcraftTheme.MUTED)
     }
 
@@ -492,12 +605,15 @@ class MainActivity : AppCompatActivity() {
         tvStatExp.text = st.experience.toString()
         tvStatArc.text = st.arcEnergy.toString()
 
-        val splitPart = if (st.hasModeSplit) " · ${st.modeBreakdownFull}" else ""
+        val splitPart = if (st.hasModeSplit) " · ${st.modeBreakdownFull(selectedLanguage)}" else ""
         val extraOutcome = if (st.draws > 0 || st.unknown > 0) {
-            " · 平${st.draws} 未识别${st.unknown}"
+            if (isEn()) " · D${st.draws} ?${st.unknown}" else " · 平${st.draws} 未识别${st.unknown}"
         } else ""
         val logPart = if (snap.lastLog.isNotEmpty()) "\n${snap.lastLog}" else ""
-        tvLastLog.text = "状态：${snap.status} · 胜率 ${st.winRateText}$splitPart$extraOutcome$logPart"
+        val displayStatus = if (!snap.running && snap.status == "待机") tr("待机", "Idle") else snap.status
+        val statusPrefix = tr("状态：", "Status: ")
+        val rateLabel = tr("胜率", "Win Rate")
+        tvLastLog.text = "$statusPrefix$displayStatus · $rateLabel ${st.winRateText}$splitPart$extraOutcome$logPart"
     }
 
     companion object {

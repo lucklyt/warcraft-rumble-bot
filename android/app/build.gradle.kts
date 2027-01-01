@@ -11,8 +11,8 @@ android {
         applicationId = "com.rumblebot.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 57
-        versionName = "1.0.55"
+        versionCode = 65
+        versionName = "1.0.63"
     }
 
     splits {
@@ -53,6 +53,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")

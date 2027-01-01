@@ -49,6 +49,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvAppTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:shadowColor="#CC000000"
@@ -93,6 +94,7 @@
                     android:orientation="horizontal">
 
                     <TextView
+                        android:id="@+id/tvStatsHeader"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
@@ -134,6 +136,7 @@
                         android:padding="10dp">
 
                         <TextView
+                            android:id="@+id/tvLabelBattles"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="总场次"
@@ -166,6 +169,7 @@
                         android:padding="10dp">
 
                         <TextView
+                            android:id="@+id/tvLabelRecord"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="胜 / 负"
@@ -208,6 +212,7 @@
                         android:padding="10dp">
 
                         <TextView
+                            android:id="@+id/tvLabelElapsed"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="运行时间"
@@ -246,6 +251,7 @@
                         android:padding="10dp">
 
                         <TextView
+                            android:id="@+id/tvLabelExp"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="经验"
@@ -277,6 +283,7 @@
                         android:padding="10dp">
 
                         <TextView
+                            android:id="@+id/tvLabelArc"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="弧光"
@@ -327,6 +334,7 @@
                 android:paddingBottom="18dp">
 
                 <TextView
+                    android:id="@+id/tvLabelMode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:shadowColor="#CC000000"
@@ -345,6 +353,7 @@
                     android:popupBackground="#25232F" />
 
                 <TextView
+                    android:id="@+id/tvLabelControl"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -384,6 +393,7 @@
                 </LinearLayout>
 
                 <TextView
+                    android:id="@+id/tvLabelUiMode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -418,6 +428,46 @@
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:text="通知栏"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvLabelLanguage"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:shadowColor="#CC000000"
+                    android:shadowDy="2"
+                    android:shadowRadius="3"
+                    android:text="语言 / Language"
+                    android:textColor="#FFF6E3"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnLangZh"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="中文"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnLangEn"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="English"
                         android:textSize="13sp"
                         android:textStyle="bold" />
                 </LinearLayout>

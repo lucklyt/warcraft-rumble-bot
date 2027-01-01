@@ -3,9 +3,26 @@ package com.rumblebot.android.core
 import android.content.Context
 import java.util.Calendar
 
+enum class AppLanguage(val code: String) {
+    ZH("zh"),
+    EN("en");
+
+    val isEnglish: Boolean get() = this == EN
+
+    companion object {
+        fun fromCode(code: String?): AppLanguage =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: ZH
+    }
+}
+
 enum class ControlMethod(val code: String, val label: String) {
     ACCESSIBILITY("accessibility", "无障碍手势"),
     SHIZUKU("shizuku", "Shizuku");
+
+    fun label(lang: AppLanguage): String = when (this) {
+        ACCESSIBILITY -> if (lang.isEnglish) "Accessibility" else label
+        SHIZUKU -> label
+    }
 
     companion object {
         fun fromCode(code: String): ControlMethod =
@@ -16,6 +33,11 @@ enum class ControlMethod(val code: String, val label: String) {
 enum class UiMode(val code: String, val label: String) {
     OVERLAY("overlay", "悬浮窗"),
     NOTIFICATION("notification", "通知栏");
+
+    fun label(lang: AppLanguage): String = when (this) {
+        OVERLAY -> if (lang.isEnglish) "Overlay" else label
+        NOTIFICATION -> if (lang.isEnglish) "Notification" else label
+    }
 
     companion object {
         fun fromCode(code: String): UiMode =
@@ -32,6 +54,16 @@ enum class BotMode(val code: String, val label: String) {
     WINTER("winter", "冬幕节合作"),
     ARTHAS("arthas", "阿尔萨斯合作");
 
+    fun label(lang: AppLanguage): String = if (!lang.isEnglish) label else when (this) {
+        AUTO -> "Auto (Quests, then PvP)"
+        PVE -> "Quests (PvE)"
+        ARCLIGHT -> "Arclight Surge"
+        PVP -> "PvP"
+        HALLOWEEN -> "Hallow's End Co-op"
+        WINTER -> "Winter Veil Co-op"
+        ARTHAS -> "Arthas Co-op"
+    }
+
     companion object {
         fun fromCode(code: String): BotMode =
             entries.firstOrNull { it.code == code } ?: HALLOWEEN
@@ -43,13 +75,22 @@ enum class AutomationPhase(val title: String) {
     QUEUE("匹配"),
     BATTLE("战斗"),
     SETTLEMENT("结算"),
-    RECOVERY("恢复")
+    RECOVERY("恢复");
+
+    fun title(lang: AppLanguage): String = if (!lang.isEnglish) title else when (this) {
+        PREPARING -> "Preparing"
+        QUEUE -> "Queue"
+        BATTLE -> "Battle"
+        SETTLEMENT -> "Settlement"
+        RECOVERY -> "Recovery"
+    }
 }
 
 data class EngineConfig(
     val mode: String = "pve",
     val controlMethod: String = ControlMethod.ACCESSIBILITY.code,
     val uiMode: String = UiMode.OVERLAY.code,
+    val language: String = AppLanguage.ZH.code,
     val scheduled: Boolean = false,
     val startTime: String = "02:00",
     val endTime: String = "22:00",
@@ -59,6 +100,7 @@ data class EngineConfig(
     val botMode: BotMode get() = BotMode.fromCode(mode)
     val controllerType: ControlMethod get() = ControlMethod.fromCode(controlMethod)
     val uiControlMode: UiMode get() = UiMode.fromCode(uiMode)
+    val appLanguage: AppLanguage get() = AppLanguage.fromCode(language)
 
     fun permitsRun(calendar: Calendar = Calendar.getInstance()): Boolean {
         if (!scheduled) return true
@@ -105,13 +147,19 @@ data class RunStatistics(
     val lossesCompact: String get() = if (pvpLosses > 0 || pveLosses > 0) "$losses(P${pvpLosses}E${pveLosses})" else "$losses"
     val modeBreakdownShort: String get() = "P $pvpWins/$pvpLosses · E $pveWins/$pveLosses"
     val modeBreakdownFull: String
-        get() {
-            val eDecided = pveWins + pveLosses
-            val pDecided = pvpWins + pvpLosses
-            val eRate = if (eDecided > 0) "(${pveWins * 100 / eDecided}%)" else ""
-            val pRate = if (pDecided > 0) "(${pvpWins * 100 / pDecided}%)" else ""
-            return "任务 ${pveWins}胜${pveLosses}负$eRate · 竞技 ${pvpWins}胜${pvpLosses}负$pRate"
+        get() = modeBreakdownFull(AppLanguage.ZH)
+
+    fun modeBreakdownFull(lang: AppLanguage): String {
+        val eDecided = pveWins + pveLosses
+        val pDecided = pvpWins + pvpLosses
+        val eRate = if (eDecided > 0) "(${pveWins * 100 / eDecided}%)" else ""
+        val pRate = if (pDecided > 0) "(${pvpWins * 100 / pDecided}%)" else ""
+        return if (lang.isEnglish) {
+            "PvE ${pveWins}W ${pveLosses}L$eRate · PvP ${pvpWins}W ${pvpLosses}L$pRate"
+        } else {
+            "任务 ${pveWins}胜${pveLosses}负$eRate · 竞技 ${pvpWins}胜${pvpLosses}负$pRate"
         }
+    }
 
     val winRateText: String
         get() {
@@ -165,6 +213,7 @@ class ConfigStore(context: Context) {
         controlMethod = prefs.getString("controlMethod", ControlMethod.ACCESSIBILITY.code)
             ?: ControlMethod.ACCESSIBILITY.code,
         uiMode = prefs.getString("uiMode", UiMode.OVERLAY.code) ?: UiMode.OVERLAY.code,
+        language = prefs.getString("language", AppLanguage.ZH.code) ?: AppLanguage.ZH.code,
         scheduled = prefs.getBoolean("scheduled", false),
         startTime = prefs.getString("startTime", "02:00") ?: "02:00",
         endTime = prefs.getString("endTime", "22:00") ?: "22:00",
@@ -177,6 +226,7 @@ class ConfigStore(context: Context) {
             .putString("mode", config.mode)
             .putString("controlMethod", config.controlMethod)
             .putString("uiMode", config.uiMode)
+            .putString("language", config.language)
             .putBoolean("scheduled", config.scheduled)
             .putString("startTime", config.startTime)
             .putString("endTime", config.endTime)

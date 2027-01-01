@@ -548,4 +548,442 @@ class PerceptionCoreTest {
         assertEquals("P 4/2 · E 12/2", split.modeBreakdownShort)
         assertEquals("任务 12胜2负(85%) · 竞技 4胜2负(66%)", split.modeBreakdownFull)
     }
+
+    @Test
+    fun preBattleTimerAndMapFallbacks_handleOcrNoiseAndBlueQuestPill() {
+        val vp = RectD(0.0, 0.0, 1600.0, 2560.0)
+        fun snap(vararg items: Pair<String, RectD>): TextSnapshot =
+            TextSnapshot(items.map { TextToken(it.first, 0.90f, it.second) }, vp)
+
+        val headerRect = RectD(650.0, 160.0, 200.0, 60.0)
+        for (ok in listOf("3:30 0", "3:300", "3:30 11", "3:30 D", "0:05")) {
+            assertTrue("Expected hasTimer=true for '$ok'", snap(ok to headerRect).hasTimer)
+        }
+        for (bad in listOf("6:20:20", "12:30", "02:00-22:00", "1:234")) {
+            assertTrue("Expected hasTimer=false for '$bad'", !snap(bad to headerRect).hasTimer)
+        }
+
+        assertEquals("开始", TextSnapshot.cleaned("江始"))
+        val lowConfSnap = TextSnapshot(
+            listOf(TextToken("任务!", 0.15f, RectD(220.0, 2120.0, 160.0, 70.0))),
+            vp
+        )
+        assertNotNull(lowConfSnap.find("任务", zone = TextZone.FOOTER))
+
+        val preBattleSnap = snap(
+            "29" to RectD(60.0, 40.0, 60.0, 40.0),
+            "3:30 0" to headerRect,
+            "江始" to RectD(700.0, 2100.0, 180.0, 70.0),
+            "29" to RectD(1480.0, 40.0, 60.0, 40.0)
+        )
+        assertEquals(NavigationPage.Protected, NavigationPage.recognize(preBattleSnap))
+
+        val mapArenaOnly = snap("竟技" to RectD(1050.0, 2120.0, 180.0, 70.0))
+        assertEquals(NavigationPage.Map, NavigationPage.recognize(mapArenaOnly))
+
+        // Blue quest pill aligned with right-side yellow "竞技" pill
+        val w = 1080
+        val h = 2400
+        val blueBuf = CanvasBuffer(w, h)
+        blueBuf.fillRect(60, 1930, 460, 2030, 35, 95, 225) // blue "任务!" pill
+        // Unanchored (no yellow "竞技" pill and no arenaCenterY) -> null
+        assertNull(AutomationEngine.findBlueMapQuestButton(blueBuf.toFrame()))
+        blueBuf.fillRect(600, 1930, 960, 2030, 240, 195, 40) // yellow "竞技" pill
+        val blueHit = AutomationEngine.findBlueMapQuestButton(blueBuf.toFrame())
+        assertNotNull(blueHit)
+        assertTrue("Expected X near 260, got ${blueHit!!.x}", abs(blueHit.x - 260.0) <= 15.0)
+        assertTrue("Expected Y near 1980, got ${blueHit.y}", abs(blueHit.y - 1980.0) <= 15.0)
+
+        // Grey cooldown quest button + yellow "竞技" pill -> null
+        val greyBuf = CanvasBuffer(w, h)
+        greyBuf.fillRect(60, 1930, 460, 2030, 95, 100, 110)
+        greyBuf.fillRect(600, 1930, 960, 2030, 240, 195, 40)
+        assertNull(AutomationEngine.findBlueMapQuestButton(greyBuf.toFrame()))
+
+        // Yellow claim pill on left must not match blue quest detector
+        val yellowLeftBuf = CanvasBuffer(w, h)
+        yellowLeftBuf.fillRect(60, 1930, 460, 2030, 240, 195, 40)
+        yellowLeftBuf.fillRect(600, 1930, 960, 2030, 240, 195, 40)
+        assertNull(AutomationEngine.findBlueMapQuestButton(yellowLeftBuf.toFrame()))
+
+        // BattleStartDetector.findStrictDisc: centered yellow disc vs grey pedestal vs off-center blob
+        val detector = BattleStartDetector()
+        val discBuf = CanvasBuffer(1600, 2560)
+        discBuf.fillRect(640, 2060, 960, 2380, 245, 195, 35)
+        assertNotNull(detector.findStrictDisc(discBuf.toFrame()))
+
+        val pedestalBuf = CanvasBuffer(1600, 2560)
+        pedestalBuf.fillRect(640, 2060, 960, 2380, 130, 135, 145)
+        assertNull(detector.findStrictDisc(pedestalBuf.toFrame()))
+
+        val offCenterBuf = CanvasBuffer(1600, 2560)
+        offCenterBuf.fillRect(1020, 2060, 1340, 2380, 245, 195, 35)
+        assertNull(detector.findStrictDisc(offCenterBuf.toFrame()))
+    }
+
+    @Test
+    fun dailyRewardClaimGuards_blockPartialMapAndTypos_whileAllowingCenteredPopup() {
+        val vp = RectD(0.0, 0.0, 1206.0, 2622.0)
+
+        // 1. Partial fade-in Map frame (missing "地图"/"竞技"): left-half "领取奖励!" and left-half "领取!" must be rejected
+        val partialDaily = TextSnapshot(
+            listOf(TextToken("领取奖励!", 0.95f, RectD(190.0, 1910.0, 200.0, 60.0))),
+            vp
+        )
+        assertNull(AutomationEngine.findPopupClaimToken(partialDaily))
+
+        val partialLeftClaim = TextSnapshot(
+            listOf(TextToken("领取!", 0.95f, RectD(210.0, 2120.0, 160.0, 70.0))),
+            vp
+        )
+        assertNull(AutomationEngine.findPopupClaimToken(partialLeftClaim))
+
+        // 2. Centered reward popup ("任务" in content + "+54" + centered "领取" in footer, no Map tokens) -> accepted
+        val centeredPopup = TextSnapshot(
+            listOf(
+                TextToken("任务", 0.95f, RectD(540.0, 820.0, 120.0, 60.0)),
+                TextToken("+54", 0.95f, RectD(550.0, 1620.0, 100.0, 50.0)),
+                TextToken("领取", 0.95f, RectD(520.0, 2040.0, 166.0, 70.0))
+            ),
+            vp
+        )
+        assertNotNull(AutomationEngine.findPopupClaimToken(centeredPopup))
+        assertNotNull(AutomationEngine.taskRewardClaim(centeredPopup))
+
+        // 3. Map screen with "+54", "任务!", "领取奖励!" coexisting -> taskRewardClaim must return null
+        val mapWithDailyAndXp = TextSnapshot(
+            listOf(
+                TextToken("领取奖励!", 0.95f, RectD(190.0, 1910.0, 200.0, 60.0)),
+                TextToken("任务!", 0.95f, RectD(210.0, 2120.0, 160.0, 70.0)),
+                TextToken("+54", 0.95f, RectD(410.0, 1910.0, 90.0, 45.0)),
+                TextToken("竞技", 0.95f, RectD(760.0, 2120.0, 160.0, 70.0))
+            ),
+            vp
+        )
+        assertNull(AutomationEngine.taskRewardClaim(mapWithDailyAndXp))
+
+        // 4. findMapQuestClaimToken rejects typo "领取奖动!", rejects upper-row "领取!",
+        //    rejects when "任务!" is in footer, and accepts lower-row "领取!" aligned with "竞技"
+        val arenaTok = TextToken("竞技", 0.98f, RectD(760.0, 2120.0, 160.0, 70.0))
+        val typoDailyTok = TextToken("领取奖动!", 0.95f, RectD(190.0, 1910.0, 200.0, 60.0))
+        assertNull(AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(arenaTok, typoDailyTok), vp)))
+
+        val upperClaimTok = TextToken("领取!", 0.95f, RectD(190.0, 1910.0, 160.0, 60.0))
+        assertNull(AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(arenaTok, upperClaimTok), vp)))
+
+        val questTok = TextToken("领取!", 0.98f, RectD(210.0, 2120.0, 160.0, 70.0))
+        val taskFooterTok = TextToken("任务!", 0.98f, RectD(210.0, 2120.0, 160.0, 70.0))
+        assertNull(AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(arenaTok, questTok, taskFooterTok), vp)))
+
+        val picked = AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(arenaTok, typoDailyTok, questTok), vp))
+        assertNotNull(picked)
+        assertEquals(questTok.rect, picked!!.rect)
+    }
+
+    @Test
+    fun englishGameUi_navigationBattleStartClaimAndStats_workCorrectly() {
+        val vp = RectD(0.0, 0.0, 1206.0, 2622.0)
+        fun snap(vararg items: Pair<String, RectD>): TextSnapshot =
+            TextSnapshot(items.map { TextToken(it.first, 0.95f, it.second) }, vp)
+
+        // 1. NavigationPage.recognize on English screens
+        assertEquals(
+            NavigationPage.Map,
+            NavigationPage.recognize(
+                snap(
+                    "QUEST!" to RectD(200.0, 2120.0, 180.0, 70.0),
+                    "PVP" to RectD(760.0, 2120.0, 160.0, 70.0),
+                    "MAP" to RectD(520.0, 2380.0, 160.0, 60.0)
+                )
+            )
+        )
+        assertEquals(
+            NavigationPage.Map,
+            NavigationPage.recognize(snap("PvP" to RectD(760.0, 2120.0, 160.0, 70.0)))
+        )
+        assertEquals(
+            NavigationPage.Quests,
+            NavigationPage.recognize(
+                snap(
+                    "Quests" to RectD(520.0, 420.0, 200.0, 60.0),
+                    "Select a Quest" to RectD(420.0, 620.0, 360.0, 50.0),
+                    "START" to RectD(520.0, 1950.0, 160.0, 60.0)
+                )
+            )
+        )
+        assertEquals(
+            NavigationPage.Arena,
+            NavigationPage.recognize(
+                snap(
+                    "PvP" to RectD(520.0, 420.0, 160.0, 60.0),
+                    "Rumble" to RectD(520.0, 1950.0, 180.0, 60.0)
+                )
+            )
+        )
+        assertEquals(
+            NavigationPage.Protected,
+            NavigationPage.recognize(snap("Searching for Opponent" to RectD(350.0, 1200.0, 500.0, 60.0)))
+        )
+        assertEquals(
+            NavigationPage.Arclight,
+            NavigationPage.recognize(
+                snap(
+                    "Arclight Surge" to RectD(400.0, 500.0, 400.0, 60.0),
+                    "2/5" to RectD(550.0, 1800.0, 100.0, 50.0),
+                    "Back" to RectD(120.0, 2360.0, 140.0, 60.0)
+                )
+            )
+        )
+        assertEquals(
+            NavigationPage.Protected,
+            NavigationPage.recognize(
+                snap(
+                    "VICTORY" to RectD(440.0, 480.0, 320.0, 80.0),
+                    "Continue" to RectD(480.0, 2120.0, 240.0, 70.0)
+                )
+            )
+        )
+        assertEquals(
+            NavigationPage.Protected,
+            NavigationPage.recognize(
+                snap(
+                    "DEFEAT" to RectD(440.0, 480.0, 320.0, 80.0),
+                    "Try Again" to RectD(220.0, 2120.0, 220.0, 70.0),
+                    "World Map" to RectD(720.0, 2120.0, 240.0, 70.0)
+                )
+            )
+        )
+        assertEquals(
+            NavigationPage.Loading,
+            NavigationPage.recognize(snap("Loading... 78%" to RectD(450.0, 2200.0, 300.0, 50.0)))
+        )
+        assertEquals(
+            NavigationPage.Authentication,
+            NavigationPage.recognize(snap("Continue as Guest" to RectD(380.0, 1600.0, 440.0, 60.0)))
+        )
+        assertEquals(
+            NavigationPage.Other,
+            NavigationPage.recognize(snap("Shop" to RectD(520.0, 520.0, 160.0, 60.0)))
+        )
+
+        // 2. BattleStartDetector.find on English "START" and "PLAY" centered yellow discs
+        val detector = BattleStartDetector()
+        val emptyTemplates = TemplateLibrary(null)
+        val startBuf = CanvasBuffer(1206, 2622)
+        startBuf.fillRect(460, 2040, 746, 2280, 245, 195, 35)
+        val startSnap = snap("START" to RectD(520.0, 2120.0, 166.0, 70.0))
+        assertNotNull(detector.find(startBuf.toFrame(), startSnap, emptyTemplates))
+        val playSnap = snap("PLAY" to RectD(520.0, 2120.0, 166.0, 70.0))
+        assertNotNull(detector.find(startBuf.toFrame(), playSnap, emptyTemplates))
+
+        // 3. pickQuestStartButton rotates 3 English "START" buttons while ignoring "RESTART"
+        val s0 = TextToken("START", 0.95f, RectD(150.0, 1900.0, 140.0, 60.0))
+        val s1 = TextToken("START", 0.95f, RectD(530.0, 1900.0, 140.0, 60.0))
+        val s2 = TextToken("START", 0.95f, RectD(910.0, 1900.0, 140.0, 60.0))
+        val restartTok = TextToken("RESTART", 0.95f, RectD(530.0, 1500.0, 180.0, 60.0))
+        val questChoices = TextSnapshot(listOf(s2, s0, s1, restartTok), vp)
+        val q0 = AutomationEngine.pickQuestStartButton(questChoices, 0)!!
+        val q1 = AutomationEngine.pickQuestStartButton(questChoices, 1)!!
+        assertEquals(3, q0.third)
+        assertEquals(s0.rect, q0.first.rect)
+        assertEquals(s1.rect, q1.first.rect)
+
+        // 4. English Claim guards: reject "CLAIM REWARD!" everywhere, accept aligned "CLAIM!" & centered popup "CLAIM"
+        val pvpTok = TextToken("PVP", 0.98f, RectD(760.0, 2120.0, 160.0, 70.0))
+        val dailyEnTok = TextToken("CLAIM REWARD!", 0.95f, RectD(180.0, 1910.0, 240.0, 60.0))
+        assertNull(AutomationEngine.findPopupClaimToken(TextSnapshot(listOf(dailyEnTok), vp)))
+        assertNull(AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(pvpTok, dailyEnTok), vp)))
+
+        val questEnClaim = TextToken("CLAIM!", 0.98f, RectD(210.0, 2120.0, 170.0, 70.0))
+        val mapEnPicked = AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(pvpTok, dailyEnTok, questEnClaim), vp))
+        assertNotNull(mapEnPicked)
+        assertEquals(questEnClaim.rect, mapEnPicked!!.rect)
+
+        val enPopup = snap(
+            "QUEST" to RectD(520.0, 820.0, 160.0, 60.0),
+            "+54" to RectD(550.0, 1620.0, 100.0, 50.0),
+            "CLAIM" to RectD(515.0, 2040.0, 176.0, 70.0)
+        )
+        assertNotNull(AutomationEngine.findPopupClaimToken(enPopup))
+        assertNotNull(AutomationEngine.taskRewardClaim(enPopup))
+
+        val enMapCoexist = snap(
+            "CLAIM REWARD!" to RectD(180.0, 1910.0, 240.0, 60.0),
+            "QUEST!" to RectD(210.0, 2120.0, 170.0, 70.0),
+            "+54" to RectD(410.0, 1910.0, 90.0, 45.0),
+            "PVP" to RectD(760.0, 2120.0, 160.0, 70.0)
+        )
+        assertNull(AutomationEngine.taskRewardClaim(enMapCoexist))
+
+        // 5. English quest cooldown & MAX arc settlement & bilingual model formatting
+        assertTrue(
+            AutomationEngine.hasNoQuestsAvailable(
+                snap(
+                    "New Reward" to RectD(200.0, 2120.0, 200.0, 70.0),
+                    "PVP" to RectD(760.0, 2120.0, 160.0, 70.0)
+                )
+            )
+        )
+        assertTrue(
+            AutomationEngine.hasNoQuestsAvailable(
+                snap(
+                    "2h 15m" to RectD(200.0, 2120.0, 160.0, 70.0),
+                    "PVP" to RectD(760.0, 2120.0, 160.0, 70.0)
+                )
+            )
+        )
+        val arcReward = AutomationEngine.settlementReward(
+            snap(
+                "MAX" to RectD(300.0, 1300.0, 100.0, 45.0),
+                "+6" to RectD(560.0, 1800.0, 80.0, 50.0)
+            )
+        )
+        assertNotNull(arcReward)
+        assertTrue(arcReward!!.isArcEnergy)
+        assertEquals(6, arcReward.amount)
+
+        assertEquals(AppLanguage.EN, AppLanguage.fromCode("en"))
+        assertEquals("Quests (PvE)", BotMode.PVE.label(AppLanguage.EN))
+        val split = RunStatistics(pvpWins = 4, pvpLosses = 2, pveWins = 12, pveLosses = 2)
+        assertEquals("PvE 12W 2L(85%) · PvP 4W 2L(66%)", split.modeBreakdownFull(AppLanguage.EN))
+
+        // 6. Real tablet English Quest selection tokens ("Play" + "Time Remaining: 18m 23s" + "Reward: +1080")
+        val realQuestSnap = snap(
+            "Rumble" to RectD(220.0, 90.0, 180.0, 50.0),
+            "Quest" to RectD(520.0, 420.0, 180.0, 60.0),
+            "Time Remaining: 18m 23s" to RectD(340.0, 640.0, 520.0, 50.0),
+            "Reward: +1080" to RectD(380.0, 740.0, 420.0, 50.0),
+            "27 MAX" to RectD(150.0, 1520.0, 140.0, 45.0),
+            "Pyromancer" to RectD(140.0, 1680.0, 180.0, 50.0),
+            "Play" to RectD(140.0, 1900.0, 140.0, 60.0),
+            "Play" to RectD(530.0, 1900.0, 140.0, 60.0),
+            "Play" to RectD(920.0, 1900.0, 140.0, 60.0)
+        )
+        assertEquals(NavigationPage.Quests, NavigationPage.recognize(realQuestSnap))
+        val p0 = AutomationEngine.pickQuestStartButton(realQuestSnap, 0)!!
+        val p1 = AutomationEngine.pickQuestStartButton(realQuestSnap, 1)!!
+        assertEquals(3, p0.third)
+        assertTrue(p1.first.center.x > p0.first.center.x)
+
+        // 7. Additional official strtable_*.bundle strings: Store, Victory!, Draw!, Looking for Partner, Matching you now!, Game Paused, Hallow's End
+        assertEquals(NavigationPage.Other, NavigationPage.recognize(snap("Store" to RectD(520.0, 520.0, 160.0, 60.0))))
+        assertEquals(NavigationPage.Protected, NavigationPage.recognize(snap("Victory!" to RectD(440.0, 480.0, 320.0, 80.0))))
+        assertEquals(NavigationPage.Protected, NavigationPage.recognize(snap("Draw!" to RectD(440.0, 480.0, 320.0, 80.0))))
+        assertEquals(NavigationPage.Protected, NavigationPage.recognize(snap("Looking for Partner" to RectD(350.0, 1200.0, 500.0, 60.0))))
+        assertEquals(NavigationPage.Protected, NavigationPage.recognize(snap("Matching you now!" to RectD(350.0, 1200.0, 500.0, 60.0))))
+        assertEquals(NavigationPage.Protected, NavigationPage.recognize(snap("Game Paused" to RectD(400.0, 500.0, 400.0, 60.0))))
+        assertEquals(
+            NavigationPage.Seasonal(SeasonalEvent.HALLOWEEN),
+            NavigationPage.recognize(
+                snap(
+                    "Hallow's End" to RectD(420.0, 160.0, 360.0, 60.0),
+                    "Play" to RectD(520.0, 1950.0, 160.0, 60.0),
+                    "Back" to RectD(120.0, 2360.0, 140.0, 60.0)
+                )
+            )
+        )
+
+        // 8. Real tablet English Map screen with "Claim Reward!" + "Quest!" + "PvP" must classify as Map, NOT Quests
+        assertEquals(
+            NavigationPage.Map,
+            NavigationPage.recognize(
+                snap(
+                    "Rumble" to RectD(180.0, 90.0, 180.0, 50.0),
+                    "2d 10h" to RectD(180.0, 1780.0, 140.0, 45.0),
+                    "Claim Reward!" to RectD(150.0, 1910.0, 260.0, 60.0),
+                    "Quest!" to RectD(190.0, 2120.0, 180.0, 70.0),
+                    "PvP" to RectD(760.0, 2120.0, 160.0, 70.0),
+                    "Map" to RectD(520.0, 2380.0, 160.0, 60.0)
+                )
+            )
+        )
+        assertEquals(
+            NavigationPage.Map,
+            NavigationPage.recognize(
+                snap(
+                    "Claim Reward!" to RectD(150.0, 1910.0, 260.0, 60.0),
+                    "Quest!" to RectD(190.0, 2120.0, 180.0, 70.0),
+                    "PvP" to RectD(760.0, 2120.0, 160.0, 70.0)
+                )
+            )
+        )
+
+        // 9. 3x/5x Bonus Quest screen ("3x Bonus Quest" + "Reward: +3240" + "Play")
+        val bonusQuestSnap = snap(
+            "Rumble" to RectD(180.0, 90.0, 180.0, 50.0),
+            "3x Bonus Quest" to RectD(380.0, 640.0, 440.0, 50.0),
+            "Reward: +3240" to RectD(380.0, 740.0, 420.0, 50.0),
+            "24 MAX" to RectD(150.0, 1520.0, 140.0, 45.0),
+            "Bog Beast" to RectD(140.0, 1680.0, 180.0, 50.0),
+            "Play" to RectD(140.0, 1900.0, 140.0, 60.0)
+        )
+        assertEquals(NavigationPage.Quests, NavigationPage.recognize(bonusQuestSnap))
+
+        // 10. Word-level Quest matching (covers Rare/Epic/5x Quest & typos while rejecting Request/Guest)
+        assertTrue(GameText.containsQuestWord("5x Bonus Quest"))
+        assertTrue(GameText.containsQuestWord("Epic Quest"))
+        assertTrue(GameText.containsQuestWord("3x Bonus Ouest"))
+        assertTrue(!GameText.containsQuestWord("Request failed"))
+        assertTrue(!GameText.containsQuestWord("Guest"))
+        assertEquals(
+            NavigationPage.Quests,
+            NavigationPage.recognize(
+                snap(
+                    "Epic Quest" to RectD(420.0, 640.0, 360.0, 50.0),
+                    "Play" to RectD(520.0, 1900.0, 160.0, 60.0)
+                )
+            )
+        )
+
+        // 11. Fuzzy OCR typo resilience across battle start, settlement, loading, arena, and claim
+        assertTrue(GameText.isQuestStartLabel("P1ay"))
+        assertTrue(GameText.isQuestStartLabel("Piay"))
+        assertTrue(GameText.isQuestStartLabel("|Play"))
+        assertTrue(GameText.isBattleStartLabel("P1ay"))
+        assertNotNull(GameText.findQuestFooter(snap("Ouest!" to RectD(190.0, 2120.0, 180.0, 70.0))))
+        assertEquals(NavigationPage.Protected, NavigationPage.recognize(snap("Contlnue" to RectD(480.0, 2120.0, 240.0, 70.0))))
+        assertEquals(NavigationPage.Protected, NavigationPage.recognize(snap("Vlctory!" to RectD(440.0, 480.0, 320.0, 80.0))))
+        assertEquals(NavigationPage.Protected, NavigationPage.recognize(snap("Defcat" to RectD(440.0, 480.0, 320.0, 80.0))))
+        assertTrue(GameText.hasWorldMap(snap("Wor1d Map" to RectD(720.0, 2120.0, 240.0, 70.0))))
+        assertTrue(GameText.hasTryAgain(snap("Try Agaln!" to RectD(220.0, 2120.0, 220.0, 70.0))))
+        assertEquals(NavigationPage.Loading, NavigationPage.recognize(snap("Loadlng... 78%" to RectD(450.0, 2200.0, 300.0, 50.0))))
+        assertEquals(NavigationPage.Arena, NavigationPage.recognize(snap("Rumple" to RectD(520.0, 1950.0, 180.0, 60.0))))
+
+        val typoClaimTok = TextToken("Ciaim!", 0.92f, RectD(210.0, 2120.0, 170.0, 70.0))
+        assertEquals(typoClaimTok.rect, AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(pvpTok, typoClaimTok), vp))?.rect)
+
+        // 12. Safety negative guards under fuzzy matching
+        val typoDaily1 = TextToken("XClaimn Reward!", 0.95f, RectD(180.0, 1910.0, 240.0, 60.0))
+        val typoDaily2 = TextToken("Claim Rewerd!", 0.95f, RectD(180.0, 1910.0, 240.0, 60.0))
+        assertNull(AutomationEngine.findPopupClaimToken(TextSnapshot(listOf(typoDaily1), vp)))
+        assertNull(AutomationEngine.findPopupClaimToken(TextSnapshot(listOf(typoDaily2), vp)))
+        assertNull(AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(pvpTok, typoDaily1), vp)))
+        assertNull(AutomationEngine.findMapQuestClaimToken(TextSnapshot(listOf(pvpTok, typoDaily2), vp)))
+        assertTrue(!GameText.isQuestStartLabel("Restart"))
+        assertTrue(!GameText.isQuestStartLabel("Star"))
+        assertNull(GameText.findBack(snap("Pack" to RectD(120.0, 2360.0, 140.0, 60.0))))
+        assertNull(GameText.findBack(snap("Black" to RectD(120.0, 2360.0, 140.0, 60.0))))
+        assertNull(GameText.findMapTab(snap("World Map" to RectD(720.0, 2120.0, 240.0, 70.0))))
+
+        // 13. Structural Quest-row fallback (3 horizontal Play/P1ay buttons with NO header text)
+        val noHeaderQuests = snap(
+            "P1ay" to RectD(140.0, 1900.0, 140.0, 60.0),
+            "Play" to RectD(530.0, 1900.0, 140.0, 60.0),
+            "Play" to RectD(920.0, 1900.0, 140.0, 60.0)
+        )
+        assertEquals(NavigationPage.Quests, NavigationPage.recognize(noHeaderQuests))
+
+        // 14. Structural Map-row visual fallback (empty OCR tokens, yellow PvP pill + blue Quest pill)
+        val emptySnap = TextSnapshot(emptyList(), RectD(0.0, 0.0, 1080.0, 2400.0))
+        val mapVisualBuf = CanvasBuffer(1080, 2400)
+        mapVisualBuf.fillRect(60, 1930, 460, 2030, 35, 95, 225)   // blue Quest! left
+        mapVisualBuf.fillRect(600, 1930, 960, 2030, 240, 195, 40) // yellow PvP right
+        assertEquals(NavigationPage.Map, NavigationPage.recognize(emptySnap, mapVisualBuf.toFrame()))
+
+        // Defeat-like layout (yellow left, blue right) must NOT be misclassified as Map
+        val notMapBuf = CanvasBuffer(1080, 2400)
+        notMapBuf.fillRect(60, 1930, 460, 2030, 240, 195, 40)
+        notMapBuf.fillRect(600, 1930, 960, 2030, 35, 95, 225)
+        assertEquals(NavigationPage.Loading, NavigationPage.recognize(emptySnap, notMapBuf.toFrame()))
+    }
 }

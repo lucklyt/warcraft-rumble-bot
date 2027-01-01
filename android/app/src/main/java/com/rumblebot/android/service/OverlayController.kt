@@ -3,11 +3,13 @@ package com.rumblebot.android.service
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -18,6 +20,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatButton
 import com.rumblebot.android.R
+import com.rumblebot.android.core.AppLanguage
+import com.rumblebot.android.core.ConfigStore
 import com.rumblebot.android.core.EngineSnapshot
 import com.rumblebot.android.core.RectD
 import com.rumblebot.android.ui.WarcraftTheme
@@ -36,18 +40,43 @@ class OverlayController(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
+    private enum class OverlayMode { BUBBLE, PANEL, DOCKED_LEFT, DOCKED_RIGHT }
+
     private var rootContainer: FrameLayout? = null
     private var bubbleView: FrameLayout? = null
     private var bubbleRing: GradientDrawable? = null
     private var bubbleDot: View? = null
+    private var edgeHandleView: FrameLayout? = null
+    private var edgePillView: View? = null
+    private var edgePillBg: GradientDrawable? = null
     private var panelView: LinearLayout? = null
     private var statusText: TextView? = null
     private var statsText: TextView? = null
     private var toggleButton: AppCompatButton? = null
     private var layoutParams: WindowManager.LayoutParams? = null
 
-    private var expanded: Boolean = false
+    private var mode: OverlayMode = OverlayMode.BUBBLE
     private var lastSnapshot: EngineSnapshot = EngineSnapshot()
+    private var language: AppLanguage = ConfigStore(context).load().appLanguage
+
+    private fun dp(v: Float): Int = (v * context.resources.displayMetrics.density).toInt()
+
+    private fun readScreenSize(): Pair<Int, Int> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            bounds.width() to bounds.height()
+        } else {
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(metrics)
+            metrics.widthPixels to metrics.heightPixels
+        }
+    }
+
+    fun updateLanguage(lang: AppLanguage) {
+        language = lang
+        mainHandler.post { applySnapshot(lastSnapshot) }
+    }
 
     fun show() {
         mainHandler.post {
@@ -114,8 +143,35 @@ class OverlayController(
 
             bubble.addView(icon)
             bubble.addView(dot)
-            attachDragListener(bubble, params, onClick = { setExpanded(true) })
+            attachBubbleDragListener(bubble, params)
             bubbleView = bubble
+
+            // --- Edge-docked thin handle (left or right screen edge) ---
+            val pillBg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(Color.parseColor("#88151622"))
+                setStroke(dp(1.5f), Color.parseColor("#AAE8C980"))
+            }
+            edgePillBg = pillBg
+
+            val pill = View(context).apply {
+                background = pillBg
+                layoutParams = FrameLayout.LayoutParams(dp(7f), dp(46f), Gravity.START or Gravity.CENTER_VERTICAL)
+            }
+            edgePillView = pill
+
+            val edgeHandle = FrameLayout(context).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(18f), dp(60f))
+                visibility = View.GONE
+                addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && v.width > 0 && v.height > 0) {
+                        v.systemGestureExclusionRects = listOf(Rect(0, 0, v.width, v.height))
+                    }
+                }
+            }
+            edgeHandle.addView(pill)
+            attachEdgeHandleListener(edgeHandle, params)
+            edgeHandleView = edgeHandle
 
             // --- Expanded compact stone panel ---
             val panel = LinearLayout(context).apply {
@@ -136,7 +192,7 @@ class OverlayController(
                 layoutParams = LinearLayout.LayoutParams(dp(26f), dp(26f)).apply {
                     marginEnd = dp(7f)
                 }
-                setOnClickListener { setExpanded(false) }
+                setOnClickListener { setMode(OverlayMode.BUBBLE) }
             }
 
             val tv = TextView(context).apply {
@@ -156,7 +212,7 @@ class OverlayController(
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(WarcraftTheme.GOLD)
                 setPadding(dp(10f), dp(2f), dp(6f), dp(2f))
-                setOnClickListener { setExpanded(false) }
+                setOnClickListener { setMode(OverlayMode.BUBBLE) }
             }
 
             val btnClose = ImageView(context).apply {
@@ -216,10 +272,11 @@ class OverlayController(
             panel.addView(topRow)
             panel.addView(bottomRow)
             panel.minimumWidth = dp(240f)
-            attachDragListener(panel, params, onClick = null)
+            attachPanelDragListener(panel, params)
             panelView = panel
 
             root.addView(bubble)
+            root.addView(edgeHandle)
             root.addView(panel)
             root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateScreenBounds() }
             rootContainer = root
@@ -248,12 +305,56 @@ class OverlayController(
         currentScreenBounds = RectD(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble())
     }
 
-    private fun setExpanded(expand: Boolean) {
-        expanded = expand
-        bubbleView?.visibility = if (expand) View.GONE else View.VISIBLE
-        panelView?.visibility = if (expand) View.VISIBLE else View.GONE
+    private fun setMode(next: OverlayMode) {
+        val prev = mode
+        mode = next
+        bubbleView?.visibility = if (next == OverlayMode.BUBBLE) View.VISIBLE else View.GONE
+        bubbleView?.alpha = 1.0f
+        panelView?.visibility = if (next == OverlayMode.PANEL) View.VISIBLE else View.GONE
+        edgeHandleView?.visibility = if (next == OverlayMode.DOCKED_LEFT || next == OverlayMode.DOCKED_RIGHT) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+
         val root = rootContainer ?: return
         val params = layoutParams ?: return
+        val (screenW, screenH) = readScreenSize()
+        params.y = params.y.coerceIn(dp(24f), (screenH - dp(84f)).coerceAtLeast(dp(24f)))
+
+        when (next) {
+            OverlayMode.DOCKED_LEFT -> {
+                params.x = 0
+                val r = dp(6f).toFloat()
+                edgePillBg?.cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+                (edgePillView?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+                    lp.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    edgePillView?.layoutParams = lp
+                }
+            }
+            OverlayMode.DOCKED_RIGHT -> {
+                params.x = (screenW - dp(18f)).coerceAtLeast(0)
+                val r = dp(6f).toFloat()
+                edgePillBg?.cornerRadii = floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+                (edgePillView?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+                    lp.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                    edgePillView?.layoutParams = lp
+                }
+            }
+            OverlayMode.PANEL -> {
+                params.x = params.x.coerceIn(dp(8f), (screenW - dp(256f)).coerceAtLeast(dp(8f)))
+            }
+            OverlayMode.BUBBLE -> {
+                if (prev == OverlayMode.DOCKED_LEFT) {
+                    params.x = dp(12f)
+                } else if (prev == OverlayMode.DOCKED_RIGHT) {
+                    params.x = (screenW - dp(68f)).coerceAtLeast(dp(12f))
+                } else {
+                    params.x = params.x.coerceIn(dp(8f), (screenW - dp(64f)).coerceAtLeast(dp(8f)))
+                }
+            }
+        }
+
         try {
             windowManager.updateViewLayout(root, params)
         } catch (_: IllegalArgumentException) {
@@ -270,13 +371,32 @@ class OverlayController(
         (bubbleDot?.background as? GradientDrawable)?.setColor(
             if (snapshot.running) WarcraftTheme.SUCCESS else WarcraftTheme.MUTED
         )
+        edgePillBg?.setStroke(
+            dp(1.5f),
+            if (snapshot.running) Color.parseColor("#CC94DB7A") else Color.parseColor("#AAE8C980")
+        )
 
         val energyLabel = snapshot.energy?.let { "⚡$it " } ?: ""
-        statusText?.text = "${energyLabel}${snapshot.status}"
+        val isEn = language.isEnglish
+        val displayStatus = if (!snapshot.running && snapshot.status == "待机") {
+            if (isEn) "Idle" else "待机"
+        } else {
+            snapshot.status
+        }
+        statusText?.text = "${energyLabel}${displayStatus}"
         val st = snapshot.statistics
-        statsText?.text = "${st.total}场 · 胜${st.winsCompact} 负${st.lossesCompact} · ${st.elapsedText}"
+        statsText?.text = if (isEn) {
+            "${st.total}G · W${st.winsCompact} L${st.lossesCompact} · ${st.elapsedText}"
+        } else {
+            "${st.total}场 · 胜${st.winsCompact} 负${st.lossesCompact} · ${st.elapsedText}"
+        }
         toggleButton?.let { btn ->
-            btn.text = if (snapshot.running) "停止" else "开始"
+            btn.text = when {
+                snapshot.running && isEn -> "Stop"
+                snapshot.running -> "停止"
+                isEn -> "Start"
+                else -> "开始"
+            }
             WarcraftTheme.styleButton(
                 btn,
                 if (snapshot.running) R.drawable.game_btn_red else R.drawable.game_btn_gold,
@@ -298,6 +418,9 @@ class OverlayController(
             bubbleView = null
             bubbleRing = null
             bubbleDot = null
+            edgeHandleView = null
+            edgePillView = null
+            edgePillBg = null
             panelView = null
             statusText = null
             statsText = null
@@ -307,10 +430,9 @@ class OverlayController(
         }
     }
 
-    private fun attachDragListener(
+    private fun attachBubbleDragListener(
         view: View,
-        params: WindowManager.LayoutParams,
-        onClick: (() -> Unit)?
+        params: WindowManager.LayoutParams
     ) {
         var initialX = 0
         var initialY = 0
@@ -319,6 +441,10 @@ class OverlayController(
         var dragging = false
 
         view.setOnTouchListener { _, event ->
+            val (screenW, screenH) = readScreenSize()
+            val viewW = view.width.takeIf { it > 0 } ?: dp(56f)
+            val edgeThreshold = dp(18f)
+
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     initialX = params.x
@@ -333,8 +459,10 @@ class OverlayController(
                     val dy = event.rawY - touchY
                     if (abs(dx) > 8f || abs(dy) > 8f) {
                         dragging = true
-                        params.x = initialX + dx.toInt()
-                        params.y = initialY + dy.toInt()
+                        params.x = (initialX + dx.toInt()).coerceIn(0, (screenW - viewW).coerceAtLeast(0))
+                        params.y = (initialY + dy.toInt()).coerceIn(dp(24f), (screenH - dp(80f)).coerceAtLeast(dp(24f)))
+                        val nearEdge = params.x <= edgeThreshold || params.x + viewW >= screenW - edgeThreshold
+                        view.alpha = if (nearEdge) 0.55f else 1.0f
                         rootContainer?.let {
                             try {
                                 windowManager.updateViewLayout(it, params)
@@ -345,8 +473,110 @@ class OverlayController(
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (!dragging) onClick?.invoke()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.alpha = 1.0f
+                    if (!dragging) {
+                        setMode(OverlayMode.PANEL)
+                    } else if (params.x <= edgeThreshold || event.rawX <= dp(28f)) {
+                        setMode(OverlayMode.DOCKED_LEFT)
+                    } else if (params.x + viewW >= screenW - edgeThreshold || event.rawX >= screenW - dp(28f)) {
+                        setMode(OverlayMode.DOCKED_RIGHT)
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun attachEdgeHandleListener(
+        view: View,
+        params: WindowManager.LayoutParams
+    ) {
+        var initialY = 0
+        var touchX = 0f
+        var touchY = 0f
+        var draggedVertically = false
+        var undocked = false
+
+        view.setOnTouchListener { _, event ->
+            val (_, screenH) = readScreenSize()
+            val swipeThreshold = dp(18f)
+
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialY = params.y
+                    touchX = event.rawX
+                    touchY = event.rawY
+                    draggedVertically = false
+                    undocked = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (undocked) return@setOnTouchListener true
+                    val dx = event.rawX - touchX
+                    val dy = event.rawY - touchY
+                    val swipedOut = (mode == OverlayMode.DOCKED_LEFT && dx > swipeThreshold) ||
+                        (mode == OverlayMode.DOCKED_RIGHT && dx < -swipeThreshold)
+                    if (swipedOut) {
+                        undocked = true
+                        setMode(OverlayMode.BUBBLE)
+                    } else if (abs(dy) > dp(8f)) {
+                        draggedVertically = true
+                        params.y = (initialY + dy.toInt()).coerceIn(dp(24f), (screenH - dp(84f)).coerceAtLeast(dp(24f)))
+                        rootContainer?.let {
+                            try {
+                                windowManager.updateViewLayout(it, params)
+                            } catch (_: IllegalArgumentException) {
+                            }
+                            updateScreenBounds()
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!undocked && !draggedVertically) {
+                        setMode(OverlayMode.BUBBLE)
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun attachPanelDragListener(
+        view: View,
+        params: WindowManager.LayoutParams
+    ) {
+        var initialX = 0
+        var initialY = 0
+        var touchX = 0f
+        var touchY = 0f
+
+        view.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialX = params.x
+                    initialY = params.y
+                    touchX = event.rawX
+                    touchY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - touchX
+                    val dy = event.rawY - touchY
+                    if (abs(dx) > 8f || abs(dy) > 8f) {
+                        params.x = initialX + dx.toInt()
+                        params.y = initialY + dy.toInt()
+                        rootContainer?.let {
+                            try {
+                                windowManager.updateViewLayout(it, params)
+                            } catch (_: IllegalArgumentException) {
+                            }
+                            updateScreenBounds()
+                        }
+                    }
                     true
                 }
                 else -> false
