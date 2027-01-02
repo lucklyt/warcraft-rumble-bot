@@ -25,6 +25,7 @@ object GameText {
     val QUEUE = listOf("队列", "queueup", "queue")
     val RUMBLE = listOf("乱斗", "let'srumble", "letsrumble", "rumble")
     val FRIENDLY_DUEL = listOf("好友决斗", "friendlyduel")
+    val VICTORY_ROAD = listOf("胜利之路", "荣耀之路", "victoryroad")
     val SEASON = listOf("赛季", "season")
     val LOADING = listOf("加载", "连接中", "loading", "connecting")
     val MATCHING = listOf(
@@ -150,7 +151,11 @@ object GameText {
                     firstOk &&
                     levenshtein(obs, tgt, 1) <= 1
             }
-            else -> fuzzyPhraseMatch(rawText, target)
+            else -> {
+                val maxDist = if (tgt.length >= 9) 2 else 1
+                obs.length in (tgt.length - 1)..(tgt.length + 1) &&
+                    levenshtein(obs, tgt, maxDist) <= maxDist
+            }
         }
     }
 
@@ -467,17 +472,22 @@ object GameText {
     }
 
     fun isArenaScreen(t: TextSnapshot): Boolean {
-        if (hasRumble(t, zone = TextZone.LOWER) || hasFuzzy(t, FRIENDLY_DUEL)) return true
+        if (hasRumble(t, zone = TextZone.LOWER) ||
+            hasFuzzy(t, FRIENDLY_DUEL) ||
+            hasFuzzy(t, VICTORY_ROAD, zone = TextZone.CONTENT)
+        ) {
+            return true
+        }
         val hasArenaContent = t.tokens.any { tok ->
             tok.confidence >= 0.05f &&
                 TextZone.CONTENT.contains(tok.rect.midY, t.viewport) &&
-                TextSnapshot.cleaned(tok.text).trim('!', '！').let {
-                    it.contains("竞技") || it == "pvp"
-                }
+                (TextSnapshot.cleaned(tok.text).trim('!', '！').let {
+                    it.contains("竞技") || it == "pvp" || it.startsWith("pvp")
+                } || fuzzyPhraseMatch(tok.text, "pvpseason"))
         }
         if (!hasArenaContent) return false
         val detail = hasStartOrPlay(t, zone = TextZone.LOWER) && hasBack(t, TextZone.FOOTER)
-        return hasFuzzy(t, SEASON, wordOnly = true) || detail || hasQueue(t, zone = TextZone.LOWER)
+        return hasFuzzy(t, SEASON) || detail || hasQueue(t, zone = TextZone.LOWER)
     }
 
     fun hasAuthentication(t: TextSnapshot): Boolean {

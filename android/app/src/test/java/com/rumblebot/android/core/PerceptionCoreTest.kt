@@ -985,5 +985,44 @@ class PerceptionCoreTest {
         notMapBuf.fillRect(60, 1930, 460, 2030, 240, 195, 40)
         notMapBuf.fillRect(600, 1930, 960, 2030, 35, 95, 225)
         assertEquals(NavigationPage.Loading, NavigationPage.recognize(emptySnap, notMapBuf.toFrame()))
+
+        // 15. PvP screen with "Victory Road" must NOT trigger findVictory or Protected
+        assertNull(GameText.findVictory(snap("Victory Road" to RectD(150.0, 1450.0, 260.0, 50.0))))
+        assertNull(GameText.findVictory(snap("Victory ROa" to RectD(150.0, 1450.0, 260.0, 50.0))))
+        assertNull(GameText.findVictory(snap("胜利之路" to RectD(150.0, 1450.0, 260.0, 50.0))))
+        assertNotNull(GameText.findVictory(snap("Victory!" to RectD(440.0, 480.0, 320.0, 80.0))))
+        assertNotNull(GameText.findVictory(snap("Vlctory!" to RectD(440.0, 480.0, 320.0, 80.0))))
+        assertNotNull(GameText.findVictory(snap("胜利！" to RectD(440.0, 480.0, 320.0, 80.0))))
+
+        val realPvpSnap = snap(
+            "Guard" to RectD(220.0, 580.0, 140.0, 45.0),
+            "Towers" to RectD(220.0, 630.0, 150.0, 45.0),
+            "PvP Season 28" to RectD(360.0, 320.0, 360.0, 60.0),
+            "PVP" to RectD(320.0, 1180.0, 120.0, 50.0),
+            "Enchant changes in 9h 7m" to RectD(320.0, 960.0, 440.0, 45.0),
+            "First" to RectD(480.0, 580.0, 120.0, 45.0),
+            "Strike" to RectD(480.0, 630.0, 120.0, 45.0),
+            "Thorium Arcanosmith" to RectD(160.0, 1340.0, 420.0, 50.0),
+            "Victory Road" to RectD(160.0, 1440.0, 260.0, 50.0),
+            "Friendly Duels" to RectD(620.0, 1180.0, 260.0, 50.0),
+            "Back" to RectD(220.0, 2240.0, 160.0, 60.0),
+            "Rumble!" to RectD(720.0, 2240.0, 220.0, 60.0)
+        )
+        assertEquals(NavigationPage.Arena, NavigationPage.recognize(realPvpSnap))
+        assertEquals("Rumble!", GameText.findRumble(realPvpSnap, TextZone.LOWER)?.text)
+
+        val noisyPvpSnap1 = snap(
+            "PyP Season 28" to RectD(360.0, 320.0, 360.0, 60.0),
+            "Victory Road" to RectD(160.0, 1440.0, 260.0, 50.0),
+            "Back" to RectD(220.0, 2240.0, 160.0, 60.0)
+        )
+        assertEquals(NavigationPage.Arena, NavigationPage.recognize(noisyPvpSnap1))
+
+        val noisyPvpSnap2 = snap(
+            "PHA Season 28" to RectD(360.0, 320.0, 360.0, 60.0),
+            "Victory Road" to RectD(160.0, 1440.0, 260.0, 50.0),
+            "Back" to RectD(220.0, 2240.0, 160.0, 60.0)
+        )
+        assertEquals(NavigationPage.Arena, NavigationPage.recognize(noisyPvpSnap2))
     }
 }

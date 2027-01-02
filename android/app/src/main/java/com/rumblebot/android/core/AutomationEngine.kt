@@ -479,7 +479,7 @@ class AutomationEngine(
         // Remember settlement banner outcome across the brief fade-in before buttons appear.
         if (!countedSettlement && !eventList(t)) {
             when {
-                GameText.findVictory(t) != null || (phase != AutomationPhase.BATTLE && t.hasAny(GameText.VICTORY)) ->
+                GameText.findVictory(t) != null ->
                     pendingSettlementOutcome = "win"
                 GameText.findDefeat(t) != null ->
                     pendingSettlementOutcome = "loss"
@@ -669,7 +669,7 @@ class AutomationEngine(
 
     private suspend fun navigate(frame: Frame, t: TextSnapshot): Boolean {
         val page = NavigationPage.recognize(t, frame)
-        val preview = t.tokens.take(10).joinToString(",") {
+        val preview = t.tokens.take(20).joinToString(",") {
             if (it.confidence < 0.5f) "${it.text}(${"%.2f".format(it.confidence)})" else it.text
         }
         Log.d(TAG, "navigate page=${page.title(lang)} target=${navigationTarget.title(lang)} tokens=[$preview]")
@@ -1322,13 +1322,15 @@ class AutomationEngine(
                 transition(AutomationPhase.QUEUE)
                 return true
             }
-            pickQuestStartButton(t, questStartIndex)?.let { (btn, chosenIdx, total) ->
-                currentBattleIsPvp = false
-                battleModeTagged = true
-                questStartIndex++
-                emit("I", tr("选择任务 #${chosenIdx + 1}/$total：点击开始", "Quest #${chosenIdx + 1}/$total: Start"))
-                tap(btn, 1500L)
-                return true
+            if (navigationTarget != NavigationOwner.Arena) {
+                pickQuestStartButton(t, questStartIndex)?.let { (btn, chosenIdx, total) ->
+                    currentBattleIsPvp = false
+                    battleModeTagged = true
+                    questStartIndex++
+                    emit("I", tr("选择任务 #${chosenIdx + 1}/$total：点击开始", "Quest #${chosenIdx + 1}/$total: Start"))
+                    tap(btn, 1500L)
+                    return true
+                }
             }
         }
         val isMap = NavigationPage.recognize(t, frame) == NavigationPage.Map
@@ -1351,6 +1353,7 @@ class AutomationEngine(
             GameText.findRumble(t, TextZone.LOWER)?.let {
                 currentBattleIsPvp = true
                 battleModeTagged = true
+                emit("I", tr("点击乱斗，开始竞技匹配", "Tapped Rumble!, queuing PvP"))
                 tap(it, 2000L)
                 return true
             }
